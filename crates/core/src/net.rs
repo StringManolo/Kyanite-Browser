@@ -42,7 +42,7 @@ impl Net {
 
     async fn send(client: &reqwest::Client, request: Request) -> Result<reqwest::Response, String> {
         if !matches!(request.url.scheme(), "http" | "https") {
-            return Err(format!("esquema no permitido: {}", request.url.scheme()));
+            return Err(format!("scheme not allowed: {}", request.url.scheme()));
         }
         let mut builder = client.request(request.method, request.url).headers(request.headers);
         if let Some(content_type) = &request.content_type {
@@ -69,8 +69,8 @@ impl Net {
     /// A sub-resource (style, image, font, script): the whole body in memory.
     pub async fn bytes(client: &reqwest::Client, request: Request) -> Result<(Url, Bytes), String> {
         if request.url.scheme() == "data" {
-            let data = data_url::DataUrl::process(request.url.as_str()).map_err(|_| "data: inválido")?;
-            let (body, _) = data.decode_to_vec().map_err(|_| "data: inválido")?;
+            let data = data_url::DataUrl::process(request.url.as_str()).map_err(|_| "invalid data: URL")?;
+            let (body, _) = data.decode_to_vec().map_err(|_| "invalid data: URL")?;
             return Ok((request.url, body.into()));
         }
         let response = Self::send(client, request).await?;
@@ -108,14 +108,14 @@ impl Net {
                 return Ok(Fetched::Page { url, html });
             }
             if mime.starts_with("image/") {
-                let html = format!("<title>Imagen</title><img src=\"{}\">", escape(url.as_str()));
+                let html = format!("<title>Image</title><img src=\"{}\">", escape(url.as_str()));
                 return Ok(Fetched::Page { url, html });
             }
             let textual = mime.starts_with("text/")
                 || matches!(mime.as_str(), "application/json" | "application/xml" | "application/javascript");
             if textual && small {
                 let text = response.text().await.map_err(|e| e.to_string())?;
-                let html = format!("<title>Texto</title><pre>{}</pre>", escape(&text));
+                let html = format!("<title>Text</title><pre>{}</pre>", escape(&text));
                 return Ok(Fetched::Page { url, html });
             }
         }
@@ -152,11 +152,11 @@ impl NetProvider for Net {
         let (client, waker) = (self.client.clone(), self.waker.clone());
         self.handle.spawn(async move {
             let asked = request.url.to_string();
-            log::line(&format!("recurso {asked}"));
+            log::line(&format!("resource {asked}"));
             match Net::bytes(&client, request).await {
                 Ok((url, bytes)) => handler.bytes(url.to_string(), bytes),
                 Err(error) => {
-                    log::line(&format!("recurso fallido {asked}: {error}"));
+                    log::line(&format!("resource failed {asked}: {error}"));
                     handler.error(asked, error)
                 }
             }

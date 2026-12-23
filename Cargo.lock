@@ -1640,7 +1640,7 @@ dependencies = [
 
 [[package]]
 name = "kyanite-browser"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "anyrender_vello_cpu",
  "blitz-dom",
@@ -1656,7 +1656,7 @@ dependencies = [
 
 [[package]]
 name = "kyanite-core"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "blitz-dom",
  "blitz-traits",
@@ -1670,7 +1670,7 @@ dependencies = [
 
 [[package]]
 name = "kyanite-js"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "blitz-dom",
  "blitz-html",

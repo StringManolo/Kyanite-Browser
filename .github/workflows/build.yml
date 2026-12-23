@@ -33,4 +33,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: kyanite-browser-${{ matrix.arch }}
-          path: target/${{ matrix.target }}/release/kyanite-browser
+          path: |
+            target/${{ matrix.target }}/release/kyanite-browser
+            packaging/

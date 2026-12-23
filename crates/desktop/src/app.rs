@@ -27,6 +27,7 @@ use winit_core::keyboard::{Key, ModifiersState, NamedKey};
 use winit_core::window::WindowId;
 
 use crate::chrome;
+use crate::scroll::Scrollbars;
 
 fn disabled(variable: &str) -> bool {
     std::env::var_os(variable).is_some_and(|v| v == "1")
@@ -87,6 +88,7 @@ struct App {
     start: Option<Url>,
     /// Shown in the toolbar until the next load.
     notice: Option<String>,
+    scrollbars: Scrollbars,
 }
 
 impl App {
@@ -157,7 +159,7 @@ impl App {
     fn load(&mut self, tab: u64, request: Request, visit: Visit) {
         let Some(state) = self.tabs.get_mut(tab) else { return };
         let seq = state.start();
-        log::line(&format!("cargando {}", request.url));
+        log::line(&format!("loading {}", request.url));
         self.notice = None;
         let (client, proxy, url) = (self.net.client(), self.inner.proxy.clone(), request.url.clone());
         self.runtime.spawn(async move {
@@ -179,7 +181,7 @@ impl App {
             Err(error) => (
                 loaded.url.clone(),
                 format!(
-                    "<title>Error</title><h1>No se pudo cargar</h1><p>{}<p><code>{}</code>",
+                    "<title>Error</title><h1>This page could not be loaded</h1><p>{}<p><code>{}</code>",
                     escape(loaded.url.as_str()),
                     escape(error)
                 ),
@@ -199,10 +201,10 @@ impl App {
             return;
         }
         let empty = state.url().is_none();
-        let notice = format!("Descargado: {} ({} KiB)", path.display(), bytes.div_ceil(1024));
+        let notice = format!("Downloaded: {} ({} KiB)", path.display(), bytes.div_ceil(1024));
         if empty {
-            state.title = "Descarga".into();
-            let html = format!("<title>Descarga</title><p>{}", escape(&notice));
+            state.title = "Download".into();
+            let html = format!("<title>Download</title><p>{}", escape(&notice));
             self.show(loaded.tab, loaded.seq, loaded.url.clone(), &html);
         } else {
             self.notice = Some(notice);
@@ -216,7 +218,7 @@ impl App {
         let Some(page) = self.pages.get_mut(&tab) else { return };
 
         let shell_provider = view.doc.inner().shell_provider.clone();
-        log::line(&format!("analizando {} bytes de {url}", html.len()));
+        log::line(&format!("parsing {} bytes from {url}", html.len()));
         let document = HtmlDocument::from_markup(
             html,
             DocumentConfig {
@@ -236,7 +238,7 @@ impl App {
             .find_title_node()
             .map(|n| n.text_content().trim().to_owned())
             .filter(|t| !t.is_empty())
-            .unwrap_or_else(|| url.host_str().unwrap_or("Página").to_owned());
+            .unwrap_or_else(|| url.host_str().unwrap_or("Page").to_owned());
         page.doc_id = Some(document.id());
         page.seq = seq;
         page.url = Some(url);
@@ -249,7 +251,7 @@ impl App {
             state.title = title;
         }
         self.refresh();
-        log::line("documento en pantalla");
+        log::line("document shown");
 
         // KYANITE_NO_JS=1: pages run no scripts.
         if !found.is_empty() && !disabled("KYANITE_NO_JS") {
@@ -286,7 +288,7 @@ impl App {
         let (Some(doc), Some(url)) = (page.doc.clone(), page.url.clone()) else { return };
         let engine = match Engine::new(doc, &url) {
             Ok(engine) => engine,
-            Err(error) => return log::line(&format!("[js error] no se pudo iniciar: {error}")),
+            Err(error) => return log::line(&format!("[js error] could not start: {error}")),
         };
         for (i, source) in ready.sources.iter().enumerate() {
             log::line(&format!("script {}/{} ({} bytes)", i + 1, ready.sources.len(), source.len()));
@@ -312,7 +314,7 @@ impl App {
             let request = client.request(method.parse().unwrap_or_default(), url).body(body);
             let (status, body) = match request.send().await {
                 // A redirect must not leave the origin either.
-                Ok(r) if r.url().origin() != origin => (0, "redirección a otro origen".to_owned()),
+                Ok(r) if r.url().origin() != origin => (0, "redirect to another origin".to_owned()),
                 Ok(r) => (r.status().as_u16(), r.text().await.unwrap_or_default()),
                 Err(e) => (0, e.to_string()),
             };
@@ -440,6 +442,33 @@ impl App {
         }
     }
 
+    /// The document of the active tab.
+    fn active_document(&self) -> Option<Rc<RefCell<blitz_dom::BaseDocument>>> {
+        let tab = self.tabs.active()?.id;
+        self.pages.get(&tab)?.doc.clone()
+    }
+
+    fn update_scrollbars(&mut self) {
+        let page = self.active_document();
+        let Some(view) = self.inner.windows.values_mut().next() else { return };
+        let changed = self.scrollbars.update(&mut view.doc.inner_mut(), page.as_deref());
+        if changed {
+            view.poll();
+            view.request_redraw();
+        }
+    }
+
+    /// Dragging and clicking the scrollbars. True if the event was theirs.
+    fn scrollbar_event(&mut self, event: &WindowEvent) -> bool {
+        let Some(page) = self.active_document() else { return false };
+        let Some(view) = self.inner.windows.values_mut().next() else { return false };
+        let used = self.scrollbars.handle(event, &view.doc.inner(), &page);
+        if used {
+            view.request_redraw();
+        }
+        used
+    }
+
     /// Ctrl+T, Ctrl+W, Ctrl+R, F5, Alt+Left, Alt+Right.
     fn shortcut(&mut self, key: &Key) -> bool {
         let ctrl = self.modifiers.control_key();
@@ -468,6 +497,9 @@ impl App {
 impl ApplicationHandler for App {
     fn can_create_surfaces(&mut self, event_loop: &dyn ActiveEventLoop) {
         self.inner.can_create_surfaces(event_loop);
+        if let Some(view) = self.view() {
+            view.window.set_window_icon(crate::window_icon());
+        }
         if let Some(url) = self.start.take() {
             let tab = self.new_tab();
             self.load(tab, Request::get(url), Visit::New);
@@ -487,6 +519,9 @@ impl ApplicationHandler for App {
                 return;
             }
             _ => {}
+        }
+        if self.scrollbar_event(&event) {
+            return;
         }
         self.inner.window_event(event_loop, id, event);
     }
@@ -515,6 +550,7 @@ impl ApplicationHandler for App {
         self.inner.about_to_wait(event_loop);
         let timer = self.timers();
         self.after_scripts();
+        self.update_scrollbars();
         if let Some(timer) = timer {
             let next = match event_loop.control_flow() {
                 ControlFlow::WaitUntil(other) => other.min(timer),
@@ -563,6 +599,7 @@ pub fn run(start: Url) -> Result<(), Box<dyn std::error::Error>> {
         modifiers: ModifiersState::default(),
         start: Some(start),
         notice: None,
+        scrollbars: Scrollbars::default(),
     };
     event_loop.run_app(Box::new(app))?;
     Ok(())

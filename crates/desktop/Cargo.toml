@@ -1,12 +1,12 @@
 [package]
 name = "kyanite-browser"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
 
 [dependencies]
 kyanite-core = { path = "../core" }
 kyanite-js = { path = "../js" }
-# Pintado solo por CPU: en proot no hay GPU.
+# CPU rendering only: there is no GPU under proot.
 anyrender_vello_cpu = { version = "0.20", features = ["softbuffer_window_renderer"] }
 blitz-shell = { version = "=0.3.0-beta.8", default-features = false, features = ["winit"] }
 tokio = { version = "1", features = ["rt-multi-thread"] }

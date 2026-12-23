@@ -33,19 +33,19 @@ fn runs_javascript() {
 #[test]
 fn scripts_change_the_document() {
     let (doc, js) = page("<p id=a>x</p><ul></ul>");
-    js.run("t", "document.getElementById('a').textContent = 'hola';
-        const li = document.createElement('li'); li.textContent = 'uno';
+    js.run("t", "document.getElementById('a').textContent = 'hello';
+        const li = document.createElement('li'); li.textContent = 'one';
         document.querySelector('ul').appendChild(li);
         document.body.classList.add('k'); document.querySelector('li').style.color = 'red';");
-    assert_eq!(text(&doc, "#a"), "hola");
-    assert_eq!(text(&doc, "body.k ul li[style='color:red']"), "uno");
-    js.run("t", "document.querySelector('ul').innerHTML = '<li>dos</li>'");
-    assert_eq!(text(&doc, "ul"), "dos");
+    assert_eq!(text(&doc, "#a"), "hello");
+    assert_eq!(text(&doc, "body.k ul li[style='color:red']"), "one");
+    js.run("t", "document.querySelector('ul').innerHTML = '<li>two</li>'");
+    assert_eq!(text(&doc, "ul"), "two");
 }
 
 #[test]
 fn events_bubble_and_can_be_cancelled() {
-    let (doc, js) = page("<div id=d><a id=l href=/x>ir</a></div><p></p>");
+    let (doc, js) = page("<div id=d><a id=l href=/x>go</a></div><p></p>");
     js.run("t", "document.getElementById('d').addEventListener('click',
         (e) => { document.querySelector('p').textContent = e.target.id; e.preventDefault(); })");
     let chain: Vec<_> = {
@@ -76,8 +76,19 @@ fn hostile_scripts_are_stopped() {
     let (doc, js) = page("<p>ok</p>");
     js.run("loop", "for (;;) {}");
     js.run("memory", "const a = []; for (;;) a.push('x'.repeat(1 << 20) + a.length)");
-    js.run("t", "fetch('http://other.test/').catch(() => document.querySelector('p').textContent = 'negado')");
+    js.run("t", "fetch('http://other.test/').catch(() => document.querySelector('p').textContent = 'denied')");
     js.run("t", "location.href = 'file:///etc/passwd'");
     assert!(js.take_actions().is_empty());
-    assert_eq!(text(&doc, "p"), "negado");
+    assert_eq!(text(&doc, "p"), "denied");
+}
+
+#[test]
+fn web_apis_used_by_real_sites() {
+    let (doc, js) = page("<div id=a><b>x</b></div><p></p>");
+    js.run("t", "const u = new URL('../q?x=1', location.href);
+        document.cookie = 'k=v; path=/';
+        const copy = document.getElementById('a').cloneNode(true);
+        document.querySelector('p').textContent = [u.href, u.searchParams.get('x'),
+            document.cookie, document.body instanceof Element, copy.textContent].join(' ')");
+    assert_eq!(text(&doc, "p"), "http://a.test/q?x=1 1 k=v true x");
 }

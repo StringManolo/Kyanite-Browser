@@ -61,6 +61,16 @@ impl Host {
     }
 }
 
+/// The code around the `eval_script:line:column` of a stack trace.
+fn source_near(code: &str, error: &str) -> Option<String> {
+    let place = error.split("eval_script:").nth(1)?;
+    let mut numbers = place.split(|c: char| !c.is_ascii_digit());
+    let line: usize = numbers.next()?.parse().ok()?;
+    let column: usize = numbers.next()?.parse().ok()?;
+    let text = code.lines().nth(line.checked_sub(1)?)?;
+    Some(text.chars().skip(column.saturating_sub(40)).take(100).collect())
+}
+
 fn attr_name(name: &str) -> QualName {
     QualName::new(None, ns!(), LocalName::from(name.to_ascii_lowercase()))
 }
@@ -237,6 +247,29 @@ impl Engine {
                 element.text_input_data().map(|t| t.editor.raw_text().to_string())
             })
         });
+        native!("__url", |input: String, base: Option<String>| -> Option<Vec<String>> {
+            let url = match base {
+                Some(base) => Url::parse(&base).ok()?.join(&input).ok()?,
+                None => Url::parse(&input).ok()?,
+            };
+            let part = |p: Option<&str>, mark: &str| {
+                p.filter(|p| !p.is_empty()).map(|p| format!("{mark}{p}")).unwrap_or_default()
+            };
+            Some(vec![
+                url.as_str().to_owned(),
+                format!("{}:", url.scheme()),
+                url.host_str().unwrap_or("").to_owned(),
+                url.port().map(|p| p.to_string()).unwrap_or_default(),
+                url.path().to_owned(),
+                part(url.query(), "?"),
+                part(url.fragment(), "#"),
+                url.origin().ascii_serialization(),
+            ])
+        });
+        let h = self.host.clone();
+        native!("__outer", move |node: u32| -> String {
+            h.node(node, |d, _, id| d.get_node(id).map(|x| x.outer_html()).unwrap_or_default())
+        });
         native!("__log", |level: String, text: String| eprintln!("[js {level}] {text}"));
         let (actions, base) = (self.actions.clone(), url.clone());
         native!("__navigate", move |to: String| {
@@ -282,7 +315,18 @@ impl Engine {
     }
 
     pub fn run(&self, label: &str, code: &str) {
-        self.turn(label, |ctx| ctx.eval::<(), _>(code));
+        self.turn(label, |ctx| {
+            let result = ctx.eval::<(), _>(code).catch(ctx);
+            if let Err(error) = result {
+                // QuickJS does not name what failed, so show the code there.
+                let text = error.to_string();
+                eprintln!("[js error] {label}: {text}");
+                if let Some(near) = source_near(code, &text) {
+                    eprintln!("[js error] near: {near}");
+                }
+            }
+            Ok(())
+        });
     }
 
     /// Calls a prelude function.

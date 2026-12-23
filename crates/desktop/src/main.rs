@@ -2,6 +2,13 @@
 
 mod app;
 mod chrome;
+mod scroll;
+
+/// The icon of the window, stored as raw 128x128 RGBA.
+fn window_icon() -> Option<winit_core::icon::Icon> {
+    let rgba = include_bytes!("../assets/icon-128.rgba").to_vec();
+    winit_core::icon::RgbaIcon::new(rgba, 128, 128).ok().map(Into::into)
+}
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     kyanite_core::log::init();

@@ -20,12 +20,17 @@ a{color:#dbe4ee;text-decoration:none}
 .btn{padding:4px 10px;background:#263545;border-radius:5px}
 .off{color:#73859a}
 .notice{padding:4px 8px;background:#2f6b4f;color:#fff}
-form{display:flex;flex:1;gap:4px;margin:0}
+form{display:flex;flex:1;margin:0}
 input{flex:1;min-width:0;padding:4px 8px;border:1px solid #73859a;border-radius:5px}
-button{padding:4px 10px}
-#pages{flex:1;position:relative;background:#fff;min-height:0}
+#view{flex:1;display:flex;flex-direction:column;min-height:0;background:#fff}
+#row{flex:1;display:flex;min-height:0}
+#pages{flex:1;position:relative;min-width:0}
+#vbar{width:14px;position:relative;background:#e4e8ee;display:none}
+#hbar{height:14px;position:relative;background:#e4e8ee;display:none}
+#vthumb{position:absolute;left:2px;width:10px;border-radius:5px;background:#73859a}
+#hthumb{position:absolute;top:2px;height:10px;border-radius:5px;background:#73859a}
 .page{position:absolute;top:0;left:0;width:100%;height:100%}
-</style><body><div id="bar"></div><div id="pages"></div></body>"#;
+</style><body><div id="bar"></div><div id="view"><div id="row"><div id="pages"></div><div id="vbar"><div id="vthumb"></div></div></div><div id="hbar"><div id="hthumb"></div></div></div></body>"#;
 
 pub fn toolbar(tabs: &Tabs, notice: Option<&str>) -> String {
     let active = tabs.active();
@@ -48,11 +53,11 @@ pub fn toolbar(tabs: &Tabs, notice: Option<&str>) -> String {
     };
     html += &button("←", "back", active.is_some_and(|t| t.back().is_some()));
     html += &button("→", "forward", active.is_some_and(|t| t.forward().is_some()));
-    html += &button("↻", "reload", active.is_some_and(|t| t.url().is_some()));
+    let reload = if active.is_some_and(|t| t.loading) { "…" } else { "↻" };
+    html += &button(reload, "reload", active.is_some_and(|t| t.url().is_some()));
     let url = active.and_then(|t| t.url()).map(|u| u.as_str()).unwrap_or("");
-    let status = if active.is_some_and(|t| t.loading) { "…" } else { "Ir" };
     html += &format!(
-        r#"<form action="/go" method="get"><input type="text" name="q" value="{}"><button type="submit">{status}</button></form></div>"#,
+        r#"<form action="/go" method="get"><input type="text" name="q" value="{}" placeholder="Enter an address"></form></div>"#,
         escape(url)
     );
     if let Some(notice) = notice {

@@ -1,43 +1,55 @@
-# Kyanite Browser (prototipo)
+# Kyanite Browser (prototype)
 
-| Carpeta | Qué es |
+| Folder | What it is |
 |---|---|
-| `crates/core` | Núcleo sin interfaz: direcciones, descarga y documento (Blitz) |
-| `crates/desktop` | Ventana X11 pintada solo con CPU |
-| `crates/js` | QuickJS (`rquickjs`) unido al DOM de Blitz |
+| `crates/core` | Headless core: addresses, network, downloads and tabs |
+| `crates/desktop` | X11 window, rendered on the CPU only (Blitz) |
+| `crates/js` | QuickJS (`rquickjs`) bound to the Blitz DOM |
+| `packaging` | Icon and desktop entry |
 
     cargo run --release -p kyanite-browser -- example.com
 
-## Uso
+## Usage
 
-Barra de direcciones, pestañas, atrás, adelante y recargar.
-Atajos: Ctrl+T, Ctrl+W, Ctrl+R o F5, Alt+izquierda, Alt+derecha.
+Address bar, tabs, back, forward, reload and scrollbars.
+Shortcuts: Ctrl+T, Ctrl+W, Ctrl+R or F5, Alt+Left, Alt+Right.
 
-## Dependencias en ejecución (Kyanite / Debian)
+## Runtime dependencies (Kyanite / Debian)
 
     kpkg add libxkbcommon-x11-0 libxkbcommon0 libx11-6 libx11-xcb1 libxcb1 libxcb-xkb1 libxext6 libxfixes3 libxi6 libxcursor1 libfontconfig1 fonts-dejavu-core ca-certificates
 
-## Descargas
+## Menu entry and icon
 
-Lo que no es una página se guarda en `~/Downloads` (o `XDG_DOWNLOAD_DIR`) sin sobrescribir.
+The window icon is built into the binary. To add the browser to the application menu:
+
+    mkdir -p ~/.local/share/applications ~/.local/share/icons/hicolor/256x256/apps
+    cp packaging/kyanite-browser.desktop ~/.local/share/applications/
+    cp packaging/kyanite-browser.png ~/.local/share/icons/hicolor/256x256/apps/
+
+The desktop entry expects `kyanite-browser` to be in your `PATH`.
+
+## Downloads
+
+Anything that is not a page is saved to `~/Downloads` (or `XDG_DOWNLOAD_DIR`) without overwriting.
 
 ## JavaScript
 
-Scripts clásicos, DOM básico, eventos, temporizadores y `fetch` del mismo origen.
-Faltan módulos, `XMLHttpRequest`, scripts añadidos en caliente, CORS, medidas de
-elementos y almacenamiento persistente. Muchas webs complejas darán errores.
+Classic scripts, a basic DOM, events, timers, `URL`, cookies kept for the life of the
+page, and same-origin `fetch`. Missing: modules, `XMLHttpRequest`, scripts added at run
+time, CORS, element measurements and persistent storage. Many complex sites will fail.
+Script errors are printed with the code around the failing spot.
 
-## Si se cierra
+## If it closes or a page looks blank
 
-El log queda en `~/.kyanite-browser.log`. Para acotar el fallo, probar de una en una:
+The log is in `~/.kyanite-browser.log`. To narrow the problem down, try one at a time:
 
     KYANITE_NO_JS=1 kyanite-browser github.com
     KYANITE_NO_RESOURCES=1 kyanite-browser github.com
     STYLO_THREADS=1 kyanite-browser github.com
 
-Traza nativa: `kpkg add gdb`, y después
+Native backtrace: `kpkg add gdb`, then
 `gdb -batch -ex run -ex bt --args kyanite-browser github.com`
 
-## Pendiente
+## Pending
 
-Marcadores, Android y terminal.
+Bookmarks, Android and terminal.

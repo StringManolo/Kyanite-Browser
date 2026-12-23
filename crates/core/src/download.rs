@@ -38,7 +38,7 @@ fn sanitize(name: &str) -> String {
     let base = name.rsplit(['/', '\\']).next().unwrap_or("");
     let clean: String = base.chars().filter(|c| !c.is_control()).take(120).collect();
     let clean = clean.trim().trim_start_matches('.');
-    if clean.is_empty() { "descarga".into() } else { clean.into() }
+    if clean.is_empty() { "download".into() } else { clean.into() }
 }
 
 /// Creates a new file in `dir`, adding a number instead of overwriting.

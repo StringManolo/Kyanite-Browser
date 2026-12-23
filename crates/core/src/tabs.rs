@@ -92,7 +92,7 @@ impl Tabs {
         self.next_id += 1;
         self.list.push(Tab {
             id: self.next_id,
-            title: "Nueva pestaña".into(),
+            title: "New tab".into(),
             loading: false,
             history: Vec::new(),
             pos: 0,

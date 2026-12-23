@@ -233,7 +233,7 @@
     toString: () => __href,
   };
   Object.defineProperty(g, "location", { get: () => location, set: (v) => __navigate(String(v)) });
-  g.navigator = { userAgent: "KyaniteBrowser/0.1", language: "es-ES", languages: ["es-ES", "es"] };
+  g.navigator = { userAgent: "KyaniteBrowser/0.1", language: "en-US", languages: ["en-US", "en"] };
 
   const show = (x) => {
     if (typeof x === "string") return x;
@@ -294,7 +294,7 @@
     pending.set(id, { resolve, reject, url: String(url) });
     if (!__request(id, String(url), String(init.method || "GET"), String(init.body ?? ""))) {
       pending.delete(id);
-      reject(new TypeError("fetch: solo se permite el mismo origen"));
+      reject(new TypeError("fetch: only the same origin is allowed"));
     }
   });
   g.__respond = (id, status, body) => {
@@ -308,6 +308,119 @@
       json: () => new Promise((r) => r(JSON.parse(body))),
     });
   };
+
+  // Web APIs that real sites expect to exist.
+  Object.assign(g, { EventTarget, Node, Text, Element, HTMLElement: Element });
+  for (const name of ["HTMLInputElement", "HTMLAnchorElement", "HTMLImageElement", "HTMLFormElement",
+                      "HTMLButtonElement", "SVGElement", "DocumentFragment", "HTMLIFrameElement"])
+    g[name] ||= class extends Element {};
+
+  class URLSearchParams {
+    constructor(init = "") {
+      const decode = (x) => { try { return decodeURIComponent(x.replace(/\+/g, " ")); } catch { return x; } };
+      if (typeof init === "string")
+        this._l = init.replace(/^\?/, "").split("&").filter(Boolean)
+          .map((p) => { const i = p.indexOf("="); return i < 0 ? [decode(p), ""] : [decode(p.slice(0, i)), decode(p.slice(i + 1))]; });
+      else
+        this._l = (Array.isArray(init) ? init : init instanceof URLSearchParams ? init._l : Object.entries(init))
+          .map(([k, v]) => [String(k), String(v)]);
+    }
+    get(k) { return this._l.find((p) => p[0] === k)?.[1] ?? null; }
+    getAll(k) { return this._l.filter((p) => p[0] === k).map((p) => p[1]); }
+    has(k) { return this._l.some((p) => p[0] === k); }
+    append(k, v) { this._l.push([String(k), String(v)]); }
+    delete(k) { this._l = this._l.filter((p) => p[0] !== k); }
+    set(k, v) { this.delete(k); this.append(k, v); }
+    forEach(f) { this._l.forEach(([k, v]) => f(v, k, this)); }
+    entries() { return this._l.map((p) => [...p])[Symbol.iterator](); }
+    keys() { return this._l.map((p) => p[0])[Symbol.iterator](); }
+    values() { return this._l.map((p) => p[1])[Symbol.iterator](); }
+    [Symbol.iterator]() { return this.entries(); }
+    toString() { return this._l.map((p) => p.map(encodeURIComponent).join("=")).join("&"); }
+  }
+  g.URLSearchParams = URLSearchParams;
+
+  g.URL = class URL {
+    constructor(input, base) {
+      const p = __url(String(input), base === undefined ? null : String(base));
+      if (!p) throw new TypeError("Invalid URL");
+      [this.href, this.protocol, this.hostname, this.port, this.pathname, this.search, this.hash, this.origin] = p;
+      this.host = this.port ? this.hostname + ":" + this.port : this.hostname;
+      this.searchParams = new URLSearchParams(this.search);
+    }
+    toString() { return this.href; }
+    toJSON() { return this.href; }
+  };
+
+  const cookies = new Map();  // visible to this page's scripts only
+  Object.defineProperty(document, "cookie", {
+    get: () => [...cookies].map(([k, v]) => k + "=" + v).join("; "),
+    set: (v) => {
+      const pair = String(v).split(";")[0], i = pair.indexOf("=");
+      if (i > 0) cookies.set(pair.slice(0, i).trim(), pair.slice(i + 1).trim());
+    },
+  });
+  Object.assign(document, {
+    nodeType: 9,
+    referrer: "",
+    visibilityState: "visible",
+    hidden: false,
+    createElementNS: (_, t) => document.createElement(t),
+    createDocumentFragment: () => document.createElement("div"),
+    getElementsByName: (n) => document.querySelectorAll('[name="' + String(n).replace(/["\\]/g, "\\$&") + '"]'),
+  });
+
+  Object.assign(Element.prototype, {
+    contains(other) { for (let n = other; n; n = n.parentNode) if (n === this) return true; return false; },
+    cloneNode(deep) {
+      const box = document.createElement("div");
+      box.innerHTML = __outer(this._h);
+      const copy = box.firstChild;
+      if (!deep) copy.innerHTML = "";
+      copy.remove();
+      return copy;
+    },
+    insertAdjacentHTML(where, html) {
+      const box = document.createElement("div");
+      box.innerHTML = String(html);
+      const items = box.childNodes;
+      const at = String(where).toLowerCase();
+      if (at === "beforeend") this.append(...items);
+      else if (at === "afterbegin") this.prepend(...items);
+      else if (at === "beforebegin") this.before(...items);
+      else this.after(...items);
+    },
+    before(...items) { items.forEach((i) => this.parentNode?.insertBefore(toNode(i), this)); },
+    after(...items) { const next = this.nextSibling; items.forEach((i) => this.parentNode?.insertBefore(toNode(i), next)); },
+    replaceWith(...items) { this.before(...items); this.remove(); },
+    toggleAttribute(n, force) {
+      const on = force === undefined ? !this.hasAttribute(n) : !!force;
+      on ? this.setAttribute(n, "") : this.removeAttribute(n);
+      return on;
+    },
+    getBoundingClientRect: () => ({ x: 0, y: 0, top: 0, left: 0, right: 0, bottom: 0, width: 0, height: 0 }),
+    focus() {}, blur() {}, scrollIntoView() {},
+  });
+  Object.defineProperties(Element.prototype, {
+    firstElementChild: { get() { return this.children[0] || null; } },
+    lastElementChild: { get() { return this.children.at(-1) || null; } },
+    nextElementSibling: { get() { let n = this.nextSibling; while (n && n.nodeType !== 1) n = n.nextSibling; return n; } },
+    isConnected: { get() { return document.documentElement.contains(this); } },
+    ownerDocument: { get() { return document; } },
+  });
+
+  class Observer { observe() {} unobserve() {} disconnect() {} takeRecords() { return []; } }
+  g.MutationObserver = g.IntersectionObserver = g.ResizeObserver = g.PerformanceObserver = Observer;
+  g.matchMedia = (media) => ({ media: String(media), matches: false, addListener() {}, removeListener() {},
+                               addEventListener() {}, removeEventListener() {} });
+  g.getComputedStyle = (el) => el.style;
+  g.performance = { now: () => Date.now() - started, mark() {}, measure() {}, getEntriesByType: () => [] };
+  const started = Date.now();
+  g.history = { length: 1, state: null, pushState(s) { this.state = s; }, replaceState(s) { this.state = s; },
+                back() {}, forward() {}, go() {} };
+  g.screen = { width: 1280, height: 720 };
+  g.innerWidth = 1280; g.innerHeight = 720; g.devicePixelRatio = 1; g.scrollX = g.scrollY = 0;
+  g.scrollTo = g.scrollBy = () => {};
 
   // Events coming from the user
   g.__dispatch = (chain, type, key, bubbles) => {
