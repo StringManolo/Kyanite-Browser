@@ -1,0 +1,36 @@
+name: build
+on: [push, pull_request, workflow_dispatch]
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    # Debian bookworm, so the binaries do not need a newer glibc than 2.36.
+    container: rust:1.97-bookworm
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: armhf, target: armv7-unknown-linux-gnueabihf, triple: arm-linux-gnueabihf, qemu: qemu-arm-static }
+          - { arch: arm64, target: aarch64-unknown-linux-gnu, triple: aarch64-linux-gnu, qemu: qemu-aarch64-static }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cross toolchain
+        run: |
+          dpkg --add-architecture ${{ matrix.arch }}
+          apt-get update
+          apt-get install -y crossbuild-essential-${{ matrix.arch }} pkg-config qemu-user-static \
+            libfontconfig1-dev:${{ matrix.arch }}
+          rustup target add ${{ matrix.target }}
+      - name: Build
+        env:
+          CARGO_TARGET_ARMV7_UNKNOWN_LINUX_GNUEABIHF_LINKER: arm-linux-gnueabihf-gcc
+          CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER: aarch64-linux-gnu-gcc
+          PKG_CONFIG_ALLOW_CROSS: "1"
+          PKG_CONFIG_LIBDIR: /usr/lib/${{ matrix.triple }}/pkgconfig:/usr/share/pkgconfig
+        run: cargo build --release --target ${{ matrix.target }} -p kyanite-browser -p kyanite-js --examples --bins
+      - name: QuickJS smoke test (emulated)
+        run: ${{ matrix.qemu }} -L /usr/${{ matrix.triple }} target/${{ matrix.target }}/release/examples/smoke
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kyanite-browser-${{ matrix.arch }}
+          path: target/${{ matrix.target }}/release/kyanite-browser
