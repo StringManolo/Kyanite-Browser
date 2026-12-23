@@ -1,7 +1,13 @@
 [package]
 name = "kyanite-js"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 
 [dependencies]
 rquickjs = "0.15"
+blitz-dom = { version = "=0.3.0-beta.8", default-features = false }
+blitz-traits = "=0.3.0-beta.8"
+url = "2"
+
+[dev-dependencies]
+blitz-html = { version = "=0.3.0-beta.8", default-features = false }

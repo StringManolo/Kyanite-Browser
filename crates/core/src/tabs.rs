@@ -47,6 +47,15 @@ impl Tab {
         self.seq
     }
 
+    /// Ends a load that did not produce a page, such as a download.
+    pub fn cancel(&mut self, seq: u64) -> bool {
+        if seq != self.seq {
+            return false;
+        }
+        self.loading = false;
+        true
+    }
+
     /// Records a finished load. Returns false if a newer one replaced it.
     pub fn commit(&mut self, seq: u64, url: Url, visit: Visit) -> bool {
         if seq != self.seq {

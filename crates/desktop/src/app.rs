@@ -1,28 +1,36 @@
 //! Event loop: keeps the toolbar, the tabs and their documents in step.
 
+use std::cell::RefCell;
 use std::collections::HashMap;
+use std::rc::Rc;
 use std::sync::Arc;
+use std::time::Instant;
 
 use anyrender_vello_cpu::VelloCpuWindowRenderer;
-use blitz_dom::{Document, DocumentConfig, LocalName, NodeId, QualName, ns};
+use blitz_dom::{DocumentConfig, LocalName, NodeId, QualName, ns};
 use blitz_html::{HtmlDocument, HtmlProvider};
-use blitz_net::Provider;
 use blitz_shell::{
     BlitzApplication, BlitzShellEvent, BlitzShellProxy, View, WindowConfig,
     create_default_event_loop,
 };
 use blitz_traits::navigation::{NavigationOptions, NavigationProvider, NavigationTarget};
 use blitz_traits::net::{NetProvider, Request};
+use kyanite_core::net::{Fetched, Net};
 use kyanite_core::tabs::{Tabs, Visit};
-use kyanite_core::{escape, parse_address};
+use kyanite_core::{escape, log, parse_address};
+use kyanite_js::{Action, Engine, PageDocument, Script, scripts};
 use url::Url;
 use winit_core::application::ApplicationHandler;
 use winit_core::event::{ElementState, WindowEvent};
-use winit_core::event_loop::ActiveEventLoop;
+use winit_core::event_loop::{ActiveEventLoop, ControlFlow};
 use winit_core::keyboard::{Key, ModifiersState, NamedKey};
 use winit_core::window::WindowId;
 
 use crate::chrome;
+
+fn disabled(variable: &str) -> bool {
+    std::env::var_os(variable).is_some_and(|v| v == "1")
+}
 
 /// Links and forms of any document end up here, on the event loop.
 struct Navigator(BlitzShellProxy);
@@ -38,24 +46,47 @@ struct Loaded {
     seq: u64,
     visit: Visit,
     url: Url,
-    result: Result<(Url, String), String>,
+    result: Result<Fetched, String>,
+}
+
+/// The sources of a page's scripts, in order, once all have arrived.
+struct ScriptsReady {
+    tab: u64,
+    seq: u64,
+    sources: Vec<String>,
+}
+
+/// The answer to a script's `fetch`.
+struct Response {
+    tab: u64,
+    seq: u64,
+    id: u32,
+    status: u16,
+    body: String,
 }
 
 /// Where the document of a tab lives.
 struct Page {
     node: NodeId,
     doc_id: Option<usize>,
+    /// Load that produced the document; replies for older ones are dropped.
+    seq: u64,
+    url: Option<Url>,
+    doc: Option<Rc<RefCell<blitz_dom::BaseDocument>>>,
+    engine: Rc<RefCell<Option<Engine>>>,
 }
 
 struct App {
     inner: BlitzApplication<VelloCpuWindowRenderer>,
     runtime: tokio::runtime::Runtime,
-    net: Arc<Provider>,
+    net: Arc<Net>,
     navigator: Arc<Navigator>,
     tabs: Tabs,
     pages: HashMap<u64, Page>,
     modifiers: ModifiersState,
     start: Option<Url>,
+    /// Shown in the toolbar until the next load.
+    notice: Option<String>,
 }
 
 impl App {
@@ -79,7 +110,8 @@ impl App {
                 mutator.append_children(pages, &[node]);
                 drop(mutator);
                 drop(doc);
-                self.pages.insert(id, Page { node, doc_id: None });
+                let page = Page { node, doc_id: None, seq: 0, url: None, doc: None, engine: Rc::default() };
+                self.pages.insert(id, page);
             }
         }
         id
@@ -101,7 +133,7 @@ impl App {
 
     /// Redraws the toolbar and shows only the active page.
     fn refresh(&mut self) {
-        let html = chrome::toolbar(&self.tabs);
+        let html = chrome::toolbar(&self.tabs, self.notice.as_deref());
         let active = self.tabs.active().map(|t| (t.id, t.title.clone()));
         let nodes: Vec<(u64, NodeId)> = self.pages.iter().map(|(id, p)| (*id, p.node)).collect();
         let Some(view) = self.view() else { return };
@@ -125,18 +157,25 @@ impl App {
     fn load(&mut self, tab: u64, request: Request, visit: Visit) {
         let Some(state) = self.tabs.get_mut(tab) else { return };
         let seq = state.start();
-        let (net, proxy, url) = (self.net.clone(), self.inner.proxy.clone(), request.url.clone());
+        log::line(&format!("cargando {}", request.url));
+        self.notice = None;
+        let (client, proxy, url) = (self.net.client(), self.inner.proxy.clone(), request.url.clone());
         self.runtime.spawn(async move {
-            let result = kyanite_core::fetch(net, request).await;
+            let result = Net::navigate(client, request).await;
             let loaded = Loaded { tab, seq, visit, url, result };
             proxy.send_event(BlitzShellEvent::Embedder(Arc::new(loaded)));
         });
         self.refresh();
     }
 
+    fn send<T: Send + Sync + 'static>(proxy: &BlitzShellProxy, value: T) {
+        proxy.send_event(BlitzShellEvent::Embedder(Arc::new(value)));
+    }
+
     fn finish(&mut self, loaded: &Loaded) {
         let (url, html) = match &loaded.result {
-            Ok((url, html)) => (url.clone(), html.clone()),
+            Ok(Fetched::Page { url, html }) => (url.clone(), html.clone()),
+            Ok(Fetched::Download { path, bytes }) => return self.downloaded(loaded, path, *bytes),
             Err(error) => (
                 loaded.url.clone(),
                 format!(
@@ -150,29 +189,193 @@ impl App {
         if !state.commit(loaded.seq, url.clone(), loaded.visit) {
             return;
         }
+        self.show(loaded.tab, loaded.seq, url, &html);
+    }
+
+    /// The tab keeps its page; only the notice is new.
+    fn downloaded(&mut self, loaded: &Loaded, path: &std::path::Path, bytes: u64) {
+        let Some(state) = self.tabs.get_mut(loaded.tab) else { return };
+        if !state.cancel(loaded.seq) {
+            return;
+        }
+        let empty = state.url().is_none();
+        let notice = format!("Descargado: {} ({} KiB)", path.display(), bytes.div_ceil(1024));
+        if empty {
+            state.title = "Descarga".into();
+            let html = format!("<title>Descarga</title><p>{}", escape(&notice));
+            self.show(loaded.tab, loaded.seq, loaded.url.clone(), &html);
+        } else {
+            self.notice = Some(notice);
+            self.refresh();
+        }
+    }
+
+    /// Builds the document of a tab and starts its scripts.
+    fn show(&mut self, tab: u64, seq: u64, url: Url, html: &str) {
         let Some(view) = self.inner.windows.values_mut().next() else { return };
-        let Some(page) = self.pages.get_mut(&loaded.tab) else { return };
+        let Some(page) = self.pages.get_mut(&tab) else { return };
 
         let shell_provider = view.doc.inner().shell_provider.clone();
+        log::line(&format!("analizando {} bytes de {url}", html.len()));
         let document = HtmlDocument::from_markup(
-            &html,
+            html,
             DocumentConfig {
                 base_url: Some(url.to_string()),
-                net_provider: Some(self.net.clone() as Arc<dyn NetProvider>),
+                // KYANITE_NO_RESOURCES=1: no styles, images or fonts.
+                net_provider: (!disabled("KYANITE_NO_RESOURCES"))
+                    .then(|| self.net.clone() as Arc<dyn NetProvider>),
                 navigation_provider: Some(self.navigator.clone()),
                 html_parser_provider: Some(Arc::new(HtmlProvider)),
                 shell_provider: Some(shell_provider),
                 ..Default::default()
             },
-        );
-        state.title = document
+        )
+        .into_inner();
+        let found = scripts(&document, &url);
+        let title = document
             .find_title_node()
             .map(|n| n.text_content().trim().to_owned())
             .filter(|t| !t.is_empty())
             .unwrap_or_else(|| url.host_str().unwrap_or("Página").to_owned());
         page.doc_id = Some(document.id());
-        view.doc.inner_mut().set_sub_document(page.node, Box::new(document));
+        page.seq = seq;
+        page.url = Some(url);
+        page.engine = Rc::default();
+        let document = Rc::new(RefCell::new(document));
+        page.doc = Some(document.clone());
+        let wrapper = PageDocument { doc: document, engine: page.engine.clone() };
+        view.doc.inner_mut().set_sub_document(page.node, Box::new(wrapper));
+        if let Some(state) = self.tabs.get_mut(tab) {
+            state.title = title;
+        }
         self.refresh();
+        log::line("documento en pantalla");
+
+        // KYANITE_NO_JS=1: pages run no scripts.
+        if !found.is_empty() && !disabled("KYANITE_NO_JS") {
+            let (client, proxy) = (self.net.client(), self.inner.proxy.clone());
+            self.runtime.spawn(async move {
+                // All at once, then run in document order.
+                let tasks: Vec<_> = found
+                    .into_iter()
+                    .map(|script| {
+                        let client = client.clone();
+                        tokio::spawn(async move {
+                            match script {
+                                Script::Inline(code) => Some(code),
+                                Script::External(url) => Net::bytes(&client, Request::get(url))
+                                    .await
+                                    .map(|(_, body)| String::from_utf8_lossy(&body).into_owned())
+                                    .map_err(|e| eprintln!("[js error] script: {e}"))
+                                    .ok(),
+                            }
+                        })
+                    })
+                    .collect();
+                let mut sources = Vec::new();
+                for task in tasks {
+                    sources.extend(task.await.ok().flatten());
+                }
+                Self::send(&proxy, ScriptsReady { tab, seq, sources });
+            });
+        }
+    }
+
+    fn run_scripts(&mut self, ready: &ScriptsReady) {
+        let Some(page) = self.pages.get(&ready.tab).filter(|p| p.seq == ready.seq) else { return };
+        let (Some(doc), Some(url)) = (page.doc.clone(), page.url.clone()) else { return };
+        let engine = match Engine::new(doc, &url) {
+            Ok(engine) => engine,
+            Err(error) => return log::line(&format!("[js error] no se pudo iniciar: {error}")),
+        };
+        for (i, source) in ready.sources.iter().enumerate() {
+            log::line(&format!("script {}/{} ({} bytes)", i + 1, ready.sources.len(), source.len()));
+            engine.run(url.as_str(), source);
+        }
+        engine.loaded();
+        *page.engine.borrow_mut() = Some(engine);
+        self.after_scripts();
+    }
+
+    fn respond(&mut self, response: &Response) {
+        let Some(page) = self.pages.get(&response.tab).filter(|p| p.seq == response.seq) else { return };
+        if let Some(engine) = page.engine.borrow().as_ref() {
+            engine.respond(response.id, response.status, &response.body);
+        }
+        self.after_scripts();
+    }
+
+    fn fetch_for_script(&mut self, tab: u64, seq: u64, id: u32, url: Url, method: String, body: String) {
+        let (client, proxy) = (self.net.client(), self.inner.proxy.clone());
+        self.runtime.spawn(async move {
+            let origin = url.origin();
+            let request = client.request(method.parse().unwrap_or_default(), url).body(body);
+            let (status, body) = match request.send().await {
+                // A redirect must not leave the origin either.
+                Ok(r) if r.url().origin() != origin => (0, "redirección a otro origen".to_owned()),
+                Ok(r) => (r.status().as_u16(), r.text().await.unwrap_or_default()),
+                Err(e) => (0, e.to_string()),
+            };
+            Self::send(&proxy, Response { tab, seq, id, status, body });
+        });
+    }
+
+    /// Does what scripts asked for and shows what they changed.
+    fn after_scripts(&mut self) {
+        let mut asked = Vec::new();
+        let mut retitled = false;
+        for (&tab, page) in &self.pages {
+            let engine = page.engine.borrow();
+            let Some(engine) = engine.as_ref() else { continue };
+            asked.extend(engine.take_actions().into_iter().map(|a| (tab, page.seq, a)));
+            let title = page.doc.as_ref().and_then(|d| {
+                d.borrow().find_title_node().map(|n| n.text_content().trim().to_owned())
+            });
+            if let Some(title) = title.filter(|t| !t.is_empty())
+                && let Some(state) = self.tabs.get_mut(tab)
+                && state.title != title
+            {
+                state.title = title;
+                retitled = true;
+            }
+        }
+        for (tab, seq, action) in asked {
+            match action {
+                Action::Navigate(url) => self.load(tab, Request::get(url), Visit::New),
+                Action::Fetch { id, url, method, body } => {
+                    self.fetch_for_script(tab, seq, id, url, method, body)
+                }
+            }
+        }
+        if retitled {
+            self.refresh();
+        }
+    }
+
+    /// Runs due timers and returns when the next one is.
+    fn timers(&mut self) -> Option<Instant> {
+        let mut ran = false;
+        let mut next: Option<Instant> = None;
+        for page in self.pages.values() {
+            let engine = page.engine.borrow();
+            let Some(engine) = engine.as_ref() else { continue };
+            let Some(mut wait) = engine.next_timer() else { continue };
+            if wait.is_zero() {
+                engine.run_timers();
+                ran = true;
+                match engine.next_timer() {
+                    Some(again) => wait = again.max(std::time::Duration::from_millis(4)),
+                    None => continue,
+                }
+            }
+            let due = Instant::now() + wait;
+            next = Some(next.map_or(due, |n| n.min(due)));
+        }
+        if ran && let Some(view) = self.view() {
+            view.poll();
+            view.request_redraw();
+        }
+        next
     }
 
     fn navigate(&mut self, options: NavigationOptions) {
@@ -295,6 +498,10 @@ impl ApplicationHandler for App {
                 BlitzShellEvent::Embedder(data) => {
                     if let Some(loaded) = data.downcast_ref::<Loaded>() {
                         self.finish(loaded);
+                    } else if let Some(ready) = data.downcast_ref::<ScriptsReady>() {
+                        self.run_scripts(ready);
+                    } else if let Some(response) = data.downcast_ref::<Response>() {
+                        self.respond(response);
                     }
                 }
                 other => self.inner.handle_blitz_shell_event(event_loop, other),
@@ -303,7 +510,19 @@ impl ApplicationHandler for App {
     }
 
     fn about_to_wait(&mut self, event_loop: &dyn ActiveEventLoop) {
+        // Reset first, so an expired deadline does not spin the loop.
+        event_loop.set_control_flow(ControlFlow::Wait);
         self.inner.about_to_wait(event_loop);
+        let timer = self.timers();
+        self.after_scripts();
+        if let Some(timer) = timer {
+            let next = match event_loop.control_flow() {
+                ControlFlow::WaitUntil(other) => other.min(timer),
+                ControlFlow::Poll => return,
+                ControlFlow::Wait => timer,
+            };
+            event_loop.set_control_flow(ControlFlow::WaitUntil(next));
+        }
     }
 }
 
@@ -316,7 +535,7 @@ pub fn run(start: Url) -> Result<(), Box<dyn std::error::Error>> {
 
     let event_loop = create_default_event_loop();
     let (proxy, receiver) = BlitzShellProxy::new(event_loop.create_proxy());
-    let net = Arc::new(Provider::new(Some(Arc::new(proxy.clone()))));
+    let net = Arc::new(Net::new(Arc::new(proxy.clone()))?);
     let navigator = Arc::new(Navigator(proxy.clone()));
 
     let chrome_document = HtmlDocument::from_markup(
@@ -343,6 +562,7 @@ pub fn run(start: Url) -> Result<(), Box<dyn std::error::Error>> {
         pages: HashMap::new(),
         modifiers: ModifiersState::default(),
         start: Some(start),
+        notice: None,
     };
     event_loop.run_app(Box::new(app))?;
     Ok(())

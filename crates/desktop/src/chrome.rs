@@ -19,6 +19,7 @@ a{color:#dbe4ee;text-decoration:none}
 .tools{display:flex;gap:4px;padding:4px;background:#3b5069;align-items:center}
 .btn{padding:4px 10px;background:#263545;border-radius:5px}
 .off{color:#73859a}
+.notice{padding:4px 8px;background:#2f6b4f;color:#fff}
 form{display:flex;flex:1;gap:4px;margin:0}
 input{flex:1;min-width:0;padding:4px 8px;border:1px solid #73859a;border-radius:5px}
 button{padding:4px 10px}
@@ -26,7 +27,7 @@ button{padding:4px 10px}
 .page{position:absolute;top:0;left:0;width:100%;height:100%}
 </style><body><div id="bar"></div><div id="pages"></div></body>"#;
 
-pub fn toolbar(tabs: &Tabs) -> String {
+pub fn toolbar(tabs: &Tabs, notice: Option<&str>) -> String {
     let active = tabs.active();
     let mut html = String::from(r#"<div class="tabs">"#);
     for tab in tabs.iter() {
@@ -54,5 +55,8 @@ pub fn toolbar(tabs: &Tabs) -> String {
         r#"<form action="/go" method="get"><input type="text" name="q" value="{}"><button type="submit">{status}</button></form></div>"#,
         escape(url)
     );
+    if let Some(notice) = notice {
+        html += &format!(r#"<div class="notice">{}</div>"#, escape(notice));
+    }
     html
 }

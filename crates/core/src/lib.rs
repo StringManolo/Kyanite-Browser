@@ -1,11 +1,10 @@
 //! Kyanite core: everything that does not depend on the user interface.
 
-use std::sync::Arc;
+pub mod download;
+pub mod log;
+pub mod net;
+pub mod tabs;
 
-use blitz_dom::DocumentConfig;
-use blitz_html::HtmlDocument;
-use blitz_net::Provider;
-use blitz_traits::net::{NetProvider, Request};
 use url::Url;
 
 /// Turns what the user typed into a URL (`example.com` means https).
@@ -18,21 +17,9 @@ pub fn parse_address(input: &str) -> Result<Url, url::ParseError> {
     }
 }
 
-/// Downloads a page and builds its document. Sub-resources (CSS, images,
-/// fonts) are fetched through `net` as the document asks for them.
-pub async fn load(net: Arc<Provider>, url: Url) -> Result<HtmlDocument, String> {
-    let (final_url, body) = net
-        .fetch_async(Request::get(url))
-        .await
-        .map_err(|e| format!("{e:?}"))?;
-    Ok(HtmlDocument::from_markup(
-        &String::from_utf8_lossy(&body),
-        DocumentConfig {
-            base_url: Some(final_url),
-            net_provider: Some(net as Arc<dyn NetProvider>),
-            ..Default::default()
-        },
-    ))
+/// Text made safe to put inside HTML.
+pub fn escape(text: &str) -> String {
+    text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
 }
 
 #[cfg(test)]

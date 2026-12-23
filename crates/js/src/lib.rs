@@ -1,7 +1,14 @@
-//! QuickJS engine. Not yet connected to the document.
+//! JavaScript for Kyanite: QuickJS bound to a Blitz document.
+
+mod engine;
+mod page;
+
+pub use engine::{Action, Engine};
+pub use page::{PageDocument, Script, scripts};
 
 use rquickjs::{Context, Runtime};
 
+/// Evaluates an expression on its own. Used by the cross-build smoke test.
 pub fn eval_to_string(code: &str) -> rquickjs::Result<String> {
     let runtime = Runtime::new()?;
     let context = Context::full(&runtime)?;
@@ -9,9 +16,4 @@ pub fn eval_to_string(code: &str) -> rquickjs::Result<String> {
 }
 
 #[cfg(test)]
-mod tests {
-    #[test]
-    fn runs_javascript() {
-        assert_eq!(super::eval_to_string("[1,2,3].map(x => x * 2)").unwrap(), "2,4,6");
-    }
-}
+mod tests;

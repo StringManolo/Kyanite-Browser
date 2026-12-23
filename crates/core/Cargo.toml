@@ -1,12 +1,16 @@
 [package]
 name = "kyanite-core"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 
 # Sin ventanas ni toolkit: lo usan Desktop, Android y Terminal.
 [dependencies]
 blitz-dom = { version = "=0.3.0-beta.8", default-features = false, features = ["svg", "woff", "system-fonts", "floats"] }
-blitz-html = { version = "=0.3.0-beta.8", default-features = false }
-blitz-net = { version = "=0.3.0-beta.8", default-features = false, features = ["cookies", "http2"] }
 blitz-traits = "=0.3.0-beta.8"
+# Sin estas features las imágenes PNG/JPEG/GIF/WebP no se decodifican.
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
+reqwest = { version = "0.13", default-features = false, features = ["rustls", "charset", "cookies", "http2", "form", "gzip", "brotli"] }
+tokio = { version = "1", features = ["rt-multi-thread"] }
+data-url = "0.3"
+percent-encoding = "2"
 url = "2"
