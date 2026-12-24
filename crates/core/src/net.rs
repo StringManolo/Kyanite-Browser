@@ -32,6 +32,10 @@ pub struct Net {
 impl Net {
     /// Must be called inside a tokio runtime.
     pub fn new(waker: Arc<dyn NetWaker>) -> Result<Self, String> {
+        // Fails only if a provider is already installed, which is fine.
+        // rustls marks ring as deprecated for lacking post-quantum key exchange.
+        #[allow(deprecated)]
+        let _ = rustls::crypto::ring::default_provider().install_default();
         let client = reqwest::Client::builder()
             .user_agent(USER_AGENT)
             .cookie_store(true)

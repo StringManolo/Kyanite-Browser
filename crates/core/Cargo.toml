@@ -1,6 +1,6 @@
 [package]
 name = "kyanite-core"
-version = "0.4.2"
+version = "0.4.3"
 edition = "2024"
 
 # No windows or toolkit: shared by Desktop, Android and Terminal.
@@ -9,7 +9,10 @@ blitz-dom = { version = "=0.3.0-beta.8", default-features = false, features = ["
 blitz-traits = "=0.3.0-beta.8"
 # Without these features PNG/JPEG/GIF/WebP images are not decoded.
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
-reqwest = { version = "0.13", default-features = false, features = ["rustls", "charset", "cookies", "http2", "form", "gzip", "brotli"] }
+reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider", "charset", "cookies", "http2", "form", "gzip", "brotli"] }
+# TLS with ring. aws-lc, reqwest's default, aborts under proot on ARM while it
+# gathers entropy from CPU timing.
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 tokio = { version = "1", features = ["rt-multi-thread"] }
 data-url = "0.3"
 percent-encoding = "2"
