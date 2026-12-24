@@ -17,6 +17,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         env!("CARGO_PKG_VERSION"),
         std::env::consts::ARCH
     ));
+    // Script messages and errors also go to the log file.
+    kyanite_js::set_log(kyanite_core::log::line);
     let address = std::env::args().nth(1).unwrap_or_else(|| "example.com".into());
     app::run(kyanite_core::parse_address(&address)?)
 }

@@ -8,3 +8,7 @@ lto = "thin"
 codegen-units = 1
 # Symbols stay, so a crash log names the functions.
 strip = "debuginfo"
+
+[patch.crates-io]
+# Emoji and flags from the colour emoji font first. See vendor/README.md.
+parley = { path = "vendor/parley" }

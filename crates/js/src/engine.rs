@@ -10,16 +10,20 @@ use blitz_dom::{BaseDocument, LocalName, NodeData, NodeId, QualName, ns};
 use rquickjs::{CatchResultExt, Context, Ctx, Function, Runtime};
 use url::Url;
 
-const MEMORY_LIMIT: usize = 96 * 1024 * 1024;
-/// Longest a single turn (script, event or timer) may run.
-const TURN: Duration = Duration::from_secs(3);
+use crate::modules::{self, Fetch, Modules, Sources};
+
+const MEMORY_LIMIT: usize = 192 * 1024 * 1024;
+/// Longest a single turn (script, event or timer) may run. Large bundles are
+/// slow to start on a phone.
+const TURN: Duration = Duration::from_secs(10);
 const PRELUDE: &str = include_str!("prelude.js");
 
 /// Something a script asked the browser to do.
 #[derive(Debug, PartialEq)]
 pub enum Action {
     Navigate(Url),
-    Fetch { id: u32, url: Url, method: String, body: String },
+    /// `cors` marks another origin, which has to allow the answer to be read.
+    Fetch { id: u32, url: Url, method: String, body: String, headers: Vec<(String, String)>, cors: bool },
 }
 
 #[derive(Default)]
@@ -71,6 +75,20 @@ fn source_near(code: &str, error: &str) -> Option<String> {
     Some(text.chars().skip(column.saturating_sub(40)).take(100).collect())
 }
 
+/// SVG attribute names keep their case (`viewBox`); HTML ones are lowercase.
+fn element_attr_name(doc: &BaseDocument, id: NodeId, name: &str) -> QualName {
+    let svg = doc.get_node(id).and_then(|x| x.element_data()).is_some_and(|x| x.name.ns == ns!(svg));
+    if svg { QualName::new(None, ns!(), LocalName::from(name)) } else { attr_name(name) }
+}
+
+fn clone_node(doc: &mut BaseDocument, id: NodeId, deep: bool) -> NodeId {
+    let copy = doc.deep_clone_node(id);
+    if !deep {
+        doc.mutate().remove_and_drop_all_children(copy);
+    }
+    copy
+}
+
 fn attr_name(name: &str) -> QualName {
     QualName::new(None, ns!(), LocalName::from(name.to_ascii_lowercase()))
 }
@@ -81,16 +99,26 @@ pub struct Engine {
     deadline: Rc<Cell<Instant>>,
     actions: Rc<RefCell<Vec<Action>>>,
     host: Host,
+    modules: Rc<Sources>,
+    /// The `<script>` element being run, for `document.currentScript`.
+    current: Rc<Cell<Option<u32>>>,
 }
 
 impl Engine {
     pub fn new(doc: Rc<RefCell<BaseDocument>>, url: &Url) -> rquickjs::Result<Self> {
         let runtime = Runtime::new()?;
         runtime.set_memory_limit(MEMORY_LIMIT);
-        runtime.set_max_stack_size(512 * 1024);
+        runtime.set_max_stack_size(2 * 1024 * 1024);
         let deadline = Rc::new(Cell::new(Instant::now() + TURN));
         let limit = deadline.clone();
         runtime.set_interrupt_handler(Some(Box::new(move || Instant::now() > limit.get())));
+        let modules = Rc::new(Sources {
+            page: url.clone(),
+            known: Default::default(),
+            fetch: Default::default(),
+            deadline: deadline.clone(),
+        });
+        runtime.set_loader(Modules(modules.clone()), Modules(modules.clone()));
         let context = Context::full(&runtime)?;
         let engine = Engine {
             context,
@@ -98,6 +126,8 @@ impl Engine {
             deadline,
             actions: Rc::default(),
             host: Host { doc, handles: Rc::default() },
+            modules,
+            current: Rc::default(),
         };
         engine.context.with(|ctx| engine.install(&ctx, url))?;
         Ok(engine)
@@ -115,32 +145,123 @@ impl Engine {
         let h = self.host.clone();
         native!("__query", move |root: u32, selector: String| -> Vec<u32> {
             h.node(root, |d, n, id| {
-                let found = d.query_selector_all(&selector).unwrap_or_default();
-                found
-                    .into_iter()
-                    .filter(|&node| {
-                        // Only descendants of `root`; the document root sees all.
-                        let mut at = d.get_node(node).and_then(|x| x.parent);
-                        if id == d.root_element().id {
-                            return true;
-                        }
-                        while let Some(p) = at {
-                            if p == id {
-                                return true;
-                            }
-                            at = d.get_node(p).and_then(|x| x.parent);
-                        }
-                        false
-                    })
-                    .map(|node| n.of(node))
-                    .collect()
+                let found = d.query_selector_all_in(id, &selector).unwrap_or_default();
+                found.into_iter().map(|node| n.of(node)).collect()
             })
         });
         let h = self.host.clone();
-        native!("__create", move |tag: String| h.with(|d, n| {
-            let name = QualName::new(None, ns!(html), LocalName::from(tag.to_ascii_lowercase()));
+        native!("__matches", move |node: u32, top: u32, selector: String| -> bool {
+            h.node(node, |d, n, id| {
+                let Some(&top) = n.ids.get(top as usize) else { return false };
+                // Searching from the top of its tree also covers detached nodes.
+                id == top && d.query_selector_all(&selector).unwrap_or_default().contains(&id)
+                    || d.query_selector_all_in(top, &selector).unwrap_or_default().contains(&id)
+            })
+        });
+        let h = self.host.clone();
+        native!("__create", move |tag: String, space: String| h.with(|d, n| {
+            let name = match space.as_str() {
+                "svg" => QualName::new(None, ns!(svg), LocalName::from(tag)),
+                "math" => QualName::new(None, ns!(mathml), LocalName::from(tag)),
+                _ => QualName::new(None, ns!(html), LocalName::from(tag.to_ascii_lowercase())),
+            };
             n.of(d.mutate().create_element(name, Vec::new()))
         }));
+        let h = self.host.clone();
+        native!("__comment", move |text: String| h.with(|d, n| n.of(d.mutate().create_comment_node(&text))));
+        let h = self.host.clone();
+        native!("__kind", move |node: u32| -> u8 {
+            h.node(node, |d, _, id| match d.get_node(id).map(|x| &x.data) {
+                Some(NodeData::Element(_)) => 1,
+                Some(NodeData::Comment { .. }) => 8,
+                _ => 3,
+            })
+        });
+        let h = self.host.clone();
+        native!("__namespace", move |node: u32| -> String {
+            h.node(node, |d, _, id| {
+                d.get_node(id).and_then(|x| x.element_data()).map(|x| x.name.ns.to_string()).unwrap_or_default()
+            })
+        });
+        let h = self.host.clone();
+        native!("__attrNames", move |node: u32| -> Vec<String> {
+            h.node(node, |d, _, id| {
+                let element = d.get_node(id).and_then(|x| x.element_data());
+                element.map(|e| e.attrs().iter().map(|a| a.name.local.to_string()).collect()).unwrap_or_default()
+            })
+        });
+        let h = self.host.clone();
+        native!("__child", move |node: u32, index: i32| -> Option<u32> {
+            h.node(node, |d, n, id| {
+                let children = &d.get_node(id)?.children;
+                let child = if index < 0 { children.last() } else { children.get(index as usize) };
+                child.copied().map(|c| n.of(c))
+            })
+        });
+        let h = self.host.clone();
+        native!("__sibling", move |node: u32, step: i32| -> Option<u32> {
+            h.node(node, |d, n, id| {
+                let parent = d.get_node(id)?.parent?;
+                let siblings = &d.get_node(parent)?.children;
+                let index = siblings.iter().position(|&s| s == id)? as i64 + i64::from(step);
+                let found = siblings.get(usize::try_from(index).ok()?).copied()?;
+                Some(n.of(found))
+            })
+        });
+        let h = self.host.clone();
+        native!("__connected", move |node: u32| -> bool {
+            h.node(node, |d, _, id| {
+                let root = d.root_element().id;
+                let mut at = Some(id);
+                while let Some(current) = at {
+                    if current == root {
+                        return true;
+                    }
+                    at = d.get_node(current).and_then(|x| x.parent);
+                }
+                false
+            })
+        });
+        let h = self.host.clone();
+        native!("__clone", move |node: u32, deep: bool| -> Option<u32> {
+            h.node(node, |d, n, id| Some(n.of(clone_node(d, id, deep))))
+        });
+        let h = self.host.clone();
+        native!("__rect", move |node: u32| -> Vec<f64> {
+            h.node(node, |d, _, id| {
+                let rect = d.get_client_bounding_rect(id);
+                rect.map(|r| vec![r.x, r.y, r.width, r.height]).unwrap_or_default()
+            })
+        });
+        let h = self.host.clone();
+        native!("__viewport", move || -> Vec<f64> {
+            h.with(|d, _| {
+                let viewport = d.viewport();
+                let scale = viewport.scale_f64();
+                vec![f64::from(viewport.window_size.0) / scale, f64::from(viewport.window_size.1) / scale]
+            })
+        });
+        let h = self.host.clone();
+        native!("__checked", move |node: u32| -> Option<bool> {
+            h.node(node, |d, _, id| d.get_node(id)?.element_data()?.checkbox_input_checked())
+        });
+        let h = self.host.clone();
+        native!("__setChecked", move |node: u32, checked: bool| {
+            h.node(node, |d, _, id| {
+                let name = attr_name("checked");
+                if d.get_node(id).and_then(|x| x.element_data()).is_some_and(|x| x.checkbox_input_checked().is_some()) {
+                    d.mutate().set_attribute(id, name, if checked { "true" } else { "false" })
+                } else if checked {
+                    d.mutate().set_attribute(id, name, "")
+                } else {
+                    d.mutate().clear_attribute(id, name)
+                }
+            })
+        });
+        let h = self.host.clone();
+        native!("__setValue", move |node: u32, value: String| {
+            h.node(node, |d, _, id| d.mutate().set_attribute(id, attr_name("value"), &value))
+        });
         let h = self.host.clone();
         native!("__text", move |text: String| h.with(|d, n| n.of(d.create_text_node(&text))));
         let h = self.host.clone();
@@ -153,8 +274,9 @@ impl Engine {
         native!("__parent", move |node: u32| -> Option<u32> {
             h.node(node, |d, n, id| {
                 let parent = d.get_node(id)?.parent?;
-                d.get_node(parent)?.element_data()?;
-                Some(n.of(parent))
+                // The parent of <html> is the document, which is not an element.
+                let element = d.get_node(parent)?.element_data()?;
+                (&*element.name.local != "kyanite-fragment" || parent != id).then(|| n.of(parent))
             })
         });
         let h = self.host.clone();
@@ -169,16 +291,25 @@ impl Engine {
             h.node(node, |d, _, id| {
                 let element = d.get_node(id)?.element_data()?;
                 let name = name.to_ascii_lowercase();
-                element.attrs().iter().find(|a| *a.name.local == *name).map(|a| a.value.to_string())
+                // SVG attributes are case sensitive (viewBox), HTML ones are not.
+                let attrs = element.attrs();
+                let found = attrs.iter().find(|a| a.name.local.as_bytes().eq_ignore_ascii_case(name.as_bytes()));
+                found.map(|a| a.value.to_string())
             })
         });
         let h = self.host.clone();
         native!("__setAttr", move |node: u32, name: String, value: String| {
-            h.node(node, |d, _, id| d.mutate().set_attribute(id, attr_name(&name), &value))
+            h.node(node, |d, _, id| {
+                let name = element_attr_name(d, id, &name);
+                d.mutate().set_attribute(id, name, &value)
+            })
         });
         let h = self.host.clone();
         native!("__removeAttr", move |node: u32, name: String| {
-            h.node(node, |d, _, id| d.mutate().clear_attribute(id, attr_name(&name)))
+            h.node(node, |d, _, id| {
+                let name = element_attr_name(d, id, &name);
+                d.mutate().clear_attribute(id, name)
+            })
         });
         let h = self.host.clone();
         native!("__getText", move |node: u32| -> String {
@@ -208,7 +339,17 @@ impl Engine {
         });
         let h = self.host.clone();
         native!("__setHtml", move |node: u32, html: String| {
-            h.node(node, |d, _, id| d.mutate().set_inner_html(id, &html))
+            h.node(node, |d, _, id| {
+                // Detach the old children instead of letting Blitz free them: an
+                // event in flight or a script may still refer to them, and Blitz
+                // panics on a freed node.
+                let old = d.get_node(id).map(|x| x.children.clone()).unwrap_or_default();
+                let mut m = d.mutate();
+                for child in old {
+                    m.remove_node(child);
+                }
+                m.set_inner_html(id, &html);
+            })
         });
         let h = self.host.clone();
         native!("__insert", move |parent: u32, child: u32, before: Option<u32>| {
@@ -270,7 +411,7 @@ impl Engine {
         native!("__outer", move |node: u32| -> String {
             h.node(node, |d, _, id| d.get_node(id).map(|x| x.outer_html()).unwrap_or_default())
         });
-        native!("__log", |level: String, text: String| eprintln!("[js {level}] {text}"));
+        native!("__log", |level: String, text: String| crate::log(&format!("[js {level}] {text}")));
         let (actions, base) = (self.actions.clone(), url.clone());
         native!("__navigate", move |to: String| {
             if let Ok(url) = base.join(&to)
@@ -280,16 +421,62 @@ impl Engine {
             }
         });
         let (actions, base) = (self.actions.clone(), url.clone());
-        native!("__request", move |id: u32, to: String, method: String, body: String| -> bool {
-            // Same origin only: there is no CORS yet, and cookies are shared.
-            match base.join(&to) {
-                Ok(url) if url.origin() == base.origin() => {
-                    actions.borrow_mut().push(Action::Fetch { id, url, method, body });
-                    true
-                }
-                _ => false,
+        native!("__request", move |id: u32,
+                                   to: String,
+                                   method: String,
+                                   body: String,
+                                   headers: Vec<Vec<String>>|
+              -> bool {
+            let Ok(url) = base.join(&to) else { return false };
+            let cors = url.origin() != base.origin();
+            let headers: Vec<(String, String)> = headers
+                .into_iter()
+                .filter_map(|pair| Some((pair.first()?.clone(), pair.get(1)?.clone())))
+                .collect();
+            // Without preflight requests, other origins only get what a plain
+            // form could already send.
+            let simple = matches!(method.as_str(), "GET" | "HEAD" | "POST")
+                && headers.iter().all(|(name, value)| match name.as_str() {
+                    "accept" | "accept-language" | "content-language" => true,
+                    "content-type" => ["application/x-www-form-urlencoded", "multipart/form-data", "text/plain"]
+                        .iter()
+                        .any(|t| value.starts_with(t)),
+                    _ => false,
+                });
+            if !matches!(url.scheme(), "http" | "https" | "data") || (cors && url.scheme() != "data" && !simple) {
+                return false;
             }
+            actions.borrow_mut().push(Action::Fetch { id, url, method, body, headers, cors });
+            true
         });
+        let current = self.current.clone();
+        native!("__currentScript", move || -> Option<u32> { current.get() });
+        let base = url.clone();
+        native!("__base", move || -> String { base.as_str().to_owned() });
+        let (sources, current) = (self.modules.clone(), self.current.clone());
+        globals.set(
+            "__runScript",
+            Function::new(ctx.clone(), move |ctx: Ctx<'_>, node: u32, src: Option<String>, text: String, module: bool| {
+                let base = &sources.page;
+                let (address, code) = match src {
+                    Some(src) => {
+                        let address = base.join(&src).map(String::from).unwrap_or(src);
+                        match sources.get(&address) {
+                            Ok(code) => (address, code),
+                            Err(e) => return Err(rquickjs::Exception::throw_message(&ctx, &format!("{address}: {e}"))),
+                        }
+                    }
+                    None => (format!("{base}#script-{node}"), text),
+                };
+                if module {
+                    return modules::run(&ctx, &address, code);
+                }
+                let before = current.replace(Some(node));
+                let result = ctx.eval::<(), _>(code);
+                current.set(before);
+                result
+            })?,
+        )?;
         globals.set("__href", url.as_str())?;
         ctx.eval::<(), _>(PRELUDE)?;
         Ok(())
@@ -302,16 +489,24 @@ impl Engine {
             let value = match f(&ctx).catch(&ctx) {
                 Ok(value) => value,
                 Err(error) => {
-                    eprintln!("[js error] {label}: {error}");
+                    crate::log(&format!("[js error] {label}: {error}"));
                     T::default()
                 }
             };
             // The interrupt handler also covers promise jobs.
             if let Err(error) = ctx.drain_jobs() {
-                eprintln!("[js error] {label}: {error}");
+                crate::log(&format!("[js error] {label}: {error}"));
             }
             value
         })
+    }
+
+    /// Runs a classic script; `element` is its position among the scripts.
+    pub fn run_element(&self, element: Option<NodeId>, label: &str, code: &str) {
+        let handle = element.map(|id| self.host.with(|_, n| n.of(id)));
+        self.current.set(handle);
+        self.run(label, code);
+        self.current.set(None);
     }
 
     pub fn run(&self, label: &str, code: &str) {
@@ -320,13 +515,28 @@ impl Engine {
             if let Err(error) = result {
                 // QuickJS does not name what failed, so show the code there.
                 let text = error.to_string();
-                eprintln!("[js error] {label}: {text}");
+                crate::log(&format!("[js error] {label}: {text}"));
                 if let Some(near) = source_near(code, &text) {
-                    eprintln!("[js error] near: {near}");
+                    crate::log(&format!("[js error] near: {near}"));
                 }
             }
             Ok(())
         });
+    }
+
+    /// How to download scripts that are imported or added while running.
+    pub fn set_fetch(&self, fetch: Fetch) {
+        *self.modules.fetch.borrow_mut() = Some(fetch);
+    }
+
+    /// Sources downloaded beforehand, so that imports find them.
+    pub fn provide(&self, address: &str, code: &str) {
+        self.modules.known.borrow_mut().insert(address.to_owned(), code.to_owned());
+    }
+
+    /// Runs a `<script type="module">`.
+    pub fn run_module(&self, address: &str, code: &str) {
+        self.turn(address, |ctx| modules::run(ctx, address, code.to_owned()));
     }
 
     /// Calls a prelude function.
@@ -359,8 +569,9 @@ impl Engine {
         self.call::<_, ()>("__runTimers", ());
     }
 
-    pub fn respond(&self, id: u32, status: u16, body: &str) {
-        self.call::<_, ()>("__respond", (id, status, body));
+    pub fn respond(&self, id: u32, status: u16, body: &str, headers: &[(String, String)]) {
+        let headers: Vec<Vec<&str>> = headers.iter().map(|(n, v)| vec![n.as_str(), v.as_str()]).collect();
+        self.call::<_, ()>("__respond", (id, status, body, headers));
     }
 
     pub fn take_actions(&self) -> Vec<Action> {

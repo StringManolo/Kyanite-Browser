@@ -1,10 +1,26 @@
 //! JavaScript for Kyanite: QuickJS bound to a Blitz document.
 
 mod engine;
+mod modules;
 mod page;
 
 pub use engine::{Action, Engine};
-pub use page::{PageDocument, Script, scripts};
+pub use modules::Fetch;
+pub use page::{PageDocument, Script, Source, scripts};
+
+static LOG: std::sync::OnceLock<fn(&str)> = std::sync::OnceLock::new();
+
+/// Where script messages and errors go, besides standard error.
+pub fn set_log(sink: fn(&str)) {
+    let _ = LOG.set(sink);
+}
+
+pub(crate) fn log(line: &str) {
+    match LOG.get() {
+        Some(sink) => sink(line),
+        None => eprintln!("{line}"),
+    }
+}
 
 use rquickjs::{Context, Runtime};
 

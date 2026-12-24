@@ -1,10 +1,10 @@
 [package]
 name = "kyanite-js"
-version = "0.3.0"
+version = "0.4.0"
 edition = "2024"
 
 [dependencies]
-rquickjs = "0.15"
+rquickjs = { version = "0.15", features = ["loader"] }
 blitz-dom = { version = "=0.3.0-beta.8", default-features = false }
 blitz-traits = "=0.3.0-beta.8"
 url = "2"

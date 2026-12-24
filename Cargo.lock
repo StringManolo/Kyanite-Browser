@@ -87,6 +87,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "anyrender_svg"
+version = "0.17.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6b20afe6427a4c47aa380f7634dca3cf291b480a6d5b34a2314832edfc6e440a"
+dependencies = [
+ "anyrender",
+ "image",
+ "kurbo",
+ "peniko",
+ "usvg",
+]
+
+[[package]]
 name = "anyrender_vello_cpu"
 version = "0.20.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -261,6 +274,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e8f55c1c1f8e4cfcfa58e70d41a1ea25ac2e99134d49da1bb6c03147fed88298"
 dependencies = [
  "anyrender",
+ "anyrender_svg",
  "blitz-dom",
  "blitz-traits",
  "bytemuck",
@@ -1640,15 +1654,17 @@ dependencies = [
 
 [[package]]
 name = "kyanite-browser"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "anyrender_vello_cpu",
  "blitz-dom",
  "blitz-html",
+ "blitz-paint",
  "blitz-shell",
  "blitz-traits",
  "kyanite-core",
  "kyanite-js",
+ "stylo",
  "tokio",
  "url",
  "winit-core",
@@ -1656,7 +1672,7 @@ dependencies = [
 
 [[package]]
 name = "kyanite-core"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "blitz-dom",
  "blitz-traits",
@@ -1670,7 +1686,7 @@ dependencies = [
 
 [[package]]
 name = "kyanite-js"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "blitz-dom",
  "blitz-html",
@@ -2161,8 +2177,6 @@ dependencies = [
 [[package]]
 name = "parley"
 version = "0.14.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "61c998861be0826caf644770d2c2471af7c8167d39094dc863fa02e46de7ae73"
 dependencies = [
  "fontique",
  "hashbrown",

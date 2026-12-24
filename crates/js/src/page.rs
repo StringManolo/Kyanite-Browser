@@ -10,36 +10,50 @@ use url::Url;
 
 use crate::Engine;
 
-/// A `<script>` in document order: external ones still have to be fetched.
+/// A `<script>` of the page: external ones still have to be fetched.
 #[derive(Debug, PartialEq)]
-pub enum Script {
+pub struct Script {
+    pub node: NodeId,
+    pub source: Source,
+    pub module: bool,
+}
+
+#[derive(Debug, PartialEq)]
+pub enum Source {
     Inline(String),
     External(Url),
 }
 
-/// Classic scripts of the document. Modules are not supported yet.
+/// The scripts in the order they have to run: the plain ones in document
+/// order, then the deferred ones and the modules.
 pub fn scripts(doc: &BaseDocument, base: &Url) -> Vec<Script> {
-    let mut found = Vec::new();
-    for id in doc.query_selector_all("script").unwrap_or_default() {
-        let Some(node) = doc.get_node(id) else { continue };
+    let (mut now, mut later) = (Vec::new(), Vec::new());
+    for node_id in doc.query_selector_all("script").unwrap_or_default() {
+        let Some(node) = doc.get_node(node_id) else { continue };
         let Some(element) = node.element_data() else { continue };
         let attr = |n: &str| element.attrs().iter().find(|a| *a.name.local == *n).map(|a| a.value.to_string());
         let kind = attr("type").unwrap_or_default().to_ascii_lowercase();
-        if !matches!(kind.as_str(), "" | "text/javascript" | "application/javascript") {
+        let module = kind == "module";
+        if !module && !matches!(kind.as_str(), "" | "text/javascript" | "application/javascript") {
             continue;
         }
-        match attr("src") {
-            Some(src) => {
-                if let Ok(url) = base.join(&src)
-                    && matches!(url.scheme(), "http" | "https" | "data")
-                {
-                    found.push(Script::External(url));
-                }
-            }
-            None => found.push(Script::Inline(node.text_content())),
+        // `nomodule` is the fallback for browsers without modules.
+        if !module && attr("nomodule").is_some() {
+            continue;
         }
+        let source = match attr("src") {
+            Some(src) => match base.join(&src) {
+                Ok(url) if matches!(url.scheme(), "http" | "https" | "data") => Source::External(url),
+                _ => continue,
+            },
+            None => Source::Inline(node.text_content()),
+        };
+        let deferred = module || (attr("defer").is_some() && matches!(source, Source::External(_)));
+        let list = if deferred { &mut later } else { &mut now };
+        list.push(Script { node: node_id, source, module });
     }
-    found
+    now.append(&mut later);
+    now
 }
 
 pub struct PageDocument {

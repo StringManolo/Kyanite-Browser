@@ -4,7 +4,7 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::Arc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use anyrender_vello_cpu::VelloCpuWindowRenderer;
 use blitz_dom::{DocumentConfig, LocalName, NodeId, QualName, ns};
@@ -15,10 +15,11 @@ use blitz_shell::{
 };
 use blitz_traits::navigation::{NavigationOptions, NavigationProvider, NavigationTarget};
 use blitz_traits::net::{NetProvider, Request};
-use kyanite_core::net::{Fetched, Net};
+use style::values::specified::box_::DisplayInside;
+use kyanite_core::net::{Fetched, Net, ScriptResponse, script_request};
 use kyanite_core::tabs::{Tabs, Visit};
 use kyanite_core::{escape, log, parse_address};
-use kyanite_js::{Action, Engine, PageDocument, Script, scripts};
+use kyanite_js::{Action, Engine, PageDocument, Source, scripts};
 use url::Url;
 use winit_core::application::ApplicationHandler;
 use winit_core::event::{ElementState, WindowEvent};
@@ -54,16 +55,37 @@ struct Loaded {
 struct ScriptsReady {
     tab: u64,
     seq: u64,
-    sources: Vec<String>,
+    scripts: Vec<ScriptText>,
 }
+
+/// A script with its text.
+struct ScriptText {
+    node: NodeId,
+    /// Empty for inline scripts.
+    address: Option<String>,
+    code: String,
+    module: bool,
+}
+
+/// What a script's `fetch` asks for.
+struct Ask {
+    id: u32,
+    url: Url,
+    method: String,
+    body: String,
+    headers: Vec<(String, String)>,
+    cors: bool,
+}
+
+/// How long an `import` may keep the window waiting.
+const IMPORT_TIMEOUT: Duration = Duration::from_secs(20);
 
 /// The answer to a script's `fetch`.
 struct Response {
     tab: u64,
     seq: u64,
     id: u32,
-    status: u16,
-    body: String,
+    answer: ScriptResponse,
 }
 
 /// Where the document of a tab lives.
@@ -263,22 +285,26 @@ impl App {
                     .map(|script| {
                         let client = client.clone();
                         tokio::spawn(async move {
-                            match script {
-                                Script::Inline(code) => Some(code),
-                                Script::External(url) => Net::bytes(&client, Request::get(url))
-                                    .await
-                                    .map(|(_, body)| String::from_utf8_lossy(&body).into_owned())
-                                    .map_err(|e| eprintln!("[js error] script: {e}"))
-                                    .ok(),
-                            }
+                            let (address, code) = match script.source {
+                                Source::Inline(code) => (None, code),
+                                Source::External(url) => {
+                                    let address = url.to_string();
+                                    let body = Net::bytes(&client, Request::get(url))
+                                        .await
+                                        .map_err(|e| log::line(&format!("[js error] {address}: {e}")))
+                                        .ok()?;
+                                    (Some(address), String::from_utf8_lossy(&body.1).into_owned())
+                                }
+                            };
+                            Some(ScriptText { node: script.node, address, code, module: script.module })
                         })
                     })
                     .collect();
-                let mut sources = Vec::new();
+                let mut scripts = Vec::new();
                 for task in tasks {
-                    sources.extend(task.await.ok().flatten());
+                    scripts.extend(task.await.ok().flatten());
                 }
-                Self::send(&proxy, ScriptsReady { tab, seq, sources });
+                Self::send(&proxy, ScriptsReady { tab, seq, scripts });
             });
         }
     }
@@ -290,9 +316,29 @@ impl App {
             Ok(engine) => engine,
             Err(error) => return log::line(&format!("[js error] could not start: {error}")),
         };
-        for (i, source) in ready.sources.iter().enumerate() {
-            log::line(&format!("script {}/{} ({} bytes)", i + 1, ready.sources.len(), source.len()));
-            engine.run(url.as_str(), source);
+        // For `import` and for scripts added while running.
+        let (client, handle) = (self.net.client(), self.runtime.handle().clone());
+        engine.set_fetch(Rc::new(move |url: &Url| {
+            log::line(&format!("import {url}"));
+            let request = Net::bytes(&client, Request::get(url.clone()));
+            let (_, body) = handle.block_on(async { tokio::time::timeout(IMPORT_TIMEOUT, request).await })
+                .map_err(|_| "timed out".to_owned())??;
+            Ok(String::from_utf8_lossy(&body).into_owned())
+        }));
+        for script in &ready.scripts {
+            if let Some(address) = &script.address {
+                engine.provide(address, &script.code);
+            }
+        }
+        for (i, script) in ready.scripts.iter().enumerate() {
+            let kind = if script.module { "module" } else { "script" };
+            log::line(&format!("{kind} {}/{} ({} bytes)", i + 1, ready.scripts.len(), script.code.len()));
+            let address = script.address.clone().unwrap_or_else(|| format!("{url}#inline-{i}"));
+            if script.module {
+                engine.run_module(&address, &script.code);
+            } else {
+                engine.run_element(Some(script.node), url.as_str(), &script.code);
+            }
         }
         engine.loaded();
         *page.engine.borrow_mut() = Some(engine);
@@ -302,23 +348,20 @@ impl App {
     fn respond(&mut self, response: &Response) {
         let Some(page) = self.pages.get(&response.tab).filter(|p| p.seq == response.seq) else { return };
         if let Some(engine) = page.engine.borrow().as_ref() {
-            engine.respond(response.id, response.status, &response.body);
+            let answer = &response.answer;
+            engine.respond(response.id, answer.status, &answer.body, &answer.headers);
         }
         self.after_scripts();
     }
 
-    fn fetch_for_script(&mut self, tab: u64, seq: u64, id: u32, url: Url, method: String, body: String) {
-        let (client, proxy) = (self.net.client(), self.inner.proxy.clone());
+    fn fetch_for_script(&mut self, tab: u64, seq: u64, ask: Ask) {
+        let Some(page) = self.pages.get(&tab).and_then(|p| p.url.clone()) else { return };
+        let client = if ask.cors { self.net.anonymous_client() } else { self.net.client() };
+        let proxy = self.inner.proxy.clone();
         self.runtime.spawn(async move {
-            let origin = url.origin();
-            let request = client.request(method.parse().unwrap_or_default(), url).body(body);
-            let (status, body) = match request.send().await {
-                // A redirect must not leave the origin either.
-                Ok(r) if r.url().origin() != origin => (0, "redirect to another origin".to_owned()),
-                Ok(r) => (r.status().as_u16(), r.text().await.unwrap_or_default()),
-                Err(e) => (0, e.to_string()),
-            };
-            Self::send(&proxy, Response { tab, seq, id, status, body });
+            let answer =
+                script_request(client, page.origin(), ask.url, &ask.method, ask.body, &ask.headers, ask.cors).await;
+            Self::send(&proxy, Response { tab, seq, id: ask.id, answer });
         });
     }
 
@@ -344,8 +387,8 @@ impl App {
         for (tab, seq, action) in asked {
             match action {
                 Action::Navigate(url) => self.load(tab, Request::get(url), Visit::New),
-                Action::Fetch { id, url, method, body } => {
-                    self.fetch_for_script(tab, seq, id, url, method, body)
+                Action::Fetch { id, url, method, body, headers, cors } => {
+                    self.fetch_for_script(tab, seq, Ask { id, url, method, body, headers, cors })
                 }
             }
         }
@@ -448,6 +491,34 @@ impl App {
         self.pages.get(&tab)?.doc.clone()
     }
 
+    /// Blitz does not build the anonymous table that `table { display: block }`
+    /// needs (GitHub styles its tables so), and puts every row on one line.
+    fn fix_tables(&mut self) {
+        let Some(page) = self.active_document() else { return };
+        let Ok(mut doc) = page.try_borrow_mut() else { return };
+        let Ok(tables) = doc.query_selector_all("table") else { return };
+        let broken: Vec<NodeId> = tables
+            .into_iter()
+            .filter(|&id| {
+                doc.get_node(id).and_then(|n| n.display_style()).is_some_and(|display| {
+                    display.inside() != DisplayInside::Table && display.inside() != DisplayInside::None
+                })
+            })
+            .collect();
+        if broken.is_empty() {
+            return;
+        }
+        log::line(&format!("laying out {} block table(s) as tables", broken.len()));
+        for id in broken {
+            doc.set_style_property(id, "display", "table");
+        }
+        drop(doc);
+        if let Some(view) = self.view() {
+            view.poll();
+            view.request_redraw();
+        }
+    }
+
     fn update_scrollbars(&mut self) {
         let page = self.active_document();
         let Some(view) = self.inner.windows.values_mut().next() else { return };
@@ -512,6 +583,13 @@ impl ApplicationHandler for App {
 
     fn window_event(&mut self, event_loop: &dyn ActiveEventLoop, id: WindowId, event: WindowEvent) {
         match &event {
+            // Leave at once. Tearing down the window, the runtime and the network
+            // by hand can hang and leave a process behind; the system frees it all.
+            WindowEvent::CloseRequested => {
+                log::line("close requested by the window manager; exiting");
+                std::process::exit(0);
+            }
+            WindowEvent::Destroyed => log::line("window destroyed"),
             WindowEvent::ModifiersChanged(modifiers) => self.modifiers = modifiers.state(),
             WindowEvent::KeyboardInput { event: key, .. }
                 if key.state == ElementState::Pressed && self.shortcut(&key.logical_key) =>
@@ -550,6 +628,7 @@ impl ApplicationHandler for App {
         self.inner.about_to_wait(event_loop);
         let timer = self.timers();
         self.after_scripts();
+        self.fix_tables();
         self.update_scrollbars();
         if let Some(timer) = timer {
             let next = match event_loop.control_flow() {
@@ -601,6 +680,8 @@ pub fn run(start: Url) -> Result<(), Box<dyn std::error::Error>> {
         notice: None,
         scrollbars: Scrollbars::default(),
     };
-    event_loop.run_app(Box::new(app))?;
-    Ok(())
+    let result = event_loop.run_app(Box::new(app));
+    log::line(&format!("event loop ended: {result:?}"));
+    // As above: do not wait for background work on the way out.
+    std::process::exit(if result.is_ok() { 0 } else { 1 });
 }

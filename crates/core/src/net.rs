@@ -23,6 +23,8 @@ pub enum Fetched {
 
 pub struct Net {
     client: reqwest::Client,
+    /// Without cookies, for what scripts ask of other sites.
+    anonymous: reqwest::Client,
     waker: Arc<dyn NetWaker>,
     handle: tokio::runtime::Handle,
 }
@@ -37,7 +39,13 @@ impl Net {
             .read_timeout(Duration::from_secs(60))
             .build()
             .map_err(|e| e.to_string())?;
-        Ok(Self { client, waker, handle: tokio::runtime::Handle::current() })
+        let anonymous = reqwest::Client::builder()
+            .user_agent(USER_AGENT)
+            .connect_timeout(Duration::from_secs(20))
+            .read_timeout(Duration::from_secs(60))
+            .build()
+            .map_err(|e| e.to_string())?;
+        Ok(Self { client, anonymous, waker, handle: tokio::runtime::Handle::current() })
     }
 
     async fn send(client: &reqwest::Client, request: Request) -> Result<reqwest::Response, String> {
@@ -79,6 +87,10 @@ impl Net {
         }
         let url = response.url().clone();
         Ok((url, response.bytes().await.map_err(|e| e.to_string())?))
+    }
+
+    pub fn anonymous_client(&self) -> reqwest::Client {
+        self.anonymous.clone()
     }
 
     pub fn client(&self) -> reqwest::Client {
@@ -124,6 +136,71 @@ impl Net {
         }
         save(response, disposition.as_deref()).await
     }
+}
+
+/// What a script gets back from `fetch`.
+#[derive(Debug, Default)]
+pub struct ScriptResponse {
+    /// 0 if there is no answer to give; `body` then says why.
+    pub status: u16,
+    pub body: String,
+    pub headers: Vec<(String, String)>,
+}
+
+/// A request made by a script of a page at `origin`. With `cors` the address
+/// is on another origin: no cookies go with it, and its server has to allow
+/// the page to read the answer.
+pub async fn script_request(
+    client: reqwest::Client,
+    origin: url::Origin,
+    url: Url,
+    method: &str,
+    body: String,
+    headers: &[(String, String)],
+    cors: bool,
+) -> ScriptResponse {
+    let refused = |why: String| ScriptResponse { body: why, ..Default::default() };
+    if url.scheme() == "data" {
+        return match Net::bytes(&client, Request::get(url)).await {
+            Ok((_, bytes)) => ScriptResponse {
+                status: 200,
+                body: String::from_utf8_lossy(&bytes).into_owned(),
+                headers: Vec::new(),
+            },
+            Err(e) => refused(e),
+        };
+    }
+    let mut request = client.request(method.parse().unwrap_or_default(), url).body(body);
+    for (name, value) in headers {
+        if !matches!(name.as_str(), "cookie" | "host" | "origin" | "referer" | "user-agent" | "content-length") {
+            request = request.header(name, value);
+        }
+    }
+    if cors {
+        request = request.header("origin", origin.ascii_serialization());
+    }
+    let response = match request.send().await {
+        Ok(response) => response,
+        Err(e) => return refused(e.to_string()),
+    };
+    // A redirect may have left the origin even if the request did not start there.
+    if !cors && response.url().origin() != origin {
+        return refused("redirect to another origin".into());
+    }
+    if cors {
+        let allowed = response.headers().get("access-control-allow-origin").and_then(|v| v.to_str().ok());
+        if !allowed.is_some_and(|a| a == "*" || a == origin.ascii_serialization()) {
+            return refused("the other site does not allow this page to read it (CORS)".into());
+        }
+    }
+    let status = response.status().as_u16();
+    let headers = response
+        .headers()
+        .iter()
+        .filter(|(name, _)| name.as_str() != "set-cookie")
+        .filter_map(|(name, value)| Some((name.to_string(), value.to_str().ok()?.to_owned())))
+        .collect();
+    ScriptResponse { status, body: response.text().await.unwrap_or_default(), headers }
 }
 
 /// Writes the body to disk as it arrives. A failed download leaves nothing.

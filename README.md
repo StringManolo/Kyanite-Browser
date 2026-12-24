@@ -18,6 +18,10 @@ Shortcuts: Ctrl+T, Ctrl+W, Ctrl+R or F5, Alt+Left, Alt+Right.
 
     kpkg add libxkbcommon-x11-0 libxkbcommon0 libx11-6 libx11-xcb1 libxcb1 libxcb-xkb1 libxext6 libxfixes3 libxi6 libxcursor1 libfontconfig1 fonts-dejavu-core ca-certificates
 
+For Chinese, Japanese, Korean, flags and emoji (the CJK package is large):
+
+    kpkg add fonts-noto-cjk fonts-noto-color-emoji
+
 ## Menu entry and icon
 
 The window icon is built into the binary. To add the browser to the application menu:
@@ -34,10 +38,14 @@ Anything that is not a page is saved to `~/Downloads` (or `XDG_DOWNLOAD_DIR`) wi
 
 ## JavaScript
 
-Classic scripts, a basic DOM, events, timers, `URL`, cookies kept for the life of the
-page, and same-origin `fetch`. Missing: modules, `XMLHttpRequest`, scripts added at run
-time, CORS, element measurements and persistent storage. Many complex sites will fail.
-Script errors are printed with the code around the failing spot.
+Classic scripts and ES modules (`import`, `import()`), scripts added at run time, a DOM
+large enough for React 18, events with capture and bubbling, timers, `URL`, `fetch` and
+`XMLHttpRequest` (other origins only when they allow it, without cookies), and history.
+Cookies set by scripts last as long as the page and storage is kept in memory only.
+
+Missing: iframes, canvas, custom elements, workers, WebSocket, mutation observers,
+CORS preflight and persistent storage. Sites such as YouTube or GitHub's dynamic parts
+will not work. Script errors are written to the log with the code around the failing spot.
 
 ## If it closes or a page looks blank
 
