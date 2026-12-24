@@ -1,6 +1,6 @@
 [package]
 name = "kyanite-core"
-version = "0.4.0"
+version = "0.4.2"
 edition = "2024"
 
 # No windows or toolkit: shared by Desktop, Android and Terminal.
@@ -14,3 +14,4 @@ tokio = { version = "1", features = ["rt-multi-thread"] }
 data-url = "0.3"
 percent-encoding = "2"
 url = "2"
+libc = "0.2"

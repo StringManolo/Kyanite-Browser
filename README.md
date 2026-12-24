@@ -49,7 +49,8 @@ will not work. Script errors are written to the log with the code around the fai
 
 ## If it closes or a page looks blank
 
-The log is in `~/.kyanite-browser.log`. To narrow the problem down, try one at a time:
+The log is in `~/.kyanite-browser.log`. A small parent process writes it, so it
+also says how the browser ended (signal or exit code) and, after an abort, where. To narrow the problem down, try one at a time:
 
     KYANITE_NO_JS=1 kyanite-browser github.com
     KYANITE_NO_RESOURCES=1 kyanite-browser github.com

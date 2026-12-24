@@ -11,11 +11,19 @@ fn window_icon() -> Option<winit_core::icon::Icon> {
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    if let Some(code) = kyanite_core::log::supervise() {
+        std::process::exit(code);
+    }
     kyanite_core::log::init();
     kyanite_core::log::line(&format!(
         "kyanite-browser {} {}",
         env!("CARGO_PKG_VERSION"),
         std::env::consts::ARCH
+    ));
+    kyanite_core::log::line(&format!(
+        "DISPLAY={} /dev/shm={}",
+        std::env::var("DISPLAY").unwrap_or_default(),
+        std::path::Path::new("/dev/shm").is_dir()
     ));
     // Script messages and errors also go to the log file.
     kyanite_js::set_log(kyanite_core::log::line);

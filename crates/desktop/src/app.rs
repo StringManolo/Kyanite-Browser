@@ -107,6 +107,7 @@ struct App {
     tabs: Tabs,
     pages: HashMap<u64, Page>,
     modifiers: ModifiersState,
+    drawn: bool,
     start: Option<Url>,
     /// Shown in the toolbar until the next load.
     notice: Option<String>,
@@ -567,7 +568,9 @@ impl App {
 
 impl ApplicationHandler for App {
     fn can_create_surfaces(&mut self, event_loop: &dyn ActiveEventLoop) {
+        log::line("creating the window");
         self.inner.can_create_surfaces(event_loop);
+        log::line("window created");
         if let Some(view) = self.view() {
             view.window.set_window_icon(crate::window_icon());
         }
@@ -601,7 +604,16 @@ impl ApplicationHandler for App {
         if self.scrollbar_event(&event) {
             return;
         }
+        // The first frame is where drawing problems show up: say when it starts.
+        let first = matches!(event, WindowEvent::RedrawRequested) && !self.drawn;
+        if first {
+            log::line("drawing the first frame");
+        }
         self.inner.window_event(event_loop, id, event);
+        if first {
+            self.drawn = true;
+            log::line("first frame drawn");
+        }
     }
 
     fn proxy_wake_up(&mut self, event_loop: &dyn ActiveEventLoop) {
@@ -676,6 +688,7 @@ pub fn run(start: Url) -> Result<(), Box<dyn std::error::Error>> {
         tabs: Tabs::default(),
         pages: HashMap::new(),
         modifiers: ModifiersState::default(),
+        drawn: false,
         start: Some(start),
         notice: None,
         scrollbars: Scrollbars::default(),
