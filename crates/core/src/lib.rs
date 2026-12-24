@@ -1,5 +1,8 @@
 //! Kyanite core: everything that does not depend on the user interface.
 
+pub mod config;
+pub mod cookies;
+pub mod data;
 pub mod download;
 pub mod log;
 pub mod net;

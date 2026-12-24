@@ -22,8 +22,23 @@ const PRELUDE: &str = include_str!("prelude.js");
 #[derive(Debug, PartialEq)]
 pub enum Action {
     Navigate(Url),
+    /// The address changed without a load: a new entry in the history, or with
+    /// `replace` another address for the current one.
+    History { url: Url, key: u32, replace: bool },
+    /// `history.go(n)`.
+    Go(i32),
     /// `cors` marks another origin, which has to allow the answer to be read.
     Fetch { id: u32, url: Url, method: String, body: String, headers: Vec<(String, String)>, cors: bool },
+}
+
+/// What the user's settings change for scripts.
+#[derive(Default)]
+pub struct Options {
+    pub user_agent: String,
+    /// `en-US` or `es-ES`.
+    pub language: String,
+    /// Global names that scripts do not get.
+    pub disabled: std::collections::BTreeSet<String>,
 }
 
 #[derive(Default)]
@@ -420,6 +435,18 @@ impl Engine {
                 actions.borrow_mut().push(Action::Navigate(url));
             }
         });
+        let (actions, origin) = (self.actions.clone(), url.origin());
+        native!("__history", move |to: String, key: u32, replace: bool| {
+            // Never an address of another site: it is what the address bar shows.
+            if let Ok(url) = Url::parse(&to)
+                && url.origin() == origin
+                && matches!(url.scheme(), "http" | "https")
+            {
+                actions.borrow_mut().push(Action::History { url, key, replace });
+            }
+        });
+        let actions = self.actions.clone();
+        native!("__go", move |n: i32| actions.borrow_mut().push(Action::Go(n)));
         let (actions, base) = (self.actions.clone(), url.clone());
         native!("__request", move |id: u32,
                                    to: String,
@@ -553,6 +580,17 @@ impl Engine {
     pub fn dispatch(&self, chain: &[NodeId], name: &str, key: &str, bubbles: bool) -> bool {
         let handles: Vec<u32> = self.host.with(|_, n| chain.iter().map(|&id| n.of(id)).collect());
         self.call("__dispatch", (handles, name, key, bubbles))
+    }
+
+    /// Applies the user's preferences; call before running any script.
+    pub fn configure(&self, options: &Options) {
+        let disabled: Vec<&str> = options.disabled.iter().map(String::as_str).collect();
+        self.call::<_, ()>("__configure", (options.user_agent.as_str(), options.language.as_str(), disabled));
+    }
+
+    /// The history came back to an entry that this page made.
+    pub fn traverse(&self, url: &Url, key: u32) {
+        self.call::<_, ()>("__traverse", (url.as_str(), key));
     }
 
     pub fn loaded(&self) {

@@ -12,7 +12,22 @@
 ## Usage
 
 Address bar, tabs, back, forward, reload and scrollbars.
-Shortcuts: Ctrl+T, Ctrl+W, Ctrl+R or F5, Alt+Left, Alt+Right.
+Type an address or a search in the bar; searches go to DuckDuckGo by default.
+
+Shortcuts: Ctrl+T, Ctrl+Shift+N (private tab), Ctrl+W, Ctrl+R or F5, Ctrl+H
+(history), Ctrl+J (downloads), Alt+Left, Alt+Right.
+
+## Settings
+
+The ☰ button opens `kyanite://settings`: language (English, Spanish), theme,
+font size, search engines, history, downloads, cookies and per-site blocking,
+saved passwords and developer mode (turn JavaScript, resources or single
+browser features off, change the user agent, use a proxy). `about:config`
+lists every setting. Extensions are only a placeholder for now.
+
+Everything is kept in `~/.kyanite-browser/`. Passwords are **not encrypted**
+there; the file is readable only by your user. Private tabs keep their cookies
+in memory and leave no history, but downloaded files stay on disk.
 
 ## Runtime dependencies (Kyanite / Debian)
 

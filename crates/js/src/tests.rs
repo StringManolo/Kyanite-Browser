@@ -124,7 +124,7 @@ fn other_origins_are_marked_for_cors() {
         .into_iter()
         .filter_map(|a| match a {
             Action::Fetch { cors, .. } => Some(cors),
-            Action::Navigate(_) => None,
+            _ => None,
         })
         .collect();
     assert_eq!(cors, [true, false]);
@@ -160,4 +160,24 @@ fn hash_routers_work() {
             document.querySelector('p').textContent = location.hash; });
         document.querySelector('b').click()");
     assert_eq!(text(&doc, "p"), "#/about");
+}
+
+#[test]
+fn the_browser_keeps_the_page_history() {
+    let (doc, js) = page("<p></p>");
+    js.run("t", "onpopstate = (e) => document.querySelector('p').textContent = location.href + ' ' + JSON.stringify(e.state);
+        history.pushState({n: 1}, '', '/one'); history.pushState({n: 2}, '', '#two'); history.back()");
+    let actions = js.take_actions();
+    assert_eq!(actions.len(), 3);
+    assert_eq!(actions[2], Action::Go(-1));
+    let Action::History { url, key, replace: false } = &actions[0] else { panic!("{actions:?}") };
+    js.traverse(url, *key);
+    assert_eq!(text(&doc, "p"), format!("{url} {{\"n\":1}}"));
+}
+
+#[test]
+fn ids_are_global_names() {
+    let (doc, js) = page("<p id=out></p>");
+    js.run("t", "out.textContent = 'yes'");
+    assert_eq!(text(&doc, "p"), "yes");
 }

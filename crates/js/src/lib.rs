@@ -4,7 +4,7 @@ mod engine;
 mod modules;
 mod page;
 
-pub use engine::{Action, Engine};
+pub use engine::{Action, Engine, Options};
 pub use modules::Fetch;
 pub use page::{PageDocument, Script, Source, scripts};
 

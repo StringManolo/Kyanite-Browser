@@ -647,7 +647,7 @@
   const parse = () => __url(address, null) || [address, "", "", "", "/", "", "", "null"];
   const location = {
     get href() { return address; },
-    set href(v) { __navigate(String(v)); },
+    set href(v) { visit(v); },
     get protocol() { return parse()[1]; },
     get hostname() { return parse()[2]; },
     get port() { return parse()[3]; },
@@ -655,43 +655,64 @@
     get pathname() { return parse()[4]; },
     get search() { return parse()[5]; },
     get hash() { return parse()[6]; },
-    set hash(v) {
-      const next = __url("#" + String(v).replace(/^#/, ""), address)?.[0];
-      if (!next || next === address) return;
-      address = next;
-      Promise.resolve().then(() => run([win], new HashChangeEvent("hashchange")));
-    },
+    set hash(v) { visit("#" + String(v).replace(/^#/, "")); },
     get origin() { return parse()[7]; },
-    assign: (v) => __navigate(String(v)),
-    replace: (v) => __navigate(String(v)),
+    assign: (v) => visit(v),
+    replace: (v) => visit(v, true),
     reload: () => __navigate(address),
     toString: () => address,
   };
-  Object.defineProperty(g, "location", { get: () => location, set: (v) => __navigate(String(v)) });
-  const entries = [{ url: address, state: null }];
-  let at = 0;
-  const entry = (state, url) => {
-    if (url !== undefined && url !== null) {
-      const next = __url(String(url), address);
-      if (!next || next[7] !== location.origin) throw new Error("history: the address must keep the origin");
-      address = next[0];
-    }
-    return { url: address, state };
+  Object.defineProperty(g, "location", { get: () => location, set: (v) => visit(v) });
+  // The browser owns the history of the tab; the page keeps the state of its
+  // own entries, under the key it gave each one.
+  const states = new Map([[0, null]]);
+  let key = 0, last = 0, length = 1;
+  function move(state, url, replace) {
+    address = url;
+    if (!replace) { key = ++last; length++; }
+    states.set(key, state);
+    __history(address, key, !!replace);
+  }
+  const fragmentEvents = (before, state) => {
+    run([win], new PopStateEvent("popstate", { state }));
+    if (before.split("#")[1] !== address.split("#")[1])
+      run([win], new HashChangeEvent("hashchange", { oldURL: before, newURL: address }));
+  };
+  // Goes to a fragment of this page without loading; anything else is a load.
+  function fragment(to, replace) {
+    const next = __url(String(to), address)?.[0];
+    if (!next || !next.includes("#") || next.split("#")[0] !== address.split("#")[0]) return false;
+    if (next === address) return true;
+    const before = address;
+    move(null, next, replace);
+    Promise.resolve().then(() => fragmentEvents(before, null));
+    return true;
+  }
+  function visit(to, replace) {
+    if (!fragment(to, replace)) __navigate(__url(String(to), address)?.[0] ?? String(to));
+  }
+  const sameOrigin = (url) => {
+    if (url === undefined || url === null) return address;
+    const next = __url(String(url), address);
+    if (!next || next[7] !== location.origin) throw new Error("history: the address must keep the origin");
+    return next[0];
   };
   g.history = {
     scrollRestoration: "auto",
-    get length() { return entries.length; },
-    get state() { return entries[at].state; },
-    pushState(state, _, url) { entries.splice(++at, Infinity, entry(state, url)); },
-    replaceState(state, _, url) { entries[at] = entry(state, url); },
-    go(n = 0) {
-      if (!entries[at + n] || !n) return;
-      at += n;
-      address = entries[at].url;
-      setTimeout(() => run([win], new PopStateEvent("popstate", { state: entries[at].state })), 0);
-    },
+    get length() { return length; },
+    get state() { return states.get(key) ?? null; },
+    pushState(state, _, url) { move(state, sameOrigin(url), false); },
+    replaceState(state, _, url) { move(state, sameOrigin(url), true); },
+    go(n = 0) { if (n) __go(Math.trunc(n)); else __navigate(address); },
     back() { this.go(-1); },
     forward() { this.go(1); },
+  };
+  // The user, or `history.go`, came back to an entry of this page.
+  g.__traverse = (url, to) => {
+    const before = address;
+    address = url;
+    key = to;
+    fragmentEvents(before, states.get(to) ?? null);
   };
   g.navigator = {
     userAgent: "Mozilla/5.0 (X11; Linux) KyaniteBrowser/0.4",
@@ -1085,18 +1106,29 @@
   // route by `#hash` still have to hear about the new address.
   function followFragment(target) {
     const link = target.closest("a[href]");
-    if (!link || link.getAttribute("target") === "_blank") return;
-    const next = __url(link.getAttribute("href"), address)?.[0];
-    if (!next || next === address || !next.includes("#")) return;
-    if (next.split("#")[0] !== address.split("#")[0]) return;
-    const before = address;
-    address = next;
-    entries.splice(++at, Infinity, { url: address, state: null });
-    Promise.resolve().then(() => {
-      run([win], new PopStateEvent("popstate", { state: null }));
-      run([win], new HashChangeEvent("hashchange", { oldURL: before, newURL: next }));
+    if (link && link.getAttribute("target") !== "_blank") fragment(link.getAttribute("href"));
+  }
+  // Declared, so that `onpopstate = f` works in strict code as in a browser.
+  for (const type of ["load", "popstate", "hashchange", "resize", "scroll", "error", "message",
+                      "beforeunload", "DOMContentLoaded"])
+    if (!("on" + type.toLowerCase() in g)) g["on" + type.toLowerCase()] = null;
+  // Old pages use an element's id as a global name. Ids added later by scripts
+  // are not covered.
+  for (const el of document.querySelectorAll("[id]")) {
+    const id = el.getAttribute("id");
+    if (!id || id in g) continue;
+    Object.defineProperty(g, id, {
+      configurable: true,
+      get: () => document.getElementById(id) ?? undefined,
+      set(value) { Object.defineProperty(g, id, { value, writable: true, configurable: true, enumerable: true }); },
     });
   }
+  g.__configure = (userAgent, language, disabled) => {
+    navigator.userAgent = userAgent;
+    navigator.language = language;
+    navigator.languages = [language, language.split("-")[0]];
+    for (const name of disabled) try { delete g[name]; } catch {}
+  };
   g.__loaded = () => {
     document.readyState = "interactive";
     run([document, win], new Event("readystatechange"));

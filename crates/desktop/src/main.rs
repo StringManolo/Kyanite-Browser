@@ -2,6 +2,8 @@
 
 mod app;
 mod chrome;
+mod i18n;
+mod pages;
 mod scroll;
 
 /// The icon of the window, stored as raw 128x128 RGBA.
@@ -27,6 +29,5 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     ));
     // Script messages and errors also go to the log file.
     kyanite_js::set_log(kyanite_core::log::line);
-    let address = std::env::args().nth(1).unwrap_or_else(|| "example.com".into());
-    app::run(kyanite_core::parse_address(&address)?)
+    app::run(std::env::args().nth(1).unwrap_or_default())
 }

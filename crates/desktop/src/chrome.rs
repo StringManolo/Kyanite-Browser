@@ -4,6 +4,8 @@
 use kyanite_core::escape;
 use kyanite_core::tabs::Tabs;
 
+use crate::i18n::Lang;
+
 /// Fake origin of the toolbar document.
 pub const BASE: &str = "http://kyanite.invalid/";
 
@@ -30,9 +32,26 @@ input{flex:1;min-width:0;padding:4px 8px;border:1px solid #73859a;border-radius:
 #vthumb{position:absolute;left:2px;width:10px;border-radius:5px;background:#73859a}
 #hthumb{position:absolute;top:2px;height:10px;border-radius:5px;background:#73859a}
 .page{position:absolute;top:0;left:0;width:100%;height:100%}
+.private{padding:4px 8px;background:#5b3b7a;color:#fff;border-radius:5px}
+.notice{display:flex;gap:8px;align-items:center}
+.notice a{padding:2px 8px;background:#263545;border-radius:5px}
+body.light{background:#dfe4ea}
+body.light a{color:#1b2733}
+body.light .tab{background:#cbd3dd}
+body.light .tab.on,body.light .tools{background:#f4f6f9}
+body.light .btn{background:#dfe4ea}
+body.light .off{color:#98a4b3}
+body.light .notice a{color:#fff}
 </style><body><div id="bar"></div><div id="view"><div id="row"><div id="pages"></div><div id="vbar"><div id="vthumb"></div></div></div><div id="hbar"><div id="hthumb"></div></div></div></body>"#;
 
-pub fn toolbar(tabs: &Tabs, notice: Option<&str>) -> String {
+/// A line under the toolbar.
+pub enum Notice<'a> {
+    Text(&'a str),
+    /// Offers to save the password that was just sent to this origin.
+    SavePassword(&'a str),
+}
+
+pub fn toolbar(tabs: &Tabs, notice: Option<Notice<'_>>, lang: Lang) -> String {
     let active = tabs.active();
     let mut html = String::from(r#"<div class="tabs">"#);
     for tab in tabs.iter() {
@@ -40,7 +59,11 @@ pub fn toolbar(tabs: &Tabs, notice: Option<&str>) -> String {
         html += &format!(
             r#"<div class="tab{on}"><a class="name" href="/tab/{id}">{title}</a><a class="x" href="/close/{id}">×</a></div>"#,
             id = tab.id,
-            title = escape(&tab.title),
+            title = escape(&match (tab.url(), tab.private) {
+                (_, true) => format!("🕶 {}", tab.title),
+                (None, false) => lang.t("New tab", "Nueva pestaña").to_owned(),
+                _ => tab.title.clone(),
+            }),
         );
     }
     html += r#"<a class="new" href="/new">+</a></div><div class="tools">"#;
@@ -51,17 +74,31 @@ pub fn toolbar(tabs: &Tabs, notice: Option<&str>) -> String {
             format!(r#"<span class="btn off">{label}</span>"#)
         }
     };
-    html += &button("←", "back", active.is_some_and(|t| t.back().is_some()));
-    html += &button("→", "forward", active.is_some_and(|t| t.forward().is_some()));
+    html += &button("←", "back", active.is_some_and(|t| t.step(-1).is_some()));
+    html += &button("→", "forward", active.is_some_and(|t| t.step(1).is_some()));
     let reload = if active.is_some_and(|t| t.loading) { "…" } else { "↻" };
     html += &button(reload, "reload", active.is_some_and(|t| t.url().is_some()));
+    if active.is_some_and(|t| t.private) {
+        html += &format!(r#"<span class="private">{}</span>"#, lang.t("Private", "Privada"));
+    }
     let url = active.and_then(|t| t.url()).map(|u| u.as_str()).unwrap_or("");
     html += &format!(
-        r#"<form action="/go" method="get"><input type="text" name="q" value="{}" placeholder="Enter an address"></form></div>"#,
-        escape(url)
+        r#"<form action="/go" method="get"><input type="text" name="q" value="{}" placeholder="{}"></form><a class="btn" href="/menu">☰</a></div>"#,
+        escape(url),
+        lang.t("Search or enter an address", "Busca o escribe una dirección"),
     );
-    if let Some(notice) = notice {
-        html += &format!(r#"<div class="notice">{}</div>"#, escape(notice));
+    match notice {
+        Some(Notice::Text(text)) => html += &format!(r#"<div class="notice">{}</div>"#, escape(text)),
+        Some(Notice::SavePassword(origin)) => {
+            html += &format!(
+                r#"<div class="notice"><span>{} {}?</span><a href="/password-save">{}</a><a href="/password-never">{}</a><a href="/password-skip">×</a></div>"#,
+                lang.t("Save the password for", "¿Guardar la contraseña de"),
+                escape(origin),
+                lang.t("Save", "Guardar"),
+                lang.t("Never here", "Nunca aquí"),
+            )
+        }
+        None => {}
     }
     html
 }

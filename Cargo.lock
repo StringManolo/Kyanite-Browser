@@ -190,8 +190,6 @@ checksum = "3ded4057c258ba199e2d26386d3af3780957ecaee6c4ef4041c6b4b8b97c0b06"
 [[package]]
 name = "blitz-dom"
 version = "0.3.0-beta.8"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a719aaa395e5aeaee64bab0203490092c027ae0e9e5f174dfde85743340383d0"
 dependencies = [
  "app_units",
  "atomic_refcell",
@@ -1592,7 +1590,7 @@ dependencies = [
 
 [[package]]
 name = "kyanite-browser"
-version = "0.4.3"
+version = "0.5.0"
 dependencies = [
  "anyrender_vello_cpu",
  "blitz-dom",
@@ -1610,23 +1608,26 @@ dependencies = [
 
 [[package]]
 name = "kyanite-core"
-version = "0.4.3"
+version = "0.5.0"
 dependencies = [
  "blitz-dom",
  "blitz-traits",
+ "cookie_store",
  "data-url",
  "image",
  "libc",
  "percent-encoding",
  "reqwest",
  "rustls",
+ "serde",
+ "serde_json",
  "tokio",
  "url",
 ]
 
 [[package]]
 name = "kyanite-js"
-version = "0.4.3"
+version = "0.5.0"
 dependencies = [
  "blitz-dom",
  "blitz-html",

@@ -7,27 +7,31 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use anyrender_vello_cpu::VelloCpuWindowRenderer;
-use blitz_dom::{DocumentConfig, LocalName, NodeId, QualName, ns};
+use blitz_dom::{DocumentConfig, LocalName, NodeId, QualName, UserAgentStylesheet, ns};
 use blitz_html::{HtmlDocument, HtmlProvider};
 use blitz_shell::{
     BlitzApplication, BlitzShellEvent, BlitzShellProxy, View, WindowConfig,
     create_default_event_loop,
 };
 use blitz_traits::navigation::{NavigationOptions, NavigationProvider, NavigationTarget};
-use blitz_traits::net::{NetProvider, Request};
+use blitz_traits::net::{Body, EntryValue, NetProvider, Request};
 use style::values::specified::box_::DisplayInside;
+use kyanite_core::config::Config;
+use kyanite_core::data::{Downloads, History, Login, Passwords};
 use kyanite_core::net::{Fetched, Net, ScriptResponse, script_request};
 use kyanite_core::tabs::{Tabs, Visit};
-use kyanite_core::{escape, log, parse_address};
-use kyanite_js::{Action, Engine, PageDocument, Source, scripts};
+use kyanite_core::{escape, log};
+use kyanite_js::{Action, Engine, Options, PageDocument, Source, scripts};
 use url::Url;
 use winit_core::application::ApplicationHandler;
 use winit_core::event::{ElementState, WindowEvent};
 use winit_core::event_loop::{ActiveEventLoop, ControlFlow};
 use winit_core::keyboard::{Key, ModifiersState, NamedKey};
-use winit_core::window::WindowId;
+use winit_core::window::{Theme, WindowId};
 
-use crate::chrome;
+use crate::chrome::{self, Notice};
+use crate::i18n::Lang;
+use crate::pages;
 use crate::scroll::Scrollbars;
 
 fn disabled(variable: &str) -> bool {
@@ -97,18 +101,30 @@ struct Page {
     url: Option<Url>,
     doc: Option<Rc<RefCell<blitz_dom::BaseDocument>>>,
     engine: Rc<RefCell<Option<Engine>>>,
+    /// One of the browser's own pages, whose links are commands.
+    internal: bool,
 }
 
 struct App {
     inner: BlitzApplication<VelloCpuWindowRenderer>,
     runtime: tokio::runtime::Runtime,
     net: Arc<Net>,
+    /// Exists while there are private tabs; its cookies are only in memory.
+    private_net: Option<Arc<Net>>,
+    waker: BlitzShellProxy,
+    config: Config,
+    history: History,
+    downloads: Downloads,
+    passwords: Passwords,
+    /// Waits for the user to say whether to save it.
+    login: Option<Login>,
+    reveal: Option<usize>,
     navigator: Arc<Navigator>,
     tabs: Tabs,
     pages: HashMap<u64, Page>,
     modifiers: ModifiersState,
     drawn: bool,
-    start: Option<Url>,
+    start: Option<String>,
     /// Shown in the toolbar until the next load.
     notice: Option<String>,
     scrollbars: Scrollbars,
@@ -123,6 +139,36 @@ impl App {
         self.view().map(|v| v.doc.id())
     }
 
+    fn lang(&self) -> Lang {
+        Lang::new(self.config.get("ui.language"))
+    }
+
+    fn is_private(&mut self, tab: u64) -> bool {
+        self.tabs.get_mut(tab).is_some_and(|t| t.private)
+    }
+
+    /// The network of a tab: private tabs have their own.
+    fn net_of(&mut self, tab: u64) -> Arc<Net> {
+        if !self.is_private(tab) {
+            return self.net.clone();
+        }
+        if self.private_net.is_none() {
+            match Net::new(Arc::new(self.waker.clone()), &self.config, false) {
+                Ok(net) => self.private_net = Some(Arc::new(net)),
+                Err(error) => log::line(&format!("no private network: {error}")),
+            }
+        }
+        self.private_net.clone().unwrap_or_else(|| self.net.clone())
+    }
+
+    fn new_private_tab(&mut self) -> u64 {
+        let id = self.new_tab();
+        if let Some(tab) = self.tabs.get_mut(id) {
+            tab.private = true;
+        }
+        id
+    }
+
     fn new_tab(&mut self) -> u64 {
         let id = self.tabs.open();
         if let Some(view) = self.view() {
@@ -135,7 +181,8 @@ impl App {
                 mutator.append_children(pages, &[node]);
                 drop(mutator);
                 drop(doc);
-                let page = Page { node, doc_id: None, seq: 0, url: None, doc: None, engine: Rc::default() };
+                let page =
+                    Page { node, doc_id: None, seq: 0, url: None, doc: None, engine: Rc::default(), internal: false };
                 self.pages.insert(id, page);
             }
         }
@@ -151,6 +198,9 @@ impl App {
             doc.remove_sub_document(page.node);
             doc.mutate().remove_and_drop_node(page.node);
         }
+        if !self.tabs.iter().any(|t| t.private) {
+            self.private_net = None;
+        }
         if self.tabs.active().is_none() {
             self.new_tab();
         }
@@ -158,12 +208,23 @@ impl App {
 
     /// Redraws the toolbar and shows only the active page.
     fn refresh(&mut self) {
-        let html = chrome::toolbar(&self.tabs, self.notice.as_deref());
+        let notice = match (&self.login, &self.notice) {
+            (Some(login), _) => Some(Notice::SavePassword(&login.origin)),
+            (None, Some(text)) => Some(Notice::Text(text)),
+            _ => None,
+        };
+        let html = chrome::toolbar(&self.tabs, notice, self.lang());
+        let light = self.config.get("ui.theme") == "light";
         let active = self.tabs.active().map(|t| (t.id, t.title.clone()));
         let nodes: Vec<(u64, NodeId)> = self.pages.iter().map(|(id, p)| (*id, p.node)).collect();
         let Some(view) = self.view() else { return };
+        view.set_theme_override(Some(if light { Theme::Light } else { Theme::Dark }));
         {
             let mut doc = view.doc.inner_mut();
+            if let Ok(Some(body)) = doc.query_selector("body") {
+                let class = QualName::new(None, ns!(), LocalName::from("class"));
+                doc.mutate().set_attribute(body, class, if light { "light" } else { "dark" });
+            }
             if let Ok(Some(bar)) = doc.query_selector("#bar") {
                 doc.mutate().set_inner_html(bar, &html);
             }
@@ -180,16 +241,73 @@ impl App {
     }
 
     fn load(&mut self, tab: u64, request: Request, visit: Visit) {
+        let internal = request.url.scheme() == "kyanite";
+        let net = self.net_of(tab);
         let Some(state) = self.tabs.get_mut(tab) else { return };
         let seq = state.start();
-        log::line(&format!("loading {}", request.url));
+        let private = state.private;
         self.notice = None;
-        let (client, proxy, url) = (self.net.client(), self.inner.proxy.clone(), request.url.clone());
+        self.login = None;
+        self.reveal = None;
+        if internal {
+            if state.commit(seq, request.url.clone(), visit) {
+                self.show_internal(tab, seq, request.url, false);
+            }
+            return;
+        }
+        if !private {
+            log::line(&format!("loading {}", request.url));
+        }
+        let (client, proxy, url) = (net.client(), self.inner.proxy.clone(), request.url.clone());
         self.runtime.spawn(async move {
             let result = Net::navigate(client, request).await;
             let loaded = Loaded { tab, seq, visit, url, result };
             proxy.send_event(BlitzShellEvent::Embedder(Arc::new(loaded)));
         });
+        self.refresh();
+    }
+
+    /// Draws one of the browser's own pages in a tab.
+    fn show_internal(&mut self, tab: u64, seq: u64, url: Url, dialog: bool) {
+        let html = pages::render(
+            &url,
+            &pages::Data {
+                config: &self.config,
+                history: &self.history,
+                downloads: &self.downloads,
+                passwords: &self.passwords,
+                cookies: self.net.jar().list(),
+                reveal: self.reveal,
+                dialog,
+            },
+        );
+        let title = pages::title(self.lang(), &url);
+        let Some(view) = self.inner.windows.values_mut().next() else { return };
+        let Some(page) = self.pages.get_mut(&tab) else { return };
+        let shell_provider = view.doc.inner().shell_provider.clone();
+        let document = HtmlDocument::from_markup(
+            &html,
+            DocumentConfig {
+                base_url: Some(chrome::BASE.into()),
+                navigation_provider: Some(self.navigator.clone()),
+                html_parser_provider: Some(Arc::new(HtmlProvider)),
+                shell_provider: Some(shell_provider),
+                ..Default::default()
+            },
+        )
+        .into_inner();
+        page.doc_id = Some(document.id());
+        page.seq = seq;
+        page.url = Some(url);
+        page.engine = Rc::default();
+        page.internal = true;
+        let document = Rc::new(RefCell::new(document));
+        page.doc = Some(document.clone());
+        let wrapper = PageDocument { doc: document, engine: page.engine.clone() };
+        view.doc.inner_mut().set_sub_document(page.node, Box::new(wrapper));
+        if let Some(state) = self.tabs.get_mut(tab) {
+            state.title = title.to_owned();
+        }
         self.refresh();
     }
 
@@ -204,7 +322,8 @@ impl App {
             Err(error) => (
                 loaded.url.clone(),
                 format!(
-                    "<title>Error</title><h1>This page could not be loaded</h1><p>{}<p><code>{}</code>",
+                    "<title>Error</title><h1>{}</h1><p>{}<p><code>{}</code>",
+                    self.lang().t("This page could not be loaded", "No se pudo cargar la página"),
                     escape(loaded.url.as_str()),
                     escape(error)
                 ),
@@ -215,6 +334,25 @@ impl App {
             return;
         }
         self.show(loaded.tab, loaded.seq, url, &html);
+        self.net.jar().save();
+        if loaded.result.is_ok() {
+            self.remember(loaded.tab);
+        }
+    }
+
+    /// Adds what a tab shows to the history, unless it must not be.
+    fn remember(&mut self, tab: u64) {
+        let keep = self.config.on("privacy.history");
+        let Some(state) = self.tabs.get_mut(tab) else { return };
+        if let Some(url) = state.url().cloned()
+            && keep
+            && !state.private
+            && matches!(url.scheme(), "http" | "https")
+        {
+            let title = state.title.clone();
+            self.history.add(url.as_str(), &title);
+            self.history.save();
+        }
     }
 
     /// The tab keeps its page; only the notice is new.
@@ -224,9 +362,16 @@ impl App {
             return;
         }
         let empty = state.url().is_none();
-        let notice = format!("Downloaded: {} ({} KiB)", path.display(), bytes.div_ceil(1024));
+        if !state.private {
+            self.downloads.add(path, loaded.url.as_str(), bytes);
+            self.downloads.save();
+        }
+        let lang = self.lang();
+        let label = lang.t("Downloaded", "Descargado");
+        let notice = format!("{label}: {} ({} KiB)", path.display(), bytes.div_ceil(1024));
+        let Some(state) = self.tabs.get_mut(loaded.tab) else { return };
         if empty {
-            state.title = "Download".into();
+            state.title = lang.t("Download", "Descarga").into();
             let html = format!("<title>Download</title><p>{}", escape(&notice));
             self.show(loaded.tab, loaded.seq, loaded.url.clone(), &html);
         } else {
@@ -237,18 +382,29 @@ impl App {
 
     /// Builds the document of a tab and starts its scripts.
     fn show(&mut self, tab: u64, seq: u64, url: Url, html: &str) {
+        let net = self.net_of(tab);
+        let private = self.is_private(tab);
+        let site = self.config.site(&url);
+        let resources = !site.no_resources
+            && self.config.developer("developer.resources") == "true"
+            && !disabled("KYANITE_NO_RESOURCES");
+        let run_scripts = !site.no_javascript
+            && self.config.developer("developer.javascript") == "true"
+            && !disabled("KYANITE_NO_JS");
+        let font_size = self.config.get("page.font_size").to_owned();
         let Some(view) = self.inner.windows.values_mut().next() else { return };
         let Some(page) = self.pages.get_mut(&tab) else { return };
 
         let shell_provider = view.doc.inner().shell_provider.clone();
-        log::line(&format!("parsing {} bytes from {url}", html.len()));
-        let document = HtmlDocument::from_markup(
+        if !private {
+            log::line(&format!("parsing {} bytes from {url}", html.len()));
+        }
+        let mut document = HtmlDocument::from_markup(
             html,
             DocumentConfig {
                 base_url: Some(url.to_string()),
-                // KYANITE_NO_RESOURCES=1: no styles, images or fonts.
-                net_provider: (!disabled("KYANITE_NO_RESOURCES"))
-                    .then(|| self.net.clone() as Arc<dyn NetProvider>),
+                // Also off with KYANITE_NO_RESOURCES=1.
+                net_provider: resources.then(|| net.clone() as Arc<dyn NetProvider>),
                 navigation_provider: Some(self.navigator.clone()),
                 html_parser_provider: Some(Arc::new(HtmlProvider)),
                 shell_provider: Some(shell_provider),
@@ -256,6 +412,9 @@ impl App {
             },
         )
         .into_inner();
+        if font_size != "16" {
+            document.add_user_agent_stylesheet(UserAgentStylesheet::parse(&format!(":root{{font-size:{font_size}px}}")));
+        }
         let found = scripts(&document, &url);
         let title = document
             .find_title_node()
@@ -266,6 +425,7 @@ impl App {
         page.seq = seq;
         page.url = Some(url);
         page.engine = Rc::default();
+        page.internal = false;
         let document = Rc::new(RefCell::new(document));
         page.doc = Some(document.clone());
         let wrapper = PageDocument { doc: document, engine: page.engine.clone() };
@@ -273,12 +433,17 @@ impl App {
         if let Some(state) = self.tabs.get_mut(tab) {
             state.title = title;
         }
+        if !private {
+            self.fill_password(tab);
+        }
         self.refresh();
-        log::line("document shown");
+        if !private {
+            log::line("document shown");
+        }
 
-        // KYANITE_NO_JS=1: pages run no scripts.
-        if !found.is_empty() && !disabled("KYANITE_NO_JS") {
-            let (client, proxy) = (self.net.client(), self.inner.proxy.clone());
+        // Also off with KYANITE_NO_JS=1.
+        if !found.is_empty() && run_scripts {
+            let (client, proxy) = (net.client(), self.inner.proxy.clone());
             self.runtime.spawn(async move {
                 // All at once, then run in document order.
                 let tasks: Vec<_> = found
@@ -311,14 +476,20 @@ impl App {
     }
 
     fn run_scripts(&mut self, ready: &ScriptsReady) {
+        let net = self.net_of(ready.tab);
         let Some(page) = self.pages.get(&ready.tab).filter(|p| p.seq == ready.seq) else { return };
         let (Some(doc), Some(url)) = (page.doc.clone(), page.url.clone()) else { return };
         let engine = match Engine::new(doc, &url) {
             Ok(engine) => engine,
             Err(error) => return log::line(&format!("[js error] could not start: {error}")),
         };
+        engine.configure(&Options {
+            user_agent: self.config.user_agent().to_owned(),
+            language: self.lang().tag().to_owned(),
+            disabled: self.config.disabled_apis(),
+        });
         // For `import` and for scripts added while running.
-        let (client, handle) = (self.net.client(), self.runtime.handle().clone());
+        let (client, handle) = (net.client(), self.runtime.handle().clone());
         engine.set_fetch(Rc::new(move |url: &Url| {
             log::line(&format!("import {url}"));
             let request = Net::bytes(&client, Request::get(url.clone()));
@@ -353,11 +524,13 @@ impl App {
             engine.respond(response.id, answer.status, &answer.body, &answer.headers);
         }
         self.after_scripts();
+        self.net.jar().save();
     }
 
     fn fetch_for_script(&mut self, tab: u64, seq: u64, ask: Ask) {
         let Some(page) = self.pages.get(&tab).and_then(|p| p.url.clone()) else { return };
-        let client = if ask.cors { self.net.anonymous_client() } else { self.net.client() };
+        let net = self.net_of(tab);
+        let client = if ask.cors { net.anonymous_client() } else { net.client() };
         let proxy = self.inner.proxy.clone();
         self.runtime.spawn(async move {
             let answer =
@@ -370,6 +543,7 @@ impl App {
     fn after_scripts(&mut self) {
         let mut asked = Vec::new();
         let mut retitled = false;
+        let mut renamed: Vec<(String, String)> = Vec::new();
         for (&tab, page) in &self.pages {
             let engine = page.engine.borrow();
             let Some(engine) = engine.as_ref() else { continue };
@@ -381,6 +555,11 @@ impl App {
                 && let Some(state) = self.tabs.get_mut(tab)
                 && state.title != title
             {
+                if !state.private
+                    && let Some(url) = state.url()
+                {
+                    renamed.push((url.to_string(), title.clone()));
+                }
                 state.title = title;
                 retitled = true;
             }
@@ -388,10 +567,27 @@ impl App {
         for (tab, seq, action) in asked {
             match action {
                 Action::Navigate(url) => self.load(tab, Request::get(url), Visit::New),
+                Action::History { url, key, replace } => {
+                    if let Some(state) = self.tabs.get_mut(tab) {
+                        state.change_address(url.clone(), key, replace);
+                    }
+                    if let Some(page) = self.pages.get_mut(&tab) {
+                        page.url = Some(url);
+                    }
+                    self.remember(tab);
+                    retitled = true;
+                }
+                Action::Go(n) => self.go(tab, n),
                 Action::Fetch { id, url, method, body, headers, cors } => {
                     self.fetch_for_script(tab, seq, Ask { id, url, method, body, headers, cors })
                 }
             }
+        }
+        if !renamed.is_empty() {
+            for (url, title) in renamed {
+                self.history.retitle(&url, &title);
+            }
+            self.history.save();
         }
         if retitled {
             self.refresh();
@@ -428,20 +624,35 @@ impl App {
         if Some(options.source_document) == self.chrome_id() {
             return self.command(&options.url);
         }
+        let source = self
+            .pages
+            .iter()
+            .find(|(_, p)| p.doc_id == Some(options.source_document))
+            .map(|(id, p)| (*id, p.internal));
+        if let Some((tab, true)) = source {
+            return self.internal_command(tab, &options.url);
+        }
         // Web pages can only open web addresses, never toolbar commands.
         if !matches!(options.url.scheme(), "http" | "https" | "data") {
             return;
         }
-        let tab = if options.target == NavigationTarget::Blank {
-            Some(self.new_tab())
-        } else {
-            self.pages
-                .iter()
-                .find(|(_, p)| p.doc_id == Some(options.source_document))
-                .map(|(id, _)| *id)
+        if let Some((tab, _)) = source {
+            self.offer_password(tab, &options);
+        }
+        let tab = match source {
+            Some((tab, _)) if options.target == NavigationTarget::Blank => {
+                Some(if self.is_private(tab) { self.new_private_tab() } else { self.new_tab() })
+            }
+            other => other.map(|s| s.0),
         };
         if let Some(tab) = tab {
+            // Loading clears the offer to save a password, which is for after.
+            let login = self.login.take();
             self.load(tab, options.into_request(), Visit::New);
+            if login.is_some() {
+                self.login = login;
+                self.refresh();
+            }
         }
     }
 
@@ -466,9 +677,28 @@ impl App {
             ("go", _) => {
                 let typed = url.query_pairs().find(|(k, _)| k == "q").map(|(_, v)| v.into_owned());
                 let tab = self.tabs.active().map(|t| t.id);
-                if let (Some(tab), Some(Ok(url))) = (tab, typed.map(|t| parse_address(&t))) {
+                if let (Some(tab), Some(url)) = (tab, typed.and_then(|t| self.config.omnibox(&t))) {
                     self.load(tab, Request::get(url), Visit::New);
                 }
+            }
+            ("menu", _) => self.open_internal("kyanite://settings"),
+            ("password-save", _) => {
+                if let Some(login) = self.login.take() {
+                    self.passwords.keep(login);
+                    self.passwords.save();
+                }
+                self.refresh();
+            }
+            ("password-never", _) => {
+                if let Some(login) = self.login.take() {
+                    self.passwords.never.push(login.origin);
+                    self.passwords.save();
+                }
+                self.refresh();
+            }
+            ("password-skip", _) => {
+                self.login = None;
+                self.refresh();
             }
             _ => {}
         }
@@ -476,13 +706,214 @@ impl App {
 
     fn step(&mut self, direction: &str) {
         let Some(tab) = self.tabs.active() else { return };
-        let target = match direction {
-            "back" => tab.back(),
-            "forward" => tab.forward(),
-            _ => tab.reload(),
+        let id = tab.id;
+        match direction {
+            "back" => self.go(id, -1),
+            "forward" => self.go(id, 1),
+            _ => {
+                if let Some((url, visit)) = tab.reload() {
+                    self.load(id, Request::get(url), visit);
+                }
+            }
+        }
+    }
+
+    /// `n` entries through the history of a tab.
+    fn go(&mut self, tab: u64, n: i32) {
+        let Some(step) = self.tabs.get_mut(tab).and_then(|t| t.step(n)) else { return };
+        let Some(key) = step.same_document else {
+            return self.load(tab, Request::get(step.url), Visit::At(step.index));
         };
-        if let Some((url, visit)) = target {
-            self.load(tab.id, Request::get(url), visit);
+        // The page made this entry itself: tell it, and load nothing.
+        if let Some(state) = self.tabs.get_mut(tab) {
+            state.traverse(step.index);
+        }
+        if let Some(page) = self.pages.get_mut(&tab) {
+            page.url = Some(step.url.clone());
+            if let Some(engine) = page.engine.borrow().as_ref() {
+                engine.traverse(&step.url, key);
+            }
+        }
+        self.after_scripts();
+        self.refresh();
+    }
+
+    /// Shows a page of the browser in the active tab if it already shows one,
+    /// else in a new tab.
+    fn open_internal(&mut self, address: &str) {
+        let Ok(url) = Url::parse(address) else { return };
+        let active = self.tabs.active().map(|t| (t.id, t.url().is_none_or(|u| u.scheme() == "kyanite")));
+        let tab = match active {
+            Some((id, true)) => id,
+            _ => self.new_tab(),
+        };
+        self.load(tab, Request::get(url), Visit::New);
+    }
+
+    /// A link or form of one of the browser's own pages.
+    fn internal_command(&mut self, tab: u64, url: &Url) {
+        if url.host_str() != Some("kyanite.invalid") {
+            return;
+        }
+        let Some(command) = url.path().strip_prefix("/do/") else { return };
+        let args: HashMap<String, String> = url.query_pairs().into_owned().collect();
+        let arg = |name: &str| args.get(name).map(String::as_str).unwrap_or("");
+        let index = arg("i").parse::<usize>().ok();
+        let mut dialog = false;
+        match command {
+            "open" => {
+                if let Ok(target) = Url::parse(arg("u"))
+                    && matches!(target.scheme(), "http" | "https" | "data" | "kyanite")
+                {
+                    self.load(tab, Request::get(target), Visit::New);
+                }
+                return;
+            }
+            "incognito" => {
+                self.new_private_tab();
+                self.refresh();
+                return;
+            }
+            "set" => {
+                if !self.config.set(arg("key"), arg("value")) {
+                    log::line(&format!("setting refused: {}", arg("key")));
+                }
+            }
+            "reset" => self.config.reset(arg("key")),
+            "engine-add" => {
+                self.config.add_engine(arg("name"), arg("url"));
+            }
+            "engine-remove" => {
+                let name = arg("name");
+                self.config.engines.retain(|e| e.0 != name);
+                if self.config.get("search.engine") == name {
+                    self.config.reset("search.engine");
+                }
+            }
+            "history-clear" => self.history.visits.clear(),
+            "history-delete" => {
+                if let Some(i) = index.filter(|&i| i < self.history.visits.len()) {
+                    self.history.visits.remove(i);
+                }
+            }
+            "downloads-clear" => self.downloads.files.clear(),
+            "download-delete" => {
+                if let Some(i) = index.filter(|&i| i < self.downloads.files.len()) {
+                    self.downloads.files.remove(i);
+                }
+            }
+            "cookie-delete" => self.net.jar().remove(Some(arg("domain")), Some(arg("name"))),
+            "cookies-delete" => self.net.jar().remove(Some(arg("domain")), None),
+            "cookies-clear" => self.net.jar().remove(None, None),
+            "site-add" => {
+                let typed = arg("host").trim();
+                let address = if typed.contains("://") { typed.to_owned() } else { format!("https://{typed}") };
+                if let Some(host) = Url::parse(&address).ok().and_then(|u| u.host_str().map(str::to_owned)) {
+                    self.config.sites.entry(host).or_default();
+                }
+            }
+            "site-toggle" => {
+                if let Some(site) = self.config.sites.get_mut(arg("host")) {
+                    match arg("what") {
+                        "javascript" => site.no_javascript = !site.no_javascript,
+                        "cookies" => site.no_cookies = !site.no_cookies,
+                        "resources" => site.no_resources = !site.no_resources,
+                        _ => {}
+                    }
+                }
+            }
+            "site-forget" => {
+                self.config.sites.remove(arg("host"));
+            }
+            "password-reveal" => self.reveal = index,
+            "password-delete" => {
+                if let Some(i) = index.filter(|&i| i < self.passwords.logins.len()) {
+                    self.passwords.logins.remove(i);
+                }
+                self.reveal = None;
+            }
+            "never-remove" => self.passwords.never.retain(|o| o != arg("origin")),
+            "api-toggle" => {
+                let name = arg("name").trim().to_owned();
+                let mut disabled = self.config.disabled_apis();
+                if !name.is_empty() && !disabled.remove(&name) {
+                    disabled.insert(name);
+                }
+                let list: Vec<String> = disabled.into_iter().collect();
+                self.config.set("developer.disabled_apis", &list.join(","));
+            }
+            "extension-add" => dialog = true,
+            _ => return,
+        }
+        self.config.save();
+        self.history.save();
+        self.downloads.save();
+        self.passwords.save();
+        self.notice = self.apply_network();
+        // Draw the page again, with what changed.
+        let Some(state) = self.tabs.get_mut(tab) else { return };
+        if let Some((current, visit)) = state.reload() {
+            let seq = state.start();
+            if state.commit(seq, current.clone(), visit) {
+                self.show_internal(tab, seq, current, dialog);
+            }
+        }
+    }
+
+    /// Gives the network the current settings. Returns what was wrong, if so.
+    fn apply_network(&mut self) -> Option<String> {
+        let mut problem = self.net.configure(&self.config).err();
+        if let Some(private) = &self.private_net {
+            problem = private.configure(&self.config).err().or(problem);
+        }
+        problem
+    }
+
+    /// Fills in the login saved for the site of a tab.
+    fn fill_password(&mut self, tab: u64) {
+        let Some(page) = self.pages.get(&tab) else { return };
+        let (Some(doc), Some(url)) = (&page.doc, &page.url) else { return };
+        let Some(login) = self.passwords.find(&url.origin().ascii_serialization()) else { return };
+        let mut doc = doc.borrow_mut();
+        let Ok(Some(password)) = doc.query_selector("input[type=password]") else { return };
+        let user = doc.query_selector("input[type=email], input[type=text], input:not([type])").ok().flatten();
+        let value = || QualName::new(None, ns!(), LocalName::from("value"));
+        doc.mutate().set_attribute(password, value(), &login.password);
+        if let Some(user) = user {
+            doc.mutate().set_attribute(user, value(), &login.user);
+        }
+    }
+
+    /// Notices a form that sends a password and offers to remember it.
+    fn offer_password(&mut self, tab: u64, options: &NavigationOptions) {
+        if !self.config.on("privacy.offer_passwords") || self.is_private(tab) {
+            return;
+        }
+        let Body::Form(form) = &options.document_resource else { return };
+        let Some(page) = self.pages.get(&tab) else { return };
+        let (Some(doc), Some(url)) = (&page.doc, &page.url) else { return };
+        let Ok(doc) = doc.try_borrow() else { return };
+        let names = |selector: &str| -> Vec<String> {
+            let found = doc.query_selector_all(selector).unwrap_or_default();
+            found
+                .into_iter()
+                .filter_map(|id| {
+                    let element = doc.get_node(id)?.element_data()?;
+                    element.attr(LocalName::from("name")).map(str::to_owned)
+                })
+                .collect()
+        };
+        let sent = |wanted: &[String]| {
+            form.0.iter().find_map(|field| match &field.value {
+                EntryValue::String(v) if wanted.contains(&field.name) && !v.is_empty() => Some(v.clone()),
+                _ => None,
+            })
+        };
+        let Some(password) = sent(&names("input[type=password]")) else { return };
+        let user = sent(&names("input[type=email], input[type=text], input:not([type])")).unwrap_or_default();
+        let login = Login { origin: url.origin().ascii_serialization(), user, password };
+        if self.passwords.worth_asking(&login) {
+            self.login = Some(login);
         }
     }
 
@@ -541,11 +972,22 @@ impl App {
         used
     }
 
-    /// Ctrl+T, Ctrl+W, Ctrl+R, F5, Alt+Left, Alt+Right.
+    /// Ctrl+T, Ctrl+Shift+N, Ctrl+W, Ctrl+R, F5, Ctrl+H, Ctrl+J, Alt+Left,
+    /// Alt+Right.
     fn shortcut(&mut self, key: &Key) -> bool {
         let ctrl = self.modifiers.control_key();
         let alt = self.modifiers.alt_key();
         match key {
+            Key::Character(c) if ctrl && self.modifiers.shift_key() && c.eq_ignore_ascii_case("n") => {
+                self.new_private_tab();
+                self.refresh();
+            }
+            Key::Character(c) if ctrl && c.eq_ignore_ascii_case("h") => {
+                self.open_internal("kyanite://settings/history")
+            }
+            Key::Character(c) if ctrl && c.eq_ignore_ascii_case("j") => {
+                self.open_internal("kyanite://settings/downloads")
+            }
             Key::Character(c) if ctrl && c.eq_ignore_ascii_case("t") => {
                 self.new_tab();
                 self.refresh();
@@ -574,9 +1016,13 @@ impl ApplicationHandler for App {
         if let Some(view) = self.view() {
             view.window.set_window_icon(crate::window_icon());
         }
-        if let Some(url) = self.start.take() {
+        if let Some(start) = self.start.take() {
             let tab = self.new_tab();
-            self.load(tab, Request::get(url), Visit::New);
+            let start = if start.is_empty() { self.config.get("startup.page").to_owned() } else { start };
+            match self.config.omnibox(&start) {
+                Some(url) => self.load(tab, Request::get(url), Visit::New),
+                None => self.refresh(),
+            }
         }
     }
 
@@ -590,6 +1036,7 @@ impl ApplicationHandler for App {
             // by hand can hang and leave a process behind; the system frees it all.
             WindowEvent::CloseRequested => {
                 log::line("close requested by the window manager; exiting");
+                self.net.jar().save();
                 std::process::exit(0);
             }
             WindowEvent::Destroyed => log::line("window destroyed"),
@@ -653,7 +1100,8 @@ impl ApplicationHandler for App {
     }
 }
 
-pub fn run(start: Url) -> Result<(), Box<dyn std::error::Error>> {
+/// `start` is what was given on the command line, if anything.
+pub fn run(start: String) -> Result<(), Box<dyn std::error::Error>> {
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(2)
         .enable_all()
@@ -662,7 +1110,9 @@ pub fn run(start: Url) -> Result<(), Box<dyn std::error::Error>> {
 
     let event_loop = create_default_event_loop();
     let (proxy, receiver) = BlitzShellProxy::new(event_loop.create_proxy());
-    let net = Arc::new(Net::new(Arc::new(proxy.clone()))?);
+    let config = Config::load();
+    let net = Arc::new(Net::new(Arc::new(proxy.clone()), &config, true)?);
+    let waker = proxy.clone();
     let navigator = Arc::new(Navigator(proxy.clone()));
 
     let chrome_document = HtmlDocument::from_markup(
@@ -684,6 +1134,14 @@ pub fn run(start: Url) -> Result<(), Box<dyn std::error::Error>> {
         inner,
         runtime,
         net,
+        private_net: None,
+        waker,
+        config,
+        history: History::load(),
+        downloads: Downloads::load(),
+        passwords: Passwords::load(),
+        login: None,
+        reveal: None,
         navigator,
         tabs: Tabs::default(),
         pages: HashMap::new(),

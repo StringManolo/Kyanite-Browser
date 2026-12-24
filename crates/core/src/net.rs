@@ -3,16 +3,16 @@
 
 use std::io::Write;
 use std::path::PathBuf;
-use std::sync::Arc;
+use std::sync::{Arc, PoisonError, RwLock};
 use std::time::Duration;
 
 use blitz_traits::net::{Body, Bytes, EntryValue, NetHandler, NetProvider, NetWaker, Request};
 use reqwest::header::{CONTENT_DISPOSITION, CONTENT_TYPE};
 use url::Url;
 
+use crate::config::Config;
+use crate::cookies::Jar;
 use crate::{download, escape, log};
-
-const USER_AGENT: &str = "Mozilla/5.0 (X11; Linux) KyaniteBrowser/0.1";
 /// Text bigger than this is saved instead of shown.
 const MAX_SHOWN_TEXT: u64 = 4 * 1024 * 1024;
 
@@ -22,34 +22,83 @@ pub enum Fetched {
 }
 
 pub struct Net {
+    clients: RwLock<Clients>,
+    jar: Arc<Jar>,
+    waker: Arc<dyn NetWaker>,
+    handle: tokio::runtime::Handle,
+    /// Private: no addresses in the log.
+    quiet: bool,
+}
+
+#[derive(Clone)]
+struct Clients {
     client: reqwest::Client,
     /// Without cookies, for what scripts ask of other sites.
     anonymous: reqwest::Client,
-    waker: Arc<dyn NetWaker>,
-    handle: tokio::runtime::Handle,
+}
+
+fn clients(config: &Config, jar: Arc<Jar>) -> Result<Clients, String> {
+    let builder = || -> Result<reqwest::ClientBuilder, String> {
+        let mut headers = reqwest::header::HeaderMap::new();
+        let language = match config.get("ui.language") {
+            "es" => "es-ES,es;q=0.9,en;q=0.8",
+            _ => "en-US,en;q=0.9",
+        };
+        headers.insert(reqwest::header::ACCEPT_LANGUAGE, reqwest::header::HeaderValue::from_static(language));
+        let mut builder = reqwest::Client::builder()
+            .user_agent(config.user_agent())
+            .default_headers(headers)
+            .connect_timeout(Duration::from_secs(20))
+            .read_timeout(Duration::from_secs(60));
+        let proxy = config.developer("developer.proxy");
+        if !proxy.is_empty() {
+            builder = builder.proxy(reqwest::Proxy::all(proxy).map_err(|e| format!("proxy: {e}"))?);
+        }
+        Ok(builder)
+    };
+    Ok(Clients {
+        client: builder()?.cookie_provider(jar).build().map_err(|e| e.to_string())?,
+        anonymous: builder()?.build().map_err(|e| e.to_string())?,
+    })
 }
 
 impl Net {
-    /// Must be called inside a tokio runtime.
-    pub fn new(waker: Arc<dyn NetWaker>) -> Result<Self, String> {
+    /// Must be called inside a tokio runtime. Without `persistent` cookies
+    /// stay in memory, for private tabs.
+    pub fn new(waker: Arc<dyn NetWaker>, config: &Config, persistent: bool) -> Result<Self, String> {
         // Fails only if a provider is already installed, which is fine.
         // rustls marks ring as deprecated for lacking post-quantum key exchange.
         #[allow(deprecated)]
         let _ = rustls::crypto::ring::default_provider().install_default();
-        let client = reqwest::Client::builder()
-            .user_agent(USER_AGENT)
-            .cookie_store(true)
-            .connect_timeout(Duration::from_secs(20))
-            .read_timeout(Duration::from_secs(60))
-            .build()
-            .map_err(|e| e.to_string())?;
-        let anonymous = reqwest::Client::builder()
-            .user_agent(USER_AGENT)
-            .connect_timeout(Duration::from_secs(20))
-            .read_timeout(Duration::from_secs(60))
-            .build()
-            .map_err(|e| e.to_string())?;
-        Ok(Self { client, anonymous, waker, handle: tokio::runtime::Handle::current() })
+        let jar = Arc::new(Jar::new(persistent));
+        let built = match clients(config, jar.clone()) {
+            Ok(built) => built,
+            // A bad proxy or user agent must not keep the browser from opening.
+            Err(error) => {
+                log::line(&format!("network settings ignored: {error}"));
+                clients(&Config::default(), jar.clone())?
+            }
+        };
+        let net = Self { clients: RwLock::new(built), jar, waker, handle: tokio::runtime::Handle::current(), quiet: !persistent };
+        net.allow_cookies(config);
+        Ok(net)
+    }
+
+    fn allow_cookies(&self, config: &Config) {
+        let blocked = config.sites.iter().filter(|s| s.1.no_cookies).map(|s| s.0.clone()).collect();
+        self.jar.allow(config.on("privacy.cookies"), blocked);
+    }
+
+    /// Applies changed settings. On error the previous ones stay.
+    pub fn configure(&self, config: &Config) -> Result<(), String> {
+        self.allow_cookies(config);
+        let built = clients(config, self.jar.clone())?;
+        *self.clients.write().unwrap_or_else(PoisonError::into_inner) = built;
+        Ok(())
+    }
+
+    pub fn jar(&self) -> &Jar {
+        &self.jar
     }
 
     async fn send(client: &reqwest::Client, request: Request) -> Result<reqwest::Response, String> {
@@ -94,11 +143,11 @@ impl Net {
     }
 
     pub fn anonymous_client(&self) -> reqwest::Client {
-        self.anonymous.clone()
+        self.clients.read().unwrap_or_else(PoisonError::into_inner).anonymous.clone()
     }
 
     pub fn client(&self) -> reqwest::Client {
-        self.client.clone()
+        self.clients.read().unwrap_or_else(PoisonError::into_inner).client.clone()
     }
 
     /// A top level load: shows what a browser shows, saves everything else.
@@ -108,8 +157,12 @@ impl Net {
             let html = String::from_utf8_lossy(&body).into_owned();
             return Ok(Fetched::Page { url, html });
         }
+        let fragment = request.url.fragment().map(str::to_owned);
         let response = Self::send(&client, request).await?;
-        let url = response.url().clone();
+        let mut url = response.url().clone();
+        if url.fragment().is_none() {
+            url.set_fragment(fragment.as_deref());
+        }
         let header = |name| response.headers().get(name).and_then(|v| v.to_str().ok()).map(str::to_owned);
         let disposition = header(CONTENT_DISPOSITION);
         let mime = header(CONTENT_TYPE)
@@ -230,14 +283,18 @@ async fn save(mut response: reqwest::Response, disposition: Option<&str>) -> Res
 
 impl NetProvider for Net {
     fn fetch(&self, doc_id: usize, request: Request, handler: Box<dyn NetHandler>) {
-        let (client, waker) = (self.client.clone(), self.waker.clone());
+        let (client, waker, quiet) = (self.client(), self.waker.clone(), self.quiet);
         self.handle.spawn(async move {
             let asked = request.url.to_string();
-            log::line(&format!("resource {asked}"));
+            if !quiet {
+                log::line(&format!("resource {asked}"));
+            }
             match Net::bytes(&client, request).await {
                 Ok((url, bytes)) => handler.bytes(url.to_string(), bytes),
                 Err(error) => {
-                    log::line(&format!("resource failed {asked}: {error}"));
+                    if !quiet {
+                        log::line(&format!("resource failed {asked}: {error}"));
+                    }
                     handler.error(asked, error)
                 }
             }

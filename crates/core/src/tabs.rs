@@ -10,12 +10,34 @@ pub enum Visit {
     At(usize),
 }
 
+/// One step of the history of a tab.
+#[derive(Debug)]
+struct Entry {
+    url: Url,
+    /// The load whose document this entry shows: entries that share it are
+    /// changed between without loading anything.
+    doc: u64,
+    /// What the page calls the entry.
+    key: u32,
+}
+
+/// Where back or forward lead.
+#[derive(Debug, PartialEq)]
+pub struct Step {
+    pub url: Url,
+    pub index: usize,
+    /// Set if the page that is showing made the entry.
+    pub same_document: Option<u32>,
+}
+
 #[derive(Debug)]
 pub struct Tab {
     pub id: u64,
     pub title: String,
     pub loading: bool,
-    history: Vec<Url>,
+    /// Nothing about this tab is remembered.
+    pub private: bool,
+    history: Vec<Entry>,
     pos: usize,
     /// Number of the latest load; older replies are ignored.
     seq: u64,
@@ -23,21 +45,39 @@ pub struct Tab {
 
 impl Tab {
     pub fn url(&self) -> Option<&Url> {
-        self.history.get(self.pos)
+        self.history.get(self.pos).map(|e| &e.url)
     }
 
-    pub fn back(&self) -> Option<(Url, Visit)> {
-        let i = self.pos.checked_sub(1)?;
-        Some((self.history.get(i)?.clone(), Visit::At(i)))
-    }
-
-    pub fn forward(&self) -> Option<(Url, Visit)> {
-        let i = self.pos + 1;
-        Some((self.history.get(i)?.clone(), Visit::At(i)))
+    /// `n` entries forward, or back if negative.
+    pub fn step(&self, n: i32) -> Option<Step> {
+        let index = self.pos.checked_add_signed(n as isize).filter(|_| n != 0)?;
+        let entry = self.history.get(index)?;
+        let same = self.history.get(self.pos).is_some_and(|now| now.doc == entry.doc);
+        Some(Step { url: entry.url.clone(), index, same_document: same.then_some(entry.key) })
     }
 
     pub fn reload(&self) -> Option<(Url, Visit)> {
         Some((self.url()?.clone(), Visit::At(self.pos)))
+    }
+
+    /// Moves to an entry of the page that is showing.
+    pub fn traverse(&mut self, index: usize) {
+        if index < self.history.len() {
+            self.pos = index;
+        }
+    }
+
+    /// The page changed its address by itself.
+    pub fn change_address(&mut self, url: Url, key: u32, replace: bool) {
+        let Some(doc) = self.history.get(self.pos).map(|e| e.doc) else { return };
+        let entry = Entry { url, doc, key };
+        if replace {
+            self.history[self.pos] = entry;
+        } else {
+            self.history.truncate(self.pos + 1);
+            self.history.push(entry);
+            self.pos += 1;
+        }
     }
 
     /// Marks a load as started and returns its number.
@@ -62,16 +102,17 @@ impl Tab {
             return false;
         }
         self.loading = false;
+        let entry = Entry { url, doc: seq, key: 0 };
         match visit {
             Visit::At(i) if i < self.history.len() => {
-                self.history[i] = url;
+                self.history[i] = entry;
                 self.pos = i;
             }
             _ => {
                 if !self.history.is_empty() {
                     self.history.truncate(self.pos + 1);
                 }
-                self.history.push(url);
+                self.history.push(entry);
                 self.pos = self.history.len() - 1;
             }
         }
@@ -94,6 +135,7 @@ impl Tabs {
             id: self.next_id,
             title: "New tab".into(),
             loading: false,
+            private: false,
             history: Vec::new(),
             pos: 0,
             seq: 0,
@@ -147,14 +189,17 @@ mod tests {
             let seq = tab.start();
             assert!(tab.commit(seq, url(u), Visit::New));
         }
-        let (back, visit) = tab.back().unwrap();
+        let back = tab.step(-1).unwrap();
+        assert_eq!(back.same_document, None);
         let seq = tab.start();
-        tab.commit(seq, back, visit);
+        tab.commit(seq, back.url, Visit::At(back.index));
         assert_eq!(tab.url().unwrap().as_str(), "http://a/");
-        assert!(tab.forward().is_some());
+        assert!(tab.step(1).is_some());
         let seq = tab.start();
         tab.commit(seq, url("http://c/"), Visit::New);
-        assert!(tab.forward().is_none());
+        assert!(tab.step(1).is_none());
+        tab.change_address(url("http://c/#d"), 1, false);
+        assert_eq!(tab.step(-1).unwrap().same_document, Some(0));
     }
 
     #[test]
