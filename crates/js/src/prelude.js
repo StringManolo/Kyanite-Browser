@@ -974,7 +974,8 @@
 
   const show = (x) => {
     if (typeof x === "string") return x;
-    if (x instanceof Error) return String(x);
+    // With the stack, so that the log says where a caught error came from.
+    if (x instanceof Error) return x.stack ? String(x) + "\n" + x.stack : String(x);
     try { return JSON.stringify(x) ?? String(x); } catch { return String(x); }
   };
   g.console = {};
@@ -1028,7 +1029,8 @@
   }
   class Response {
     constructor(body = "", init = {}) {
-      this._body = body === null ? "" : String(body);
+      const stream = typeof body?.getReader === "function";
+      this._body = body === null || stream ? "" : String(body);
       this.status = init.status ?? 200;
       this.statusText = init.statusText ?? "";
       this.ok = this.status >= 200 && this.status < 300;
@@ -1037,9 +1039,23 @@
       this.type = "basic";
       this.redirected = false;
       this.bodyUsed = false;
-      this.body = null;
+      this._stream = stream ? body : null;
     }
-    text() { this.bodyUsed = true; return Promise.resolve(this._body); }
+    get body() {
+      if (!this._stream && this._body !== "" && g.ReadableStream) {
+        const bytes = new TextEncoder().encode(this._body);
+        this._stream = new ReadableStream({ start(c) { c.enqueue(bytes); c.close(); } });
+      }
+      return this._stream;
+    }
+    async text() {
+      this.bodyUsed = true;
+      if (!this._stream || this._body !== "") return this._body;
+      const decoder = new TextDecoder();
+      let text = "";
+      for await (const chunk of this._stream) text += typeof chunk === "string" ? chunk : decoder.decode(chunk);
+      return (this._body = text);
+    }
     json() { return this.text().then(JSON.parse); }
     arrayBuffer() { return this.text().then((t) => new TextEncoder().encode(t).buffer); }
     clone() { return new Response(this._body, this); }

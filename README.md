@@ -69,7 +69,10 @@ large enough for React 18, custom elements, events, timers, `URL`, `fetch`,
 `fetch` and `XMLHttpRequest` reach other origins only when they allow it, without
 cookies. Cookies set by scripts last as long as the page.
 
-Missing: WebRTC, iframes, canvas, video, shadow DOM, mutation observers, CORS
+`Intl` covers English and Spanish only. Frames are not loaded (an empty one has a
+blank document) and a 2D canvas accepts drawing calls but paints nothing.
+
+Missing: WebRTC, WebGL, video, shadow DOM, mutation observers, service workers, CORS
 preflight, binary `fetch` bodies, file pickers, RSA and AES-CBC. Sites such as
 YouTube will not work, and chats that connect peers to peers cannot connect.
 Script errors are written to the log with the code around the failing spot.

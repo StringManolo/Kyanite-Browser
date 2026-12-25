@@ -397,3 +397,62 @@ fn selects_show_their_choice_and_open_a_list() {
     ");
     assert_eq!(out, "b,Bee,0");
 }
+
+/// Each case comes from an error in the log of a normal browsing session.
+#[test]
+fn classic_scripts_are_not_strict() {
+    let (doc, js) = page("<p></p>");
+    js.run("t", "portalSearchDomain = 'w'; (RLQ = window.RLQ || []).push(1)");
+    js.run("t", "document.body.nodeName = 'x';
+        document.querySelector('p').textContent = [portalSearchDomain, RLQ.length].join(' ')");
+    assert_eq!(text(&doc, "p"), "w 1");
+}
+
+#[test]
+fn other_documents_and_frames() {
+    let (doc, js) = page("<iframe id=f></iframe><form name=login><input name=cookielength value=60></form><p></p>");
+    js.run("t", "const other = document.implementation.createHTMLDocument('');
+        other.body.innerHTML = '<form></form><form></form>';
+        const frame = document.getElementById('f');
+        const parsed = new DOMParser().parseFromString('<html><head><title>T</title></head><body><b>x</b></body></html>', 'text/html');
+        document.querySelector('p').textContent = [other.body.childNodes.length,
+            frame.contentDocument.createElement('canvas').tagName, typeof frame.contentWindow.navigator,
+            document.forms.login.cookielength.value, document.login.cookielength.value,
+            parsed.title, parsed.body.textContent, document.implementation.hasFeature('a', '1')].join(' ')");
+    assert_eq!(text(&doc, "p"), "2 CANVAS object 60 60 T x true");
+}
+
+#[test]
+fn intl_in_english_and_spanish() {
+    let (doc, js) = page("<p></p>");
+    js.run("t", "const d = new Date(Date.UTC(2026, 11, 25));
+        const long = { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' };
+        document.querySelector('p').textContent = [
+            Intl.NumberFormat.supportedLocalesOf(['es', 'xx']).join(),
+            new Intl.NumberFormat('es-ES').format(12345.5), (1234567).toLocaleString('en-US'),
+            new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(-2),
+            d.toLocaleDateString('es-ES', long), new Intl.DateTimeFormat('en-US', long).format(d),
+            new Intl.PluralRules('en').select(1), new Intl.RelativeTimeFormat('es').format(-2, 'day')].join('|')");
+    assert_eq!(
+        text(&doc, "p"),
+        "es|12.345,5|1,234,567|-$2.00|25 de diciembre de 2026|December 25, 2026|one|hace 2 días"
+    );
+}
+
+#[test]
+fn streams_and_missing_devices() {
+    let (doc, js) = page("<canvas></canvas><p></p>");
+    js.run("t", "const out = [];
+        const bytes = new TextEncoder().encode('añ');
+        const source = new ReadableStream({ start(c) { c.enqueue(bytes.slice(0, 2)); c.enqueue(bytes.slice(2)); c.close(); } });
+        const ctx = document.querySelector('canvas').getContext('2d');
+        ctx.fillRect(0, 0, 1, 1);
+        (async () => {
+          out.push(await new Response(source.pipeThrough(new TextDecoderStream())).text());
+          out.push(await new Response(new Response('hi').body).text());
+          await navigator.mediaDevices.getUserMedia({}).catch((e) => out.push(e.name));
+          out.push(document.createElement('canvas').getContext('webgl'), String(ctx.measureText('ab').width));
+          document.querySelector('p').textContent = out.join(' ');
+        })();");
+    assert_eq!(text(&doc, "p"), "añ hi NotFoundError  12");
+}

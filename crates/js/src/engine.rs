@@ -7,6 +7,7 @@ use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use blitz_dom::{BaseDocument, LocalName, NodeData, NodeId, QualName, ns};
+use rquickjs::context::EvalOptions;
 use rquickjs::{CatchResultExt, Context, Ctx, Function, Runtime};
 use url::Url;
 
@@ -18,6 +19,17 @@ const MEMORY_LIMIT: usize = 192 * 1024 * 1024;
 const TURN: Duration = Duration::from_secs(10);
 const PRELUDE: &str = include_str!("prelude.js");
 const WEBAPI: &str = include_str!("webapi.js");
+const COMPAT: &str = include_str!("compat.js");
+const INTL: &str = include_str!("intl.js");
+
+/// Classic scripts are sloppy mode unless they say "use strict", but
+/// `rquickjs` evaluates in strict mode by default: then `name = value` without
+/// a declaration throws, and so does a write to a read-only property.
+fn eval_classic(ctx: &Ctx<'_>, code: &str) -> rquickjs::Result<()> {
+    let mut options = EvalOptions::default();
+    options.strict = false;
+    ctx.eval_with_options(code, options)
+}
 /// Most messages between a page and its workers handled in one go.
 const MAX_MESSAGES: usize = 500;
 /// Fetch ids of worker `n` start at `n * WORKER_IDS`.
@@ -664,6 +676,8 @@ impl Engine {
         globals.set("__href", url.as_str())?;
         ctx.eval::<(), _>(PRELUDE)?;
         ctx.eval::<(), _>(WEBAPI)?;
+        ctx.eval::<(), _>(COMPAT)?;
+        ctx.eval::<(), _>(INTL)?;
         Ok(())
     }
 
@@ -748,7 +762,7 @@ impl Engine {
                 self.workers.borrow_mut().insert(id, context.clone());
                 log_worker(url);
                 self.turn_in::<()>(&context, url.as_str(), |ctx| {
-                    if module { modules::run(ctx, url.as_str(), code) } else { ctx.eval::<(), _>(code) }
+                    if module { modules::run(ctx, url.as_str(), code) } else { eval_classic(ctx, &code) }
                 });
             }
             Err(error) => {
@@ -775,7 +789,7 @@ impl Engine {
 
     pub fn run(&self, label: &str, code: &str) {
         self.turn(label, |ctx| {
-            let result = ctx.eval::<(), _>(code).catch(ctx);
+            let result = eval_classic(ctx, code).catch(ctx);
             if let Err(error) = result {
                 // QuickJS does not name what failed, so show the code there.
                 let text = error.to_string();
