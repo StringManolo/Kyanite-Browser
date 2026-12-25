@@ -16,12 +16,18 @@ use blitz_shell::{
 use blitz_traits::navigation::{NavigationOptions, NavigationProvider, NavigationTarget};
 use blitz_traits::net::{Body, EntryValue, NetProvider, Request};
 use style::values::specified::box_::DisplayInside;
+use tokio::sync::mpsc::{UnboundedSender, unbounded_channel};
 use kyanite_core::config::Config;
-use kyanite_core::data::{Downloads, History, Login, Passwords};
+use kyanite_core::data::{Downloads, History};
+use kyanite_core::passwords::{Login, Passwords};
+use kyanite_core::socket::{self, Incoming, Outgoing};
+use kyanite_core::storage::Sites;
 use kyanite_core::net::{Fetched, Net, ScriptResponse, script_request};
 use kyanite_core::tabs::{Tabs, Visit};
 use kyanite_core::{escape, log};
-use kyanite_js::{Action, Engine, Options, PageDocument, Source, scripts};
+use kyanite_js::{
+    Action, Area, Engine, Options, PageDocument, SocketCommand, SocketEvent, Source, Storage, scripts,
+};
 use url::Url;
 use winit_core::application::ApplicationHandler;
 use winit_core::event::{ElementState, WindowEvent};
@@ -85,6 +91,14 @@ struct Ask {
 const IMPORT_TIMEOUT: Duration = Duration::from_secs(20);
 
 /// The answer to a script's `fetch`.
+/// News of a `WebSocket` of a page.
+struct SocketNews {
+    tab: u64,
+    seq: u64,
+    id: u32,
+    event: Incoming,
+}
+
 struct Response {
     tab: u64,
     seq: u64,
@@ -116,6 +130,13 @@ struct App {
     history: History,
     downloads: Downloads,
     passwords: Passwords,
+    /// `localStorage` and `indexedDB`; the second only for private tabs.
+    sites: Sites,
+    private_sites: Sites,
+    /// `sessionStorage`, by tab and origin.
+    sessions: HashMap<(u64, String), Area>,
+    /// Open `WebSocket`s by tab, page and the number scripts gave them.
+    sockets: HashMap<(u64, u64, u32), UnboundedSender<Outgoing>>,
     /// Waits for the user to say whether to save it.
     login: Option<Login>,
     reveal: Option<usize>,
@@ -198,8 +219,10 @@ impl App {
             doc.remove_sub_document(page.node);
             doc.mutate().remove_and_drop_node(page.node);
         }
+        self.sessions.retain(|(tab, _), _| *tab != id);
         if !self.tabs.iter().any(|t| t.private) {
             self.private_net = None;
+            self.private_sites = Sites::in_memory();
         }
         if self.tabs.active().is_none() {
             self.new_tab();
@@ -479,6 +502,8 @@ impl App {
         let net = self.net_of(ready.tab);
         let Some(page) = self.pages.get(&ready.tab).filter(|p| p.seq == ready.seq) else { return };
         let (Some(doc), Some(url)) = (page.doc.clone(), page.url.clone()) else { return };
+        let cell = page.engine.clone();
+        let storage = self.storage_of(ready.tab, &url);
         let engine = match Engine::new(doc, &url) {
             Ok(engine) => engine,
             Err(error) => return log::line(&format!("[js error] could not start: {error}")),
@@ -488,6 +513,7 @@ impl App {
             language: self.lang().tag().to_owned(),
             disabled: self.config.disabled_apis(),
         });
+        engine.set_storage(storage);
         // For `import` and for scripts added while running.
         let (client, handle) = (net.client(), self.runtime.handle().clone());
         engine.set_fetch(Rc::new(move |url: &Url| {
@@ -513,8 +539,23 @@ impl App {
             }
         }
         engine.loaded();
-        *page.engine.borrow_mut() = Some(engine);
+        *cell.borrow_mut() = Some(engine);
         self.after_scripts();
+    }
+
+    /// What the scripts of a page find in their storage.
+    fn storage_of(&mut self, tab: u64, url: &Url) -> Storage {
+        let origin = url.origin();
+        // Pages without an origin of their own keep nothing.
+        if !origin.is_tuple() {
+            return Storage::default();
+        }
+        let origin = origin.ascii_serialization();
+        let private = self.is_private(tab);
+        let sites = if private { &mut self.private_sites } else { &mut self.sites };
+        let (local, databases) = sites.areas(&origin);
+        let session = self.sessions.entry((tab, origin)).or_default().clone();
+        Storage { local, session, databases }
     }
 
     fn respond(&mut self, response: &Response) {
@@ -537,6 +578,65 @@ impl App {
                 script_request(client, page.origin(), ask.url, &ask.method, ask.body, &ask.headers, ask.cors).await;
             Self::send(&proxy, Response { tab, seq, id: ask.id, answer });
         });
+    }
+
+    fn socket_command(&mut self, tab: u64, seq: u64, id: u32, command: SocketCommand) {
+        let message = match command {
+            SocketCommand::Open { url, protocols } => {
+                let Some(page) = self.pages.get(&tab).and_then(|p| p.url.clone()) else { return };
+                let net = self.net_of(tab);
+                // Cookies only go to the page's own host.
+                let same = url.host_str() == page.host_str();
+                let client = if same { net.client() } else { net.anonymous_client() };
+                let (sender, receiver) = unbounded_channel();
+                self.sockets.insert((tab, seq, id), sender);
+                let proxy = self.inner.proxy.clone();
+                let origin = page.origin().ascii_serialization();
+                if !self.is_private(tab) {
+                    log::line(&format!("websocket {url}"));
+                }
+                self.runtime.spawn(socket::run(client, url, protocols, origin, receiver, move |event| {
+                    Self::send(&proxy, SocketNews { tab, seq, id, event });
+                }));
+                return;
+            }
+            SocketCommand::Text(text) => Outgoing::Text(text),
+            SocketCommand::Binary(bytes) => Outgoing::Binary(bytes),
+            SocketCommand::Close { code, reason } => Outgoing::Close(code, reason),
+        };
+        match self.sockets.get(&(tab, seq, id)) {
+            Some(sender) => drop(sender.send(message)),
+            // Never opened: the address was refused.
+            None => {
+                let event = Incoming::Closed(1006, String::new());
+                Self::send(&self.inner.proxy, SocketNews { tab, seq, id, event });
+            }
+        }
+    }
+
+    fn socket_news(&mut self, news: &SocketNews) {
+        let Some(page) = self.pages.get(&news.tab).filter(|p| p.seq == news.seq) else { return };
+        if let Some(engine) = page.engine.borrow().as_ref() {
+            let event = match &news.event {
+                Incoming::Open(protocol) => SocketEvent::Open { protocol: protocol.clone() },
+                Incoming::Text(text) => SocketEvent::Text(text.clone()),
+                Incoming::Binary(bytes) => SocketEvent::Binary(bytes.clone()),
+                Incoming::Failed(error) => {
+                    log::line(&format!("websocket failed: {error}"));
+                    SocketEvent::Error
+                }
+                Incoming::Closed(code, reason) => {
+                    self.sockets.remove(&(news.tab, news.seq, news.id));
+                    SocketEvent::Closed { code: *code, reason: reason.clone() }
+                }
+            };
+            engine.socket(news.id, event);
+        }
+        self.after_scripts();
+        if let Some(view) = self.view() {
+            view.poll();
+            view.request_redraw();
+        }
     }
 
     /// Does what scripts asked for and shows what they changed.
@@ -564,6 +664,9 @@ impl App {
                 retitled = true;
             }
         }
+        self.sites.flush();
+        // Sockets of pages that are gone close when their sender is dropped.
+        self.sockets.retain(|(tab, seq, _), _| self.pages.get(tab).is_some_and(|p| p.seq == *seq));
         for (tab, seq, action) in asked {
             match action {
                 Action::Navigate(url) => self.load(tab, Request::get(url), Visit::New),
@@ -578,6 +681,7 @@ impl App {
                     retitled = true;
                 }
                 Action::Go(n) => self.go(tab, n),
+                Action::Socket { id, command } => self.socket_command(tab, seq, id, command),
                 Action::Fetch { id, url, method, body, headers, cors } => {
                     self.fetch_for_script(tab, seq, Ask { id, url, method, body, headers, cors })
                 }
@@ -691,7 +795,7 @@ impl App {
             }
             ("password-never", _) => {
                 if let Some(login) = self.login.take() {
-                    self.passwords.never.push(login.origin);
+                    self.passwords.never_for(login.origin);
                     self.passwords.save();
                 }
                 self.refresh();
@@ -760,6 +864,7 @@ impl App {
         let arg = |name: &str| args.get(name).map(String::as_str).unwrap_or("");
         let index = arg("i").parse::<usize>().ok();
         let mut dialog = false;
+        let mut problem = None;
         match command {
             "open" => {
                 if let Ok(target) = Url::parse(arg("u"))
@@ -827,12 +932,37 @@ impl App {
             }
             "password-reveal" => self.reveal = index,
             "password-delete" => {
-                if let Some(i) = index.filter(|&i| i < self.passwords.logins.len()) {
-                    self.passwords.logins.remove(i);
+                if let Some(i) = index {
+                    self.passwords.remove(i);
                 }
                 self.reveal = None;
             }
-            "never-remove" => self.passwords.never.retain(|o| o != arg("origin")),
+            "never-remove" => self.passwords.ask_again(arg("origin")),
+            "password-unlock" => {
+                if !self.passwords.unlock(arg("master")) {
+                    problem = Some(self.lang().t("Wrong master password", "Contraseña maestra incorrecta"));
+                }
+            }
+            "password-lock" => {
+                self.passwords.lock();
+                self.reveal = None;
+            }
+            "password-master" => {
+                if arg("master") != arg("repeat") {
+                    problem = Some(self.lang().t("The two passwords differ", "Las dos contraseñas no coinciden"));
+                } else if !arg("master").is_empty() {
+                    self.passwords.set_master(arg("master"));
+                }
+            }
+            "password-master-remove" => {
+                self.passwords.set_master("");
+            }
+            "password-reset" => self.passwords.reset(),
+            "storage-clear" => {
+                self.sites.clear();
+                self.private_sites.clear();
+                self.sessions.clear();
+            }
             "api-toggle" => {
                 let name = arg("name").trim().to_owned();
                 let mut disabled = self.config.disabled_apis();
@@ -849,7 +979,7 @@ impl App {
         self.history.save();
         self.downloads.save();
         self.passwords.save();
-        self.notice = self.apply_network();
+        self.notice = self.apply_network().or(problem.map(str::to_owned));
         // Draw the page again, with what changed.
         let Some(state) = self.tabs.get_mut(tab) else { return };
         if let Some((current, visit)) = state.reload() {
@@ -1072,6 +1202,8 @@ impl ApplicationHandler for App {
                         self.finish(loaded);
                     } else if let Some(ready) = data.downcast_ref::<ScriptsReady>() {
                         self.run_scripts(ready);
+                    } else if let Some(news) = data.downcast_ref::<SocketNews>() {
+                        self.socket_news(news);
                     } else if let Some(response) = data.downcast_ref::<Response>() {
                         self.respond(response);
                     }
@@ -1140,6 +1272,10 @@ pub fn run(start: String) -> Result<(), Box<dyn std::error::Error>> {
         history: History::load(),
         downloads: Downloads::load(),
         passwords: Passwords::load(),
+        sites: Sites::load(),
+        private_sites: Sites::in_memory(),
+        sessions: Default::default(),
+        sockets: Default::default(),
         login: None,
         reveal: None,
         navigator,

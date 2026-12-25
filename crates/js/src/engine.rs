@@ -2,7 +2,7 @@
 //! browser. Natives work on small integer handles instead of node ids.
 
 use std::cell::{Cell, RefCell};
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
@@ -10,13 +10,50 @@ use blitz_dom::{BaseDocument, LocalName, NodeData, NodeId, QualName, ns};
 use rquickjs::{CatchResultExt, Context, Ctx, Function, Runtime};
 use url::Url;
 
-use crate::modules::{self, Fetch, Modules, Sources};
+use crate::modules::{self, Fetch, ImportMap, Modules, Sources};
 
 const MEMORY_LIMIT: usize = 192 * 1024 * 1024;
 /// Longest a single turn (script, event or timer) may run. Large bundles are
 /// slow to start on a phone.
 const TURN: Duration = Duration::from_secs(10);
 const PRELUDE: &str = include_str!("prelude.js");
+const WEBAPI: &str = include_str!("webapi.js");
+/// Most messages between a page and its workers handled in one go.
+const MAX_MESSAGES: usize = 500;
+/// Fetch ids of worker `n` start at `n * WORKER_IDS`.
+const WORKER_IDS: u32 = 1_000_000;
+/// Most one origin may keep in each of its storages.
+const QUOTA: usize = 5 * 1024 * 1024;
+
+/// The entries an origin keeps.
+pub type Area = Rc<RefCell<BTreeMap<String, String>>>;
+
+/// What scripts keep. Without one given by the browser, it is forgotten with
+/// the page.
+#[derive(Clone, Default)]
+pub struct Storage {
+    pub local: Area,
+    pub session: Area,
+    /// Where `indexedDB` puts its databases.
+    pub databases: Area,
+}
+
+impl Storage {
+    fn area(&self, index: u8) -> &Area {
+        match index {
+            0 => &self.local,
+            1 => &self.session,
+            _ => &self.databases,
+        }
+    }
+}
+
+enum WorkerOp {
+    Start { id: u32, url: Url, module: bool, name: String },
+    ToWorker { id: u32, data: String },
+    ToPage { id: u32, data: String },
+    Stop { id: u32 },
+}
 
 /// Something a script asked the browser to do.
 #[derive(Debug, PartialEq)]
@@ -27,8 +64,27 @@ pub enum Action {
     History { url: Url, key: u32, replace: bool },
     /// `history.go(n)`.
     Go(i32),
+    /// Something for the `WebSocket` that scripts know as `id`.
+    Socket { id: u32, command: SocketCommand },
     /// `cors` marks another origin, which has to allow the answer to be read.
     Fetch { id: u32, url: Url, method: String, body: String, headers: Vec<(String, String)>, cors: bool },
+}
+
+#[derive(Debug, PartialEq)]
+pub enum SocketCommand {
+    Open { url: Url, protocols: Vec<String> },
+    Text(String),
+    Binary(Vec<u8>),
+    Close { code: u16, reason: String },
+}
+
+/// What happened to a `WebSocket`.
+pub enum SocketEvent {
+    Open { protocol: String },
+    Text(String),
+    Binary(Vec<u8>),
+    Error,
+    Closed { code: u16, reason: String },
 }
 
 /// What the user's settings change for scripts.
@@ -108,8 +164,28 @@ fn attr_name(name: &str) -> QualName {
     QualName::new(None, ns!(), LocalName::from(name.to_ascii_lowercase()))
 }
 
+fn log_worker(url: &Url) {
+    crate::log(&format!("worker {url}"));
+}
+
+/// The `<script type="importmap">` of a page.
+fn import_map(doc: &BaseDocument, url: &Url) -> ImportMap {
+    let mut map = ImportMap::default();
+    for id in doc.query_selector_all("script[type=importmap]").unwrap_or_default() {
+        let Some(node) = doc.get_node(id) else { continue };
+        if let Err(error) = map.add(&node.text_content(), url) {
+            crate::log(&format!("[js error] import map: {error}"));
+        }
+    }
+    map
+}
+
 pub struct Engine {
     context: Context,
+    workers: RefCell<BTreeMap<u32, Context>>,
+    queue: Rc<RefCell<VecDeque<WorkerOp>>>,
+    last_worker: Rc<Cell<u32>>,
+    storage: Rc<RefCell<Storage>>,
     _runtime: Runtime,
     deadline: Rc<Cell<Instant>>,
     actions: Rc<RefCell<Vec<Action>>>,
@@ -129,6 +205,7 @@ impl Engine {
         runtime.set_interrupt_handler(Some(Box::new(move || Instant::now() > limit.get())));
         let modules = Rc::new(Sources {
             page: url.clone(),
+            map: RefCell::new(import_map(&doc.borrow(), url)),
             known: Default::default(),
             fetch: Default::default(),
             deadline: deadline.clone(),
@@ -137,6 +214,10 @@ impl Engine {
         let context = Context::full(&runtime)?;
         let engine = Engine {
             context,
+            workers: Default::default(),
+            queue: Default::default(),
+            last_worker: Default::default(),
+            storage: Default::default(),
             _runtime: runtime,
             deadline,
             actions: Rc::default(),
@@ -144,11 +225,12 @@ impl Engine {
             modules,
             current: Rc::default(),
         };
-        engine.context.with(|ctx| engine.install(&ctx, url))?;
+        engine.context.with(|ctx| engine.install(&ctx, url, None))?;
         Ok(engine)
     }
 
-    fn install(&self, ctx: &Ctx<'_>, url: &Url) -> rquickjs::Result<()> {
+    /// `worker` is set for the context of a worker, whose script is at `url`.
+    fn install(&self, ctx: &Ctx<'_>, url: &Url, worker: Option<u32>) -> rquickjs::Result<()> {
         let globals = ctx.globals();
         macro_rules! native {
             ($name:literal, $f:expr) => {
@@ -504,15 +586,103 @@ impl Engine {
                 result
             })?,
         )?;
+        globals.set("__crypto", Function::new(ctx.clone(), crate::crypto::native)?)?;
+        let s = self.storage.clone();
+        native!("__storeGet", move |area: u8, key: String| -> Option<String> {
+            s.borrow().area(area).borrow().get(&key).cloned()
+        });
+        let s = self.storage.clone();
+        native!("__storeSet", move |area: u8, key: String, value: String| -> bool {
+            let storage = s.borrow();
+            let mut entries = storage.area(area).borrow_mut();
+            let used: usize = entries.iter().filter(|(k, _)| **k != key).map(|(k, v)| k.len() + v.len()).sum();
+            let fits = used + key.len() + value.len() <= QUOTA;
+            if fits {
+                entries.insert(key, value);
+            }
+            fits
+        });
+        let s = self.storage.clone();
+        native!("__storeRemove", move |area: u8, key: String| {
+            s.borrow().area(area).borrow_mut().remove(&key);
+        });
+        let s = self.storage.clone();
+        native!("__storeClear", move |area: u8| s.borrow().area(area).borrow_mut().clear());
+        let s = self.storage.clone();
+        native!("__storeKeys", move |area: u8| -> Vec<String> {
+            s.borrow().area(area).borrow().keys().cloned().collect()
+        });
+        let (queue, last, base) = (self.queue.clone(), self.last_worker.clone(), url.clone());
+        native!("__workerStart", move |src: String, module: bool, name: String| -> u32 {
+            // Workers only run code of their own site.
+            let Some(url) = base.join(&src).ok().filter(|u| u.origin() == base.origin()) else { return 0 };
+            last.set(last.get() + 1);
+            queue.borrow_mut().push_back(WorkerOp::Start { id: last.get(), url, module, name });
+            last.get()
+        });
+        let queue = self.queue.clone();
+        native!("__workerSend", move |id: u32, data: String| {
+            queue.borrow_mut().push_back(WorkerOp::ToWorker { id, data });
+        });
+        let queue = self.queue.clone();
+        native!("__workerStop", move |id: u32| queue.borrow_mut().push_back(WorkerOp::Stop { id }));
+        if let Some(id) = worker {
+            let queue = self.queue.clone();
+            native!("__workerOut", move |data: String| {
+                queue.borrow_mut().push_back(WorkerOp::ToPage { id, data });
+            });
+        }
+        crate::wasm::install(ctx, self.deadline.clone())?;
+        let (actions, secure) = (self.actions.clone(), url.scheme() == "https");
+        native!("__wsOpen", move |id: u32, to: String, protocols: Vec<String>| {
+            let command = match Url::parse(&to) {
+                // A secure page only talks securely, except to this machine.
+                Ok(url)
+                    if url.scheme() == "wss"
+                        || url.scheme() == "ws" && (!secure || matches!(url.host_str(), Some("127.0.0.1" | "localhost"))) =>
+                {
+                    SocketCommand::Open { url, protocols }
+                }
+                _ => SocketCommand::Close { code: 1006, reason: String::new() },
+            };
+            actions.borrow_mut().push(Action::Socket { id, command });
+        });
+        let actions = self.actions.clone();
+        native!("__wsSend", move |id: u32, data: String, binary: bool| {
+            let command = if binary {
+                let Some(bytes) = crate::base64::decode(&data) else { return };
+                SocketCommand::Binary(bytes)
+            } else {
+                SocketCommand::Text(data)
+            };
+            actions.borrow_mut().push(Action::Socket { id, command });
+        });
+        let actions = self.actions.clone();
+        native!("__wsClose", move |id: u32, code: u16, reason: String| {
+            actions.borrow_mut().push(Action::Socket { id, command: SocketCommand::Close { code, reason } });
+        });
         globals.set("__href", url.as_str())?;
         ctx.eval::<(), _>(PRELUDE)?;
+        ctx.eval::<(), _>(WEBAPI)?;
         Ok(())
     }
 
-    /// Starts a turn, runs `f`, then the pending promise jobs.
+    /// Starts a turn, runs `f`, then the pending promise jobs, and delivers
+    /// what was said to or by workers.
     fn turn<T: Default>(&self, label: &str, f: impl for<'js> FnOnce(&Ctx<'js>) -> rquickjs::Result<T>) -> T {
+        let value = self.turn_in(&self.context, label, f);
+        self.pump();
+        value
+    }
+
+    fn turn_in<T: Default>(
+        &self,
+        context: &Context,
+        label: &str,
+        f: impl for<'js> FnOnce(&Ctx<'js>) -> rquickjs::Result<T>,
+    ) -> T {
         self.deadline.set(Instant::now() + TURN);
-        self.context.with(|ctx| {
+        context.with(|ctx| {
             let value = match f(&ctx).catch(&ctx) {
                 Ok(value) => value,
                 Err(error) => {
@@ -524,8 +694,75 @@ impl Engine {
             if let Err(error) = ctx.drain_jobs() {
                 crate::log(&format!("[js error] {label}: {error}"));
             }
+            if let Ok(Some(after)) = ctx.globals().get::<_, Option<Function>>("__afterTurn")
+                && let Err(error) = after.call::<_, ()>(()).catch(&ctx)
+            {
+                crate::log(&format!("[js error] {label}: {error}"));
+            }
             value
         })
+    }
+
+    fn worker(&self, id: u32) -> Option<Context> {
+        self.workers.borrow().get(&id).cloned()
+    }
+
+    /// Workers run between the turns of the page, one at a time.
+    fn pump(&self) {
+        for _ in 0..MAX_MESSAGES {
+            let Some(op) = self.queue.borrow_mut().pop_front() else { return };
+            match op {
+                WorkerOp::Start { id, url, module, name } => self.start_worker(id, &url, module, &name),
+                WorkerOp::ToWorker { id, data } => {
+                    if let Some(context) = self.worker(id) {
+                        self.turn_in::<()>(&context, "worker message", |ctx| {
+                            ctx.globals().get::<_, Function>("__deliver")?.call((data,))
+                        });
+                    }
+                }
+                WorkerOp::ToPage { id, data } => {
+                    self.turn_in::<()>(&self.context, "message of a worker", |ctx| {
+                        ctx.globals().get::<_, Function>("__fromWorker")?.call((id, data))
+                    });
+                }
+                WorkerOp::Stop { id } => {
+                    self.workers.borrow_mut().remove(&id);
+                }
+            }
+        }
+    }
+
+    fn start_worker(&self, id: u32, url: &Url, module: bool, name: &str) {
+        let started = self.modules.get(url.as_str()).and_then(|code| {
+            let context = Context::full(&self._runtime).map_err(|e| e.to_string())?;
+            context
+                .with(|ctx| {
+                    self.install(&ctx, url, Some(id))?;
+                    ctx.globals().get::<_, Function>("__enterWorker")?.call::<_, ()>((id * WORKER_IDS, name))
+                })
+                .map_err(|e| e.to_string())?;
+            Ok((context, code))
+        });
+        match started {
+            Ok((context, code)) => {
+                self.workers.borrow_mut().insert(id, context.clone());
+                log_worker(url);
+                self.turn_in::<()>(&context, url.as_str(), |ctx| {
+                    if module { modules::run(ctx, url.as_str(), code) } else { ctx.eval::<(), _>(code) }
+                });
+            }
+            Err(error) => {
+                crate::log(&format!("[js error] worker {url}: {error}"));
+                self.turn_in::<()>(&self.context, "worker", |ctx| {
+                    ctx.globals().get::<_, Function>("__workerFailed")?.call((id, error))
+                });
+            }
+        }
+    }
+
+    /// What scripts keep, in the hands of the browser; call before any script.
+    pub fn set_storage(&self, storage: Storage) {
+        *self.storage.borrow_mut() = storage;
     }
 
     /// Runs a classic script; `element` is its position among the scripts.
@@ -597,19 +834,63 @@ impl Engine {
         self.call::<_, ()>("__loaded", ());
     }
 
+    fn contexts(&self) -> Vec<Context> {
+        std::iter::once(self.context.clone()).chain(self.workers.borrow().values().cloned()).collect()
+    }
+
     /// Time until the next timer is due.
     pub fn next_timer(&self) -> Option<Duration> {
-        let ms: f64 = self.call("__nextTimer", ());
-        (ms >= 0.0).then(|| Duration::from_millis(ms as u64))
+        if !self.queue.borrow().is_empty() {
+            return Some(Duration::ZERO);
+        }
+        let due = self.contexts().into_iter().filter_map(|context| {
+            let ms: f64 = self.turn_in(&context, "timers", |ctx| {
+                ctx.globals().get::<_, Function>("__nextTimer")?.call(())
+            });
+            (ms >= 0.0).then(|| Duration::from_millis(ms as u64))
+        });
+        due.min()
     }
 
     pub fn run_timers(&self) {
-        self.call::<_, ()>("__runTimers", ());
+        for context in self.contexts() {
+            self.turn_in::<()>(&context, "timer", |ctx| ctx.globals().get::<_, Function>("__runTimers")?.call(()));
+        }
+        self.pump();
     }
 
     pub fn respond(&self, id: u32, status: u16, body: &str, headers: &[(String, String)]) {
         let headers: Vec<Vec<&str>> = headers.iter().map(|(n, v)| vec![n.as_str(), v.as_str()]).collect();
-        self.call::<_, ()>("__respond", (id, status, body, headers));
+        let context = match id / WORKER_IDS {
+            0 => Some(self.context.clone()),
+            worker => self.worker(worker),
+        };
+        if let Some(context) = context {
+            self.turn_in::<()>(&context, "response", |ctx| {
+                ctx.globals().get::<_, Function>("__respond")?.call((id, status, body, headers))
+            });
+            self.pump();
+        }
+    }
+
+    pub fn socket(&self, id: u32, event: SocketEvent) {
+        let (kind, data, binary, code) = match event {
+            SocketEvent::Open { protocol } => ("open", protocol, false, 0),
+            SocketEvent::Text(text) => ("message", text, false, 0),
+            SocketEvent::Binary(bytes) => ("message", crate::base64::encode(&bytes), true, 0),
+            SocketEvent::Error => ("error", String::new(), false, 0),
+            SocketEvent::Closed { code, reason } => ("close", reason, false, code),
+        };
+        let context = match id / WORKER_IDS {
+            0 => Some(self.context.clone()),
+            worker => self.worker(worker),
+        };
+        if let Some(context) = context {
+            self.turn_in::<()>(&context, "socket", |ctx| {
+                ctx.globals().get::<_, Function>("__wsEvent")?.call((id, kind, data, binary, code))
+            });
+            self.pump();
+        }
     }
 
     pub fn take_actions(&self) -> Vec<Action> {

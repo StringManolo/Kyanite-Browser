@@ -2,7 +2,8 @@
 //! and forms are commands to the app; web pages cannot reach them.
 
 use kyanite_core::config::{APIS, Config, DEFAULTS};
-use kyanite_core::data::{Downloads, History, Passwords, local_time};
+use kyanite_core::data::{Downloads, History, local_time};
+use kyanite_core::passwords::{Passwords, State};
 use kyanite_core::cookies::Entry as Cookie;
 use kyanite_core::escape;
 use url::Url;
@@ -124,11 +125,11 @@ pub fn render(url: &Url, data: &Data<'_>) -> String {
     let colors = if data.config.get("ui.theme") == "light" {
         "body{background:#f4f6f9;color:#1b2733}nav{background:#e4e8ee}nav a{color:#1b2733}\
          .row,.item,.box{background:#fff;border-color:#d5dbe3}.b,input[type=submit]{background:#e4e8ee;color:#1b2733}\
-         input[type=text]{background:#fff;color:#1b2733}a.link{color:#1168cc}"
+         input[type=text],input[type=password]{background:#fff;color:#1b2733}a.link{color:#1168cc}"
     } else {
         "body{background:#17212b;color:#dbe4ee}nav{background:#1f2c39}nav a{color:#dbe4ee}\
          .row,.item,.box{background:#1f2c39;border-color:#31445a}.b,input[type=submit]{background:#31445a;color:#dbe4ee}\
-         input[type=text]{background:#17212b;color:#dbe4ee}a.link{color:#7db8ff}"
+         input[type=text],input[type=password]{background:#17212b;color:#dbe4ee}a.link{color:#7db8ff}"
     };
     format!(
         r#"<!doctype html><meta charset="utf-8"><title>{heading}</title><style>
@@ -146,7 +147,7 @@ h1{{font-size:22px}}h2{{font-size:16px;margin-top:22px}}
 .b.on{{background:#3969ef;color:#fff}}
 nav a.on{{background:#3969ef;color:#fff}}
 form{{display:flex;flex-wrap:wrap;gap:4px;margin:0;align-items:center}}
-input[type=text]{{padding:4px 8px;border:1px solid #73859a;border-radius:5px;min-width:180px}}
+input[type=text],input[type=password]{{padding:4px 8px;border:1px solid #73859a;border-radius:5px;min-width:180px}}
 .box{{border:2px solid;border-radius:10px;padding:16px;margin:16px auto;max-width:420px;text-align:center}}
 {colors}
 </style><body>{menu}<main><h1>{heading}</h1>{body}</main></body>"#,
@@ -251,6 +252,10 @@ fn privacy(lang: Lang, data: &Data<'_>) -> String {
         &(switch(lang, data.config, "privacy.cookies")
             + &button(lang.t("Delete all cookies", "Borrar todas las cookies"), "cookies-clear", &[])),
     );
+    html += &row(
+        lang.t("Data kept by sites (localStorage, indexedDB)", "Datos guardados por los sitios (localStorage, indexedDB)"),
+        &button(lang.t("Delete all", "Borrar todo"), "storage-clear", &[]),
+    );
 
     html += &format!("<h2>{}</h2>", lang.t("Site settings", "Ajustes por sitio"));
     html += &format!(
@@ -290,19 +295,66 @@ fn privacy(lang: Lang, data: &Data<'_>) -> String {
     html
 }
 
+fn password_input(name: &str, placeholder: &str) -> String {
+    format!(r#"<input type="password" name="{name}" placeholder="{placeholder}">"#)
+}
+
 fn passwords(lang: Lang, data: &Data<'_>) -> String {
+    let note = |text: &str| format!("<p class=\"small\">{text}</p>");
+    let forget = button(lang.t("Delete all passwords", "Borrar todas las contraseñas"), "password-reset", &[]);
+    match data.passwords.state() {
+        State::Locked => {
+            return format!(
+                r#"<h2>{}</h2>{}<form action="/do/password-unlock">{}<input type="submit" value="{}"></form>{}{forget}"#,
+                lang.t("Passwords are locked", "Las contraseñas están bloqueadas"),
+                note(lang.t("Type your master password:", "Escribe tu contraseña maestra:")),
+                password_input("master", lang.t("Master password", "Contraseña maestra")),
+                lang.t("Unlock", "Desbloquear"),
+                note(lang.t(
+                    "Forgot it? The passwords cannot be recovered, only deleted.",
+                    "¿La olvidaste? Las contraseñas no se pueden recuperar, solo borrar.",
+                )),
+            );
+        }
+        State::Unreadable => {
+            return note(lang.t(
+                "passwords.json or its key is damaged or missing. It is left untouched.",
+                "passwords.json o su clave están dañados o faltan. No se toca.",
+            )) + &forget;
+        }
+        State::Open => {}
+    }
     let mut html = row(
         lang.t("Offer to save passwords", "Ofrecer guardar contraseñas"),
         &switch(lang, data.config, "privacy.offer_passwords"),
     );
-    html += &format!(
-        "<p class=\"small\">{}</p>",
+    let master = data.passwords.has_master();
+    html += &note(if master {
         lang.t(
-            "They are kept unencrypted in ~/.kyanite-browser/passwords.json, readable only by your user.",
-            "Se guardan sin cifrar en ~/.kyanite-browser/passwords.json, legible solo por tu usuario.",
+            "Encrypted with AES-256, with a key made from your master password.",
+            "Cifradas con AES-256, con una clave derivada de tu contraseña maestra.",
         )
+    } else {
+        lang.t(
+            "Encrypted with AES-256. The key is in a file next to them, so anyone who can read your files can \
+             decrypt them. Set a master password to prevent that.",
+            "Cifradas con AES-256. La clave está en un archivo junto a ellas, así que quien pueda leer tus archivos \
+             puede descifrarlas. Pon una contraseña maestra para evitarlo.",
+        )
+    });
+    // Blitz does not draw placeholders: say what the boxes are for.
+    html += &note(lang.t("New master password, typed twice:", "Nueva contraseña maestra, escrita dos veces:"));
+    html += &format!(
+        r#"<form action="/do/password-master">{}{}<input type="submit" value="{}"></form>"#,
+        password_input("master", lang.t("New master password", "Nueva contraseña maestra")),
+        password_input("repeat", lang.t("Repeat it", "Repítela")),
+        if master { lang.t("Change", "Cambiar") } else { lang.t("Set", "Poner") },
     );
-    for (i, login) in data.passwords.logins.iter().enumerate() {
+    if master {
+        html += &button(lang.t("Lock now", "Bloquear ahora"), "password-lock", &[]);
+        html += &button(lang.t("Remove master password", "Quitar contraseña maestra"), "password-master-remove", &[]);
+    }
+    for (i, login) in data.passwords.logins().iter().enumerate() {
         let index = i.to_string();
         let shown = if data.reveal == Some(i) { escape(&login.password) } else { "••••••••".into() };
         let label = format!(
@@ -314,9 +366,9 @@ fn passwords(lang: Lang, data: &Data<'_>) -> String {
             + &button(lang.t("Delete", "Borrar"), "password-delete", &[("i", &index)]);
         html += &row(&label, &controls);
     }
-    if !data.passwords.never.is_empty() {
+    if !data.passwords.never().is_empty() {
         html += &format!("<h2>{}</h2>", lang.t("Never saved for", "Nunca guardar en"));
-        for origin in &data.passwords.never {
+        for origin in data.passwords.never() {
             html += &row(&escape(origin), &button(lang.t("Remove", "Quitar"), "never-remove", &[("origin", origin)]));
         }
     }

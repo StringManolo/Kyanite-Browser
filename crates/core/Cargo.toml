@@ -1,6 +1,6 @@
 [package]
 name = "kyanite-core"
-version = "0.5.0"
+version = "0.6.0"
 edition = "2024"
 
 # No windows or toolkit: shared by Desktop, Android and Terminal.
@@ -13,11 +13,16 @@ reqwest = { version = "0.13", default-features = false, features = ["rustls-no-p
 # TLS with ring. aws-lc, reqwest's default, aborts under proot on ARM while it
 # gathers entropy from CPU timing.
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
-tokio = { version = "1", features = ["rt-multi-thread"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync"] }
+# WebSocket framing only; the connection is made by reqwest.
+tokio-tungstenite = { version = "0.28", default-features = false, features = ["handshake"] }
+futures-util = { version = "0.3", default-features = false, features = ["sink"] }
 data-url = "0.3"
 percent-encoding = "2"
 url = "2"
 libc = "0.2"
+# Encrypts saved passwords.
+ring = "0.17"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 cookie_store = { version = "0.22", features = ["serde_json"] }

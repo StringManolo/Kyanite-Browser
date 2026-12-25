@@ -1,6 +1,6 @@
 [package]
 name = "kyanite-browser"
-version = "0.5.0"
+version = "0.6.0"
 edition = "2024"
 
 [dependencies]
@@ -11,7 +11,7 @@ anyrender_vello_cpu = { version = "0.20", features = ["softbuffer_window_rendere
 blitz-shell = { version = "=0.3.0-beta.8", default-features = false, features = ["winit"] }
 # Without "svg" the icons and logos of pages take their space but are not drawn.
 blitz-paint = { version = "=0.3.0-beta.8", default-features = false, features = ["svg"] }
-tokio = { version = "1", features = ["rt-multi-thread"] }
+tokio = { version = "1", features = ["sync", "rt-multi-thread"] }
 blitz-dom = { version = "=0.3.0-beta.8", default-features = false }
 # Only for the computed display values that Blitz exposes.
 stylo = "0.26"

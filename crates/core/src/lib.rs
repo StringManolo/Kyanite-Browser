@@ -6,6 +6,9 @@ pub mod data;
 pub mod download;
 pub mod log;
 pub mod net;
+pub mod passwords;
+pub mod socket;
+pub mod storage;
 pub mod tabs;
 
 use url::Url;

@@ -1,10 +1,13 @@
 //! JavaScript for Kyanite: QuickJS bound to a Blitz document.
 
+mod base64;
+mod crypto;
 mod engine;
 mod modules;
 mod page;
+mod wasm;
 
-pub use engine::{Action, Engine, Options};
+pub use engine::{Action, Area, Engine, Options, SocketCommand, SocketEvent, Storage};
 pub use modules::Fetch;
 pub use page::{PageDocument, Script, Source, scripts};
 

@@ -181,3 +181,219 @@ fn ids_are_global_names() {
     js.run("t", "out.textContent = 'yes'");
     assert_eq!(text(&doc, "p"), "yes");
 }
+
+/// Runs `script` and returns what it left in `<p>`.
+fn result_of(js: &Engine, doc: &Rc<RefCell<BaseDocument>>, script: &str) -> String {
+    js.run("t", &format!(
+        "const out = (v) => document.querySelector('p').textContent = String(v);
+         (async () => {{ {script} }})().catch((e) => out('failed: ' + e + e.stack));"
+    ));
+    for _ in 0..20 {
+        std::thread::sleep(std::time::Duration::from_millis(5));
+        js.run_timers();
+    }
+    text(doc, "p")
+}
+
+#[test]
+fn import_maps_name_bare_modules() {
+    let (doc, js) = page(
+        r#"<p></p><script type=importmap>{"imports":{"react":"/lib/react.js","@gh/":"/gh/"},
+        "scopes":{"/gh/":{"react":"/gh/react.js"}}}</script>"#,
+    );
+    js.provide("http://a.test/lib/react.js", "export default 'root'");
+    js.provide("http://a.test/gh/react.js", "export default 'scoped'");
+    js.provide("http://a.test/gh/x.js", "import r from 'react'; export default 'x:' + r");
+    js.run_module(
+        "http://a.test/m.js",
+        "import r from 'react'; import x from '@gh/x.js'; document.querySelector('p').textContent = r + ' ' + x;",
+    );
+    assert_eq!(text(&doc, "p"), "root x:scoped");
+}
+
+#[test]
+fn tree_walkers_and_custom_elements() {
+    let (doc, js) = page("<p></p><div id=d><!--c--><b>1</b><i><u>2</u></i></div><x-a name=n></x-a>");
+    let out = result_of(&js, &doc, "
+        const w = document.createTreeWalker(document.getElementById('d'), NodeFilter.SHOW_ELEMENT,
+            { acceptNode: (n) => n.localName === 'i' ? NodeFilter.FILTER_SKIP : NodeFilter.FILTER_ACCEPT });
+        const seen = [];
+        while (w.nextNode()) seen.push(w.currentNode.localName);
+        const log = [];
+        class A extends HTMLElement {
+            static get observedAttributes() { return ['name']; }
+            constructor() { super(); this.made = true; }
+            connectedCallback() { log.push('in ' + this.made); this.innerHTML = '<x-b></x-b>'; }
+            disconnectedCallback() { log.push('gone'); }
+            attributeChangedCallback(n, a, b) { log.push(n + '=' + b); }
+        }
+        customElements.define('x-a', A);
+        const a = document.querySelector('x-a');
+        a.setAttribute('name', 'm');
+        customElements.define('x-b', class extends HTMLElement { connectedCallback() { log.push('child'); } });
+        a.remove();
+        const made = new A();
+        document.body.appendChild(made);
+        out([seen, a instanceof A, a instanceof HTMLElement, made.localName, log].join('|'));
+    ");
+    assert_eq!(out, "b,u|true|true|x-a|name=n,in true,name=m,child,gone,in true,child");
+}
+
+#[test]
+fn web_crypto() {
+    let (doc, js) = page("<p></p>");
+    let out = result_of(&js, &doc, "
+        const enc = new TextEncoder(), hex = (b) => Array.from(new Uint8Array(b), (x) => x.toString(16).padStart(2, '0')).join('');
+        const s = crypto.subtle;
+        const digest = hex(await s.digest('SHA-256', enc.encode('abc'))).slice(0, 8);
+        const base = await s.importKey('raw', enc.encode('password'), 'PBKDF2', false, ['deriveKey', 'deriveBits']);
+        const bits = hex(await s.deriveBits({ name: 'PBKDF2', salt: enc.encode('salt'), iterations: 1, hash: 'SHA-256' }, base, 64));
+        const aes = await s.deriveKey({ name: 'PBKDF2', salt: enc.encode('s'), iterations: 10, hash: 'SHA-256' }, base,
+            { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+        const iv = crypto.getRandomValues(new Uint8Array(12));
+        const sealed = await s.encrypt({ name: 'AES-GCM', iv }, aes, enc.encode('secret'));
+        const opened = new TextDecoder().decode(await s.decrypt({ name: 'AES-GCM', iv }, aes, sealed));
+        const hidden = await s.exportKey('raw', aes).then(() => 'out', (e) => e.name);
+        const pair = () => s.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, false, ['deriveBits']);
+        const a = await pair(), b = await pair();
+        const raw = await s.exportKey('raw', b.publicKey);
+        const back = await s.importKey('raw', raw, { name: 'ECDH', namedCurve: 'P-256' }, true, []);
+        const one = hex(await s.deriveBits({ name: 'ECDH', public: back }, a.privateKey, 256));
+        const two = hex(await s.deriveBits({ name: 'ECDH', public: a.publicKey }, b.privateKey, 256));
+        const sign = await s.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+        const spec = { name: 'ECDSA', hash: 'SHA-256' };
+        const signature = await s.sign(spec, sign.privateKey, enc.encode('m'));
+        const jwk = await s.exportKey('jwk', sign.publicKey);
+        const spki = await s.exportKey('spki', sign.publicKey);
+        const good = await s.verify(spec, await s.importKey('jwk', jwk, spec, true, ['verify']), signature, enc.encode('m'));
+        const bad = await s.verify(spec, await s.importKey('spki', spki, spec, true, ['verify']), signature, enc.encode('n'));
+        const mac = await s.importKey('raw', enc.encode('k'), { name: 'HMAC', hash: 'SHA-1' }, false, ['sign', 'verify']);
+        const tag = await s.sign('HMAC', mac, enc.encode('m'));
+        out([digest, bits, opened, hidden, raw.byteLength, one === two, good, bad, tag.byteLength,
+             await s.verify('HMAC', mac, tag, enc.encode('m')), crypto.randomUUID().length].join());
+    ");
+    assert_eq!(out, "ba7816bf,120fb6cffcf8b32c,secret,InvalidAccessError,65,true,true,false,20,true,36");
+}
+
+#[test]
+fn workers_answer_messages() {
+    let (doc, js) = page("<p></p>");
+    js.provide(
+        "http://a.test/dir/w.js",
+        "self.onmessage = async (e) => {
+            const d = await crypto.subtle.digest('SHA-1', e.data.bytes);
+            setTimeout(() => postMessage({ n: d.byteLength + e.data.n, window: typeof window, map: e.data.map }), 0);
+        };",
+    );
+    let out = result_of(&js, &doc, "
+        const w = new Worker('w.js');
+        w.onmessage = (e) => out([e.data.n, e.data.window, e.data.map.get('k')].join());
+        w.postMessage({ n: 1, bytes: new Uint8Array([1]), map: new Map([['k', 'v']]) });
+    ");
+    assert_eq!(out, "21,undefined,v");
+}
+
+#[test]
+fn storage_and_indexed_db_are_kept() {
+    let kept = Storage::default();
+    let (doc, js) = page("<p></p>");
+    js.set_storage(kept.clone());
+    let out = result_of(&js, &doc, "
+        localStorage.setItem('a', '1'); localStorage.b = 2; sessionStorage.s = 'x';
+        const open = indexedDB.open('db', 1);
+        open.onupgradeneeded = () => open.result.createObjectStore('m', { keyPath: 'key' }).createIndex('room', 'room');
+        open.onsuccess = () => {
+            const tx = open.result.transaction('m', 'readwrite');
+            tx.objectStore('m').put({ key: '2', room: 'r', at: new Date(0) });
+            tx.objectStore('m').put({ key: '1', room: 'r' });
+            tx.oncomplete = () => out(Object.keys(localStorage) + ' ' + localStorage.length);
+        };
+    ");
+    assert_eq!(out, "a,b 2");
+    assert_eq!(kept.local.borrow()["b"], "2");
+    assert_eq!(kept.session.borrow()["s"], "x");
+    // Another page of the site finds it all.
+    let (doc, js) = page("<p></p>");
+    js.set_storage(kept);
+    let out = result_of(&js, &doc, "
+        const open = indexedDB.open('db', 1);
+        open.onsuccess = () => {
+            const all = open.result.transaction('m').objectStore('m').index('room').getAll('r');
+            all.onsuccess = () => out([localStorage.a, localStorage.getItem('nope'), all.result.map((x) => x.key),
+                                       all.result[1].at.getTime()].join(';'));
+        };
+    ");
+    assert_eq!(out, "1;;1,2;0");
+}
+
+#[test]
+fn web_assembly_imports_memory_and_growth() {
+    let (doc, js) = page("<p></p>");
+    let out = result_of(&js, &doc, "
+        const code = new Uint8Array([0,97,115,109,1,0,0,0,1,6,1,96,1,127,1,127,2,9,1,3,101,110,118,1,102,0,0,3,2,1,0,5,3,1,0,1,7,16,2,6,109,101,109,111,114,121,2,0,3,114,117,110,0,1,10,23,1,21,0,65,0,32,0,16,0,54,2,0,65,1,64,0,26,65,0,40,2,0,11]);
+        let memory;
+        const { instance } = await WebAssembly.instantiate(code, { env: { f: (x) => {
+            // The import sees the memory, may grow it and call back in.
+            new Uint8Array(memory.buffer)[100] = 7;
+            memory.grow(1);
+            return x < 10 ? instance.exports.run(x * 10) + 1 : x * 2;
+        } } });
+        memory = instance.exports.memory;
+        const before = memory.buffer;
+        const value = instance.exports.run(3);
+        const after = new Uint8Array(memory.buffer);
+        let kept = 'detached';
+        try { memory.buffer.transfer(); kept = 'moved'; } catch {}
+        out([value, before.byteLength, after.length, after[100], kept, WebAssembly.validate(new Uint8Array(4))].join());
+    ");
+    // Two calls, each growing twice: once from the import, once inside.
+    assert_eq!(out, "61,0,327680,7,detached,false");
+}
+
+#[test]
+fn web_sockets_report_to_scripts() {
+    let (doc, js) = page("<p></p>");
+    js.run("t", "const s = new WebSocket('ws://b.test/x', 'chat'); s.binaryType = 'arraybuffer';
+        const seen = [];
+        s.onopen = () => { seen.push(s.protocol); s.send('hi'); s.send(new Uint8Array([1, 2, 3])); };
+        s.onmessage = (e) => seen.push(typeof e.data === 'string' ? e.data : new Uint8Array(e.data).join('.'));
+        s.onclose = (e) => { seen.push(e.code, s.readyState); document.querySelector('p').textContent = seen.join(); };");
+    let url = Url::parse("ws://b.test/x").unwrap();
+    assert_eq!(js.take_actions(), [Action::Socket { id: 1, command: SocketCommand::Open { url, protocols: vec!["chat".into()] } }]);
+    js.socket(1, SocketEvent::Open { protocol: "chat".into() });
+    assert_eq!(js.take_actions(), [
+        Action::Socket { id: 1, command: SocketCommand::Text("hi".into()) },
+        Action::Socket { id: 1, command: SocketCommand::Binary(vec![1, 2, 3]) },
+    ]);
+    js.socket(1, SocketEvent::Text("yo".into()));
+    js.socket(1, SocketEvent::Binary(vec![4, 5]));
+    js.socket(1, SocketEvent::Closed { code: 1000, reason: String::new() });
+    assert_eq!(text(&doc, "p"), "chat,yo,4.5,1000,3");
+}
+
+#[test]
+fn forms_dialogs_and_selects() {
+    let (doc, js) = page("<p></p><dialog><form><input name=room><select name=level></select></form></dialog>");
+    let out = result_of(&js, &doc, "
+        const d = document.querySelector('dialog'), f = d.querySelector('form');
+        f.room.value = 'x';
+        f.elements.level.add(new Option('A', 'a'));
+        f.level.add(new Option('B', 'b', true, true));
+        d.onclose = () => out([f.room.value, f.level.value, d.open, d.returnValue].join());
+        d.showModal();
+        d.close('done');
+    ");
+    assert_eq!(out, "x,b,false,done");
+}
+
+#[test]
+fn selects_show_their_choice_and_open_a_list() {
+    let (doc, js) = page("<p></p><select><option value=a>Ay</option><option value=b>Bee</option></select>");
+    let out = result_of(&js, &doc, "
+        const s = document.querySelector('select');
+        s.onchange = () => setTimeout(() => out([s.value, s.getAttribute('data-kyanite-value'),
+            document.querySelectorAll('kyanite-options').length].join()), 0);
+        setTimeout(() => { s.click(); document.querySelectorAll('kyanite-options p')[1].click(); }, 0);
+    ");
+    assert_eq!(out, "b,Bee,0");
+}

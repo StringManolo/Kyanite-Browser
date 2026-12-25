@@ -25,9 +25,13 @@ saved passwords and developer mode (turn JavaScript, resources or single
 browser features off, change the user agent, use a proxy). `about:config`
 lists every setting. Extensions are only a placeholder for now.
 
-Everything is kept in `~/.kyanite-browser/`. Passwords are **not encrypted**
-there; the file is readable only by your user. Private tabs keep their cookies
-in memory and leave no history, but downloaded files stay on disk.
+Everything is kept in `~/.kyanite-browser/`. Saved passwords are encrypted with
+AES-256-GCM. By default the key is in `passwords.key` (readable only by your
+user), so anyone who can read your files can read both. Set a master password on
+the Passwords page to keep the key out of the disk; it cannot be recovered if you
+forget it. Site data (`localStorage`, `indexedDB`) is in `storage/`, one file per
+site, **not** encrypted. Private tabs keep cookies and site data in memory and
+leave no history, but downloaded files stay on disk.
 
 ## Runtime dependencies (Kyanite / Debian)
 
@@ -53,14 +57,22 @@ Anything that is not a page is saved to `~/Downloads` (or `XDG_DOWNLOAD_DIR`) wi
 
 ## JavaScript
 
-Classic scripts and ES modules (`import`, `import()`), scripts added at run time, a DOM
-large enough for React 18, events with capture and bubbling, timers, `URL`, `fetch` and
-`XMLHttpRequest` (other origins only when they allow it, without cookies), and history.
-Cookies set by scripts last as long as the page and storage is kept in memory only.
+Classic scripts and ES modules (with import maps), scripts added at run time, a DOM
+large enough for React 18, custom elements, events, timers, `URL`, `fetch`,
+`XMLHttpRequest` and history. Also:
 
-Missing: iframes, canvas, custom elements, workers, WebSocket, mutation observers,
-CORS preflight and persistent storage. Sites such as YouTube or GitHub's dynamic parts
-will not work. Script errors are written to the log with the code around the failing spot.
+- Web Crypto: SHA, HMAC, AES-GCM (12-byte IV), PBKDF2, HKDF, ECDH and ECDSA on P-256
+- `localStorage`, `sessionStorage` and `indexedDB`, kept per site
+- Web Workers, WebAssembly and WebSocket
+- dialogs, forms and drop-down lists (lists need JavaScript on the page)
+
+`fetch` and `XMLHttpRequest` reach other origins only when they allow it, without
+cookies. Cookies set by scripts last as long as the page.
+
+Missing: WebRTC, iframes, canvas, video, shadow DOM, mutation observers, CORS
+preflight, binary `fetch` bodies, file pickers, RSA and AES-CBC. Sites such as
+YouTube will not work, and chats that connect peers to peers cannot connect.
+Script errors are written to the log with the code around the failing spot.
 
 ## If it closes or a page looks blank
 

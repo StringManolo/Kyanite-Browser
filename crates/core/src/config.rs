@@ -27,7 +27,7 @@ pub const DEFAULTS: &[(&str, &str)] = &[
     ("developer.disabled_apis", ""),
 ];
 
-pub const USER_AGENT: &str = "Mozilla/5.0 (X11; Linux) KyaniteBrowser/0.5";
+pub const USER_AGENT: &str = "Mozilla/5.0 (X11; Linux) KyaniteBrowser/0.6";
 
 /// `%s` is replaced by what was typed.
 pub const ENGINES: &[(&str, &str)] = &[

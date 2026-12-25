@@ -1,8 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=Kyanite Browser
-Comment=Lightweight web browser
-Exec=kyanite-browser %u
-Icon=kyanite-browser
-Categories=Network;WebBrowser;
-MimeType=text/html;x-scheme-handler/http;x-scheme-handler/https;

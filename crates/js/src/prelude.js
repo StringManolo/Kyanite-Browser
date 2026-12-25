@@ -6,13 +6,25 @@
   const listeners = new Map();  // target key -> [{type, fn, once}]
 
   const tagClasses = new Map();  // tag -> wrapper class
+  // `form.user` is the control of that name or id.
+  const controls = (list, name) =>
+    list.find((c) => c.getAttribute("name") === name || c.getAttribute("id") === name);
+  const named = (form) => new Proxy(form, {
+    get(target, key, receiver) {
+      if (typeof key !== "string" || key in target) return Reflect.get(target, key, receiver);
+      return controls(receiver.querySelectorAll("input,select,textarea,button"), key);
+    },
+  });
   const wrap = (h) => {
     if (h === null || h === undefined) return null;
     let n = nodes.get(h);
     if (!n) {
       const kind = __kind(h);
-      if (kind === 1) n = new (tagClasses.get(__tag(h)) || Element)(h);
-      else n = new (kind === 8 ? Comment : Text)(h);
+      if (kind === 1) {
+        const tag = __tag(h);
+        n = new (tagClasses.get(tag) || Element)(h);
+        if (tag === "form") n = named(n);
+      } else n = new (kind === 8 ? Comment : Text)(h);
       nodes.set(h, n);
     }
     return n;
@@ -140,16 +152,23 @@
       // A fragment hands over its children.
       if (child instanceof DocumentFragment) for (const c of child.childNodes) this.insertBefore(c, ref);
       else {
+        const moved = child.isConnected ? customIn(child) : [];
         __insert(this._h, child._h, ref ? ref._h : null);
+        disconnect(moved);
+        if (definitions.size && child.isConnected) connect(customIn(child));
         if (child.localName === "script") startScript(child);
         else if (child.localName === "link") startLink(child);
       }
       return child;
     }
     appendChild(child) { return this.insertBefore(child, null); }
-    removeChild(child) { __remove(child._h); return child; }
+    removeChild(child) { child.remove(); return child; }
     replaceChild(child, old) { this.insertBefore(child, old); old.remove(); return old; }
-    remove() { __remove(this._h); }
+    remove() {
+      const leaving = customIn(this);
+      __remove(this._h);
+      disconnect(leaving);
+    }
     before(...items) { const p = this.parentNode; items.forEach((i) => p?.insertBefore(toNode(i), this)); }
     after(...items) {
       const p = this.parentNode, next = this.nextSibling;
@@ -232,10 +251,18 @@
     }
     getAttribute(n) { return __getAttr(this._h, String(n)) ?? null; }
     setAttribute(n, v) {
+      // Objects that only borrow the prototype have no node behind them.
+      if (this._h === undefined) return;
+      const before = upgraded.has(this) ? this.getAttribute(n) : null;
       __setAttr(this._h, String(n), String(v));
+      safeCallback(this, String(n), before, String(v));
       if (n === "src" && this.localName === "script") startScript(this);
     }
-    removeAttribute(n) { __removeAttr(this._h, String(n)); }
+    removeAttribute(n) {
+      const before = upgraded.has(this) ? this.getAttribute(n) : null;
+      __removeAttr(this._h, String(n));
+      if (before !== null) safeCallback(this, String(n), before, null);
+    }
     hasAttribute(n) { return this.getAttribute(n) !== null; }
     toggleAttribute(n, force) {
       const on = force === undefined ? !this.hasAttribute(n) : !!force;
@@ -249,7 +276,12 @@
     getAttributeNames() { return __attrNames(this._h); }
     get attributes() { return this.getAttributeNames().map((name) => ({ name, value: this.getAttribute(name) })); }
     get innerHTML() { return __getHtml(this._h); }
-    set innerHTML(v) { __setHtml(this._h, String(v)); }
+    set innerHTML(v) {
+      const leaving = this.childNodes.length && definitions.size ? customIn(this).filter((n) => n !== this) : [];
+      __setHtml(this._h, String(v));
+      disconnect(leaving);
+      if (definitions.size && this.isConnected) connect(customIn(this));
+    }
     get outerHTML() { return __outer(this._h); }
     set outerHTML(v) {
       const box = document.createElement("div");
@@ -453,7 +485,88 @@
     ["HTMLHeadElement", ["head"]], ["HTMLHtmlElement", ["html"]], ["HTMLTemplateElement", ["template"]],
     ["HTMLDialogElement", ["dialog"]], ["HTMLSlotElement", ["slot"]], ["HTMLMetaElement", ["meta"]],
   ]) define(name, tags);
-  g.HTMLElement = Element;
+  // Custom elements. `HTMLElement` shares the prototype of `Element`, so that
+  // every element is an instance of it, and is what custom classes extend: its
+  // constructor hands them the element being upgraded, or makes one.
+  const definitions = new Map();  // name -> { cls, observed }
+  const definedNames = new Map(); // cls -> name
+  const awaited = new Map();      // name -> resolvers of whenDefined
+  const constructing = [];
+  const upgraded = new WeakSet();
+  const inDocument = new WeakSet();
+  g.HTMLElement = function HTMLElement() {
+    const cls = new.target;
+    if (!cls) throw new TypeError("Illegal constructor");
+    const waiting = constructing.at(-1);
+    if (waiting && definitions.get(waiting.localName)?.cls === cls) {
+      Object.setPrototypeOf(waiting, cls.prototype);
+      return waiting;
+    }
+    const name = definedNames.get(cls);
+    if (!name) throw new TypeError("Illegal constructor");
+    const h = __create(name, "");
+    const element = Reflect.construct(Element, [h], cls);
+    nodes.set(h, element);
+    upgraded.add(element);
+    return element;
+  };
+  g.HTMLElement.prototype = Element.prototype;
+  Object.setPrototypeOf(g.HTMLElement, Element);
+
+  function upgrade(element) {
+    const definition = definitions.get(element.localName);
+    if (!definition || upgraded.has(element)) return;
+    upgraded.add(element);
+    constructing.push(element);
+    try { new definition.cls(); } catch (e) { report(e); } finally { constructing.pop(); }
+    for (const name of definition.observed)
+      if (element.hasAttribute(name))
+        safe(element.attributeChangedCallback, element, name, null, element.getAttribute(name), null);
+  }
+  // The custom elements of a tree, its root first.
+  const customIn = (node) => {
+    if (!definitions.size || !node || node.nodeType === 3 || node.nodeType === 8) return [];
+    const found = node.querySelectorAll ? node.querySelectorAll([...definitions.keys()].join()) : [];
+    return node.nodeType === 1 && definitions.has(node.localName) ? [node, ...found] : found;
+  };
+  function connect(list) {
+    for (const element of list) {
+      if (!element.isConnected || inDocument.has(element)) continue;
+      upgrade(element);
+      inDocument.add(element);
+      safe(element.connectedCallback, element);
+    }
+  }
+  function disconnect(list) {
+    for (const element of list) {
+      if (!inDocument.delete(element)) continue;
+      safe(element.disconnectedCallback, element);
+    }
+  }
+  const safeCallback = (element, name, before, after) => {
+    if (upgraded.has(element) && definitions.get(element.localName)?.observed.includes(name))
+      safe(element.attributeChangedCallback, element, name, before, after, null);
+  };
+  g.customElements = {
+    define(name, cls) {
+      name = String(name);
+      if (!name.includes("-")) throw new SyntaxError("Not a custom element name: " + name);
+      if (definitions.has(name) || definedNames.has(cls)) throw new Error("Already defined: " + name);
+      definitions.set(name, { cls, observed: [...(cls.observedAttributes || [])] });
+      definedNames.set(cls, name);
+      connect(document.querySelectorAll(name));
+      awaited.get(name)?.forEach((resolve) => resolve(cls));
+      awaited.delete(name);
+    },
+    get: (name) => definitions.get(name)?.cls,
+    getName: (cls) => definedNames.get(cls) ?? null,
+    whenDefined(name) {
+      const definition = definitions.get(name);
+      if (definition) return Promise.resolve(definition.cls);
+      return new Promise((resolve) => awaited.set(name, [...(awaited.get(name) || []), resolve]));
+    },
+    upgrade(root) { customIn(root).forEach(upgrade); },
+  };
   g.HTMLMediaElement = g.HTMLVideoElement;
   g.SVGSVGElement = class extends Element {
     static [Symbol.hasInstance](x) { return x instanceof g.SVGElement && x.localName === "svg"; }
@@ -488,7 +601,15 @@
   flag(Option.prototype, "selected");
   accessor(Element.prototype, "value", function () { return this.getAttribute("value") ?? ""; },
            function (v) { this.setAttribute("value", v ?? ""); });
-  accessor(Form.prototype, "elements", function () { return this.querySelectorAll("input,select,textarea,button"); });
+  accessor(Form.prototype, "elements", function () {
+    const list = this.querySelectorAll("input,select,textarea,button");
+    list.namedItem = (name) => controls(list, name) ?? null;
+    for (const control of list) {
+      const name = control.getAttribute("name") || control.getAttribute("id");
+      if (name && !(name in list)) list[name] = control;
+    }
+    return list;
+  });
   Form.prototype.reset = function () {
     for (const el of this.elements) if (el.localName === "input" || el.localName === "textarea")
       el.value = el.getAttribute("value") ?? "";
@@ -544,6 +665,137 @@
     });
   }
 
+  const NodeFilter = {
+    FILTER_ACCEPT: 1, FILTER_REJECT: 2, FILTER_SKIP: 3, SHOW_ALL: 0xffffffff, SHOW_ELEMENT: 1,
+    SHOW_ATTRIBUTE: 2, SHOW_TEXT: 4, SHOW_CDATA_SECTION: 8, SHOW_PROCESSING_INSTRUCTION: 64,
+    SHOW_COMMENT: 128, SHOW_DOCUMENT: 256, SHOW_DOCUMENT_TYPE: 512, SHOW_DOCUMENT_FRAGMENT: 1024,
+  };
+  g.NodeFilter = NodeFilter;
+  class Traversal {
+    constructor(root, show = NodeFilter.SHOW_ALL, filter = null) {
+      this.root = root;
+      this.whatToShow = show >>> 0;
+      this.filter = filter;
+    }
+    _test(node) {
+      if (!(this.whatToShow & (1 << (node.nodeType - 1)))) return NodeFilter.FILTER_SKIP;
+      const f = this.filter;
+      if (!f) return NodeFilter.FILTER_ACCEPT;
+      return typeof f === "function" ? f(node) : f.acceptNode(node);
+    }
+  }
+  class TreeWalker extends Traversal {
+    constructor(root, show, filter) { super(root, show, filter); this.currentNode = root; }
+    parentNode() {
+      let n = this.currentNode;
+      while (n && n !== this.root) {
+        n = n.parentNode;
+        if (n && this._test(n) === 1) return (this.currentNode = n);
+      }
+      return null;
+    }
+    // First (or last) child, looking inside skipped nodes.
+    _inside(first) {
+      const child = (n) => (first ? n.firstChild : n.lastChild);
+      const next = (n) => (first ? n.nextSibling : n.previousSibling);
+      let n = child(this.currentNode);
+      while (n) {
+        const result = this._test(n);
+        if (result === 1) return (this.currentNode = n);
+        if (result === 3 && child(n)) { n = child(n); continue; }
+        while (n) {
+          if (next(n)) { n = next(n); break; }
+          const parent = n.parentNode;
+          if (!parent || parent === this.root || parent === this.currentNode) return null;
+          n = parent;
+        }
+      }
+      return null;
+    }
+    firstChild() { return this._inside(true); }
+    lastChild() { return this._inside(false); }
+    _beside(forward) {
+      const child = (n) => (forward ? n.firstChild : n.lastChild);
+      const next = (n) => (forward ? n.nextSibling : n.previousSibling);
+      let n = this.currentNode;
+      if (n === this.root) return null;
+      for (;;) {
+        let sibling = next(n);
+        while (sibling) {
+          n = sibling;
+          const result = this._test(n);
+          if (result === 1) return (this.currentNode = n);
+          sibling = child(n);
+          if (result === 2 || !sibling) sibling = next(n);
+        }
+        n = n.parentNode;
+        if (!n || n === this.root || this._test(n) === 1) return null;
+      }
+    }
+    nextSibling() { return this._beside(true); }
+    previousSibling() { return this._beside(false); }
+    nextNode() {
+      let n = this.currentNode, result = 1;
+      for (;;) {
+        while (result !== 2 && n.firstChild) {
+          n = n.firstChild;
+          result = this._test(n);
+          if (result === 1) return (this.currentNode = n);
+        }
+        let t = n;
+        for (;;) {
+          if (!t || t === this.root) return null;
+          if (t.nextSibling) { n = t.nextSibling; break; }
+          t = t.parentNode;
+        }
+        result = this._test(n);
+        if (result === 1) return (this.currentNode = n);
+      }
+    }
+    previousNode() {
+      let n = this.currentNode;
+      while (n !== this.root) {
+        let sibling = n.previousSibling;
+        while (sibling) {
+          n = sibling;
+          let result = this._test(n);
+          while (result !== 2 && n.lastChild) {
+            n = n.lastChild;
+            result = this._test(n);
+          }
+          if (result === 1) return (this.currentNode = n);
+          sibling = n.previousSibling;
+        }
+        if (n === this.root || !n.parentNode) return null;
+        n = n.parentNode;
+        if (this._test(n) === 1) return (this.currentNode = n);
+      }
+      return null;
+    }
+  }
+  class NodeIterator extends Traversal {
+    constructor(root, show, filter) { super(root, show, filter); this.referenceNode = root; this._before = true; }
+    _step(forward) {
+      const all = [];
+      const walk = (n) => { all.push(n); n.childNodes.forEach(walk); };
+      walk(this.root);
+      let i = all.indexOf(this.referenceNode), before = this._before;
+      for (;;) {
+        if (forward) before ? (before = false) : i++;
+        else before ? i-- : (before = true);
+        if (i < 0 || i >= all.length) return null;
+        if (this._test(all[i]) === 1) break;
+      }
+      this._before = before;
+      return (this.referenceNode = all[i]);
+    }
+    nextNode() { return this._step(true); }
+    previousNode() { return this._step(false); }
+    detach() {}
+  }
+  g.TreeWalker = TreeWalker;
+  g.NodeIterator = NodeIterator;
+
   const root = () => wrap(__root());
   const document = new (class Document extends EventTarget {
     constructor() { super(); this._key = "document"; this.readyState = "loading"; this._focus = null; }
@@ -577,7 +829,11 @@
       if (!t) this.head?.appendChild((t = this.createElement("title")));
       if (t) t.textContent = v;
     }
-    createElement(t) { return wrap(__create(String(t), "")); }
+    createElement(t) {
+      const element = wrap(__create(String(t), ""));
+      if (definitions.has(element.localName)) upgrade(element);
+      return element;
+    }
     createElementNS(ns, t) {
       return wrap(__create(String(t).replace(/^\w+:/, ""), ns === NAMESPACES.svg ? "svg" : ns === NAMESPACES.math ? "math" : ""));
     }
@@ -596,15 +852,8 @@
                  return f;
                } };
     }
-    createTreeWalker(start, show = 0xffffffff) {
-      const list = [];
-      const walk = (n) => n.childNodes.forEach((c) => { if (show & (1 << (c.nodeType - 1))) list.push(c); walk(c); });
-      walk(start);
-      let i = -1;
-      return { root: start, currentNode: start,
-               nextNode() { if (i + 1 >= list.length) return null; return (this.currentNode = list[++i]); },
-               previousNode() { if (i <= 0) return null; return (this.currentNode = list[--i]); } };
-    }
+    createTreeWalker(root, show, filter) { return new TreeWalker(root, show, filter); }
+    createNodeIterator(root, show, filter) { return new NodeIterator(root, show, filter); }
     importNode(node, deep) { return node.cloneNode(deep); }
     adoptNode(node) { node.remove(); return node; }
     getElementById(id) { return root().querySelector("#" + escapeId(id)); }
@@ -733,20 +982,6 @@
     g.console[level] = (...a) => __log(level, a.map(show).join(" "));
   g.alert = (m) => __log("alert", show(m));
 
-  const storage = () => {
-    const m = new Map();  // in memory only, for now
-    return {
-      getItem: (k) => (m.has(String(k)) ? m.get(String(k)) : null),
-      setItem: (k, v) => void m.set(String(k), String(v)),
-      removeItem: (k) => void m.delete(String(k)),
-      clear: () => m.clear(),
-      key: (i) => [...m.keys()][i] ?? null,
-      get length() { return m.size; },
-    };
-  };
-  g.localStorage = storage();
-  g.sessionStorage = storage();
-
   // Timers
   let nextId = 1;
   const timers = new Map();
@@ -838,6 +1073,7 @@
 
   const pending = new Map();
   let requestId = 1;
+  g.__setFetchIds = (first) => { requestId = first; };
   g.fetch = (input, init = {}) => new Promise((resolve, reject) => {
     const request = new Request(input, init);
     if (request.signal?.aborted) return reject(request.signal.reason);
@@ -1025,12 +1261,6 @@
     }
     return out;
   };
-  g.structuredClone ||= (x) => (x === undefined ? undefined : JSON.parse(JSON.stringify(x)));
-  // For identifiers, not for secrets: there is no secure random source yet.
-  g.crypto = {
-    getRandomValues(a) { for (let i = 0; i < a.length; i++) a[i] = Math.floor(Math.random() * 2 ** 32); return a; },
-    randomUUID: () => "xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx".replace(/x/g, () => Math.floor(Math.random() * 16).toString(16)),
-  };
   g.requestIdleCallback = (fn) => setTimeout(() => fn({ didTimeout: false, timeRemaining: () => 10 }), 1);
   g.cancelIdleCallback = (id) => clearTimeout(id);
   g.FormData = class FormData {
@@ -1048,13 +1278,6 @@
     delete(k) { this._l = this._l.filter((p) => p[0] !== k); }
     entries() { return this._l[Symbol.iterator](); }
     [Symbol.iterator]() { return this.entries(); }
-  };
-  const registry = new Map();  // custom elements are registered, not upgraded
-  g.customElements = {
-    define(name, constructor) { registry.set(name, constructor); },
-    get: (name) => registry.get(name),
-    whenDefined: () => Promise.resolve(),
-    upgrade() {},
   };
   g.CSS = { supports: () => false, escape: escapeId };
 
