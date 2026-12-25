@@ -1,0 +1,21 @@
+[package]
+name = "kyanite-browser"
+version = "0.6.0"
+edition = "2024"
+
+[dependencies]
+kyanite-core = { path = "../core" }
+kyanite-js = { path = "../js" }
+# CPU rendering only: there is no GPU under proot.
+anyrender_vello_cpu = { version = "0.20", features = ["softbuffer_window_renderer"] }
+blitz-shell = { version = "=0.3.0-beta.8", default-features = false, features = ["winit"] }
+# Without "svg" the icons and logos of pages take their space but are not drawn.
+blitz-paint = { version = "=0.3.0-beta.8", default-features = false, features = ["svg"] }
+tokio = { version = "1", features = ["sync", "rt-multi-thread"] }
+blitz-dom = { version = "=0.3.0-beta.8", default-features = false }
+# Only for the computed display values that Blitz exposes.
+stylo = "0.26"
+blitz-html = { version = "=0.3.0-beta.8", default-features = false }
+blitz-traits = "=0.3.0-beta.8"
+url = "2"
+winit-core = "=0.31.0-beta.5"

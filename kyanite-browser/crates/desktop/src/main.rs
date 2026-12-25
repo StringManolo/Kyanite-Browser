@@ -1,0 +1,33 @@
+//! Kyanite Browser Desktop: an X11 window with tabs and an address bar.
+
+mod app;
+mod chrome;
+mod i18n;
+mod pages;
+mod scroll;
+
+/// The icon of the window, stored as raw 128x128 RGBA.
+fn window_icon() -> Option<winit_core::icon::Icon> {
+    let rgba = include_bytes!("../assets/icon-128.rgba").to_vec();
+    winit_core::icon::RgbaIcon::new(rgba, 128, 128).ok().map(Into::into)
+}
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    if let Some(code) = kyanite_core::log::supervise() {
+        std::process::exit(code);
+    }
+    kyanite_core::log::init();
+    kyanite_core::log::line(&format!(
+        "kyanite-browser {} {}",
+        env!("CARGO_PKG_VERSION"),
+        std::env::consts::ARCH
+    ));
+    kyanite_core::log::line(&format!(
+        "DISPLAY={} /dev/shm={}",
+        std::env::var("DISPLAY").unwrap_or_default(),
+        std::path::Path::new("/dev/shm").is_dir()
+    ));
+    // Script messages and errors also go to the log file.
+    kyanite_js::set_log(kyanite_core::log::line);
+    app::run(std::env::args().nth(1).unwrap_or_default())
+}

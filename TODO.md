@@ -5,3 +5,6 @@
 - Make google work
 
 - Add dev tools
+- Compile to x86_64
+
+- Language support for Chinesse and Russ
