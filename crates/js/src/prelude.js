@@ -170,6 +170,35 @@
 
   const toNode = (x) => (x instanceof Node ? x : document.createTextNode(String(x)));
 
+  // What the tree methods do. They call these and never each other: polyfills
+  // redefine one method in terms of another (`remove` with `removeChild`, say).
+  function insert(parent, child, ref) {
+    // A fragment hands over its children.
+    if (child instanceof DocumentFragment) {
+      for (const c of __children(child._h).map(wrap)) insert(parent, c, ref);
+      return child;
+    }
+    if (parent._h === undefined || child?._h === undefined)
+      throw new TypeError("insertBefore: not a node of this document");
+    const moved = child.isConnected ? customIn(child) : [];
+    const from = observers.size ? wrap(__parent(child._h)) : null;
+    __insert(parent._h, child._h, ref?._h ?? null);
+    if (from) mutated(from, { type: "childList", removedNodes: [child] });
+    if (observers.size) mutated(parent, { type: "childList", addedNodes: [child] });
+    disconnect(moved);
+    if (definitions.size && child.isConnected) connect(customIn(child));
+    if (child.localName === "script") startScript(child);
+    else if (child.localName === "link") startLink(child);
+    return child;
+  }
+  function detach(node) {
+    const leaving = customIn(node);
+    const from = observers.size ? node.parentNode : null;
+    __remove(node._h);
+    if (from) mutated(from, { type: "childList", removedNodes: [node] });
+    disconnect(leaving);
+  }
+
   class Node extends EventTarget {
     constructor(h) { super(); this._h = h; this._key = h; }
     get ownerDocument() { return document; }
@@ -201,40 +230,17 @@
       return false;
     }
     getRootNode() { return this.isConnected ? document : this; }
-    insertBefore(child, ref) {
-      // A fragment hands over its children.
-      if (child instanceof DocumentFragment) for (const c of child.childNodes) this.insertBefore(c, ref);
-      else {
-        if (this._h === undefined || child?._h === undefined)
-          throw new TypeError("insertBefore: not a node of this document");
-        const moved = child.isConnected ? customIn(child) : [];
-        const from = observers.size ? child.parentNode : null;
-        __insert(this._h, child._h, ref?._h ?? null);
-        if (from) mutated(from, { type: "childList", removedNodes: [child] });
-        if (observers.size) mutated(this, { type: "childList", addedNodes: [child] });
-        disconnect(moved);
-        if (definitions.size && child.isConnected) connect(customIn(child));
-        if (child.localName === "script") startScript(child);
-        else if (child.localName === "link") startLink(child);
-      }
-      return child;
-    }
-    appendChild(child) { return this.insertBefore(child, null); }
-    removeChild(child) { child.remove(); return child; }
-    replaceChild(child, old) { this.insertBefore(child, old); old.remove(); return old; }
-    remove() {
-      const leaving = customIn(this);
-      const from = observers.size ? this.parentNode : null;
-      __remove(this._h);
-      if (from) mutated(from, { type: "childList", removedNodes: [this] });
-      disconnect(leaving);
-    }
-    before(...items) { const p = this.parentNode; items.forEach((i) => p?.insertBefore(toNode(i), this)); }
+    insertBefore(child, ref) { return insert(this, child, ref); }
+    appendChild(child) { return insert(this, child, null); }
+    removeChild(child) { detach(child); return child; }
+    replaceChild(child, old) { insert(this, child, old); if (old !== child) detach(old); return old; }
+    remove() { detach(this); }
+    before(...items) { const p = this.parentNode; if (p) items.forEach((i) => insert(p, toNode(i), this)); }
     after(...items) {
       const p = this.parentNode, next = this.nextSibling;
-      items.forEach((i) => p?.insertBefore(toNode(i), next));
+      if (p) items.forEach((i) => insert(p, toNode(i), next));
     }
-    replaceWith(...items) { this.before(...items); this.remove(); }
+    replaceWith(...items) { this.before(...items); detach(this); }
     cloneNode(deep) { return wrap(__clone(this._h, !!deep)); }
     normalize() {}
     compareDocumentPosition(other) {
@@ -274,9 +280,12 @@
     querySelector(s) { return wrap(__query(this._h, String(s))[0] ?? null); },
     getElementsByTagName(t) { return this.querySelectorAll(t); },
     getElementsByClassName(c) { return this.querySelectorAll("." + String(c).trim().split(/\s+/).join(".")); },
-    append(...items) { items.forEach((i) => this.appendChild(toNode(i))); },
-    prepend(...items) { const first = this.firstChild; items.forEach((i) => this.insertBefore(toNode(i), first)); },
-    replaceChildren(...items) { this.childNodes.forEach((c) => c.remove()); this.append(...items); },
+    append(...items) { items.forEach((i) => insert(this, toNode(i), null)); },
+    prepend(...items) { const first = this.firstChild; items.forEach((i) => insert(this, toNode(i), first)); },
+    replaceChildren(...items) {
+      this.childNodes.forEach(detach);
+      items.forEach((i) => insert(this, toNode(i), null));
+    },
   };
   const elementChildren = {
     children: { get() { return this.childNodes.filter((n) => n.nodeType === 1); }, configurable: true },
@@ -488,6 +497,42 @@
   }
   Object.assign(Element.prototype, queries);
   Object.defineProperties(Element.prototype, elementChildren);
+  // Own members of these two, as in browsers: polyfills look with `hasOwnProperty`.
+  for (const proto of [CharacterData.prototype, Element.prototype])
+    for (const name of ["remove", "before", "after", "replaceWith"])
+      Object.defineProperty(proto, name, Object.getOwnPropertyDescriptor(Node.prototype, name));
+
+  // Shadow trees exist for scripts to fill, but are not drawn yet: the page
+  // shows what is in the element itself.
+  const shadows = new WeakMap();
+  Element.prototype.attachShadow = function attachShadow(init) {
+    if (shadows.has(this)) throw new g.DOMException("Shadow root already there", "NotSupportedError");
+    const h = __create("kyanite-fragment", "");
+    const root = new g.ShadowRoot(h);
+    nodes.set(h, root);
+    const host = this;
+    Object.defineProperties(root, {
+      host: { value: host }, mode: { value: init?.mode === "closed" ? "closed" : "open" },
+      innerHTML: { get: () => __getHtml(h), set: (v) => __setHtml(h, String(v)), configurable: true },
+    });
+    root.adoptedStyleSheets = [];
+    root.getElementById = (id) => root.querySelectorAll("[id]").find((e) => e.id === String(id)) ?? null;
+    shadows.set(this, root);
+    return root;
+  };
+  Object.defineProperty(Element.prototype, "shadowRoot", {
+    configurable: true,
+    get() { const root = shadows.get(this); return root?.mode === "open" ? root : null; },
+  });
+  Element.prototype.attachInternals = function attachInternals() {
+    const host = this;
+    return {
+      get shadowRoot() { return shadows.get(host) ?? null; },
+      get form() { return host.closest("form"); },
+      states: new Set(), labels: [], willValidate: true, validity: { valid: true }, validationMessage: "",
+      setFormValue() {}, setValidity() {}, checkValidity: () => true, reportValidity: () => true,
+    };
+  };
 
   // Attributes that are reflected as properties.
   const reflect = (proto, prop, attr) => Object.defineProperty(proto, prop, {
@@ -550,6 +595,8 @@
     ["HTMLParagraphElement", ["p"]], ["HTMLTableElement", ["table"]], ["HTMLBodyElement", ["body"]],
     ["HTMLHeadElement", ["head"]], ["HTMLHtmlElement", ["html"]], ["HTMLTemplateElement", ["template"]],
     ["HTMLDialogElement", ["dialog"]], ["HTMLSlotElement", ["slot"]], ["HTMLMetaElement", ["meta"]],
+    ["HTMLTableSectionElement", ["thead", "tbody", "tfoot"]], ["HTMLTableRowElement", ["tr"]],
+    ["HTMLTableCellElement", ["td", "th"]],
   ]) define(name, tags);
   // Custom elements. `HTMLElement` shares the prototype of `Element`, so that
   // every element is an instance of it, and is what custom classes extend: its

@@ -658,3 +658,34 @@ fn content_security_policy_stops_text_becoming_code() {
     js.run("t2", "document.querySelector('p').textContent = out.join(' ');");
     assert_eq!(text(&doc, "p"), "EvalError EvalError EvalError true undefined SecurityError nonce");
 }
+
+#[test]
+fn tables_are_built_by_script() {
+    let (doc, js) = page("<p></p>");
+    let out = result_of(&js, &doc, "
+        const t = document.createElement('table');
+        const row = t.insertRow(-1);
+        row.insertCell(-1).textContent = 'b';
+        row.insertCell(0).textContent = 'a';
+        t.insertRow(0).insertCell().textContent = 'z';
+        out([t.outerHTML, row.rowIndex, row.cells.length, t.rows.length]);
+    ");
+    assert_eq!(out, "<table><tbody><tr><td>z</td></tr><tr><td>a</td><td>b</td></tr></tbody></table>,1,2,2");
+}
+
+#[test]
+fn polyfills_may_redefine_one_tree_method_with_another() {
+    let (doc, js) = page("<p></p><div><b></b><i></i></div>");
+    let out = result_of(&js, &doc, "
+        const removeChild = Node.prototype.removeChild;
+        const parent = Object.getOwnPropertyDescriptor(Node.prototype, 'parentNode').get;
+        Element.prototype.remove = function () { const p = parent.call(this); p && removeChild.call(p, this); };
+        const d = document.querySelector('div');
+        d.removeChild(d.firstChild);
+        d.firstChild.remove();
+        const root = d.attachShadow({ mode: 'open' });
+        root.innerHTML = '<slot></slot>';
+        out([d.children.length, d.shadowRoot === root, root.host === d, root.querySelector('slot').localName]);
+    ");
+    assert_eq!(out, "0,true,true,slot");
+}

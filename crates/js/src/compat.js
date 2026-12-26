@@ -436,4 +436,116 @@
       });
     }
   };
+  // ---- tables, forms and other per-tag members -----------------------------
+  const P = (name) => g[name].prototype;
+  const kids = (node, ...tags) => node.children.filter((c) => tags.includes(c.localName));
+  // Rows in the order they are shown: head, bodies and loose rows, foot.
+  const rowsOf = (table) => {
+    if (table.localName !== "table") return kids(table, "tr");
+    const inside = (tag) => kids(table, tag).flatMap((s) => kids(s, "tr"));
+    const middle = table.children.flatMap((c) =>
+      c.localName === "tr" ? [c] : c.localName === "tbody" ? kids(c, "tr") : []);
+    return [...inside("thead"), ...middle, ...inside("tfoot")];
+  };
+  // `insertRow` and `insertCell`: -1, or nothing, is at the end.
+  const insertAt = (parent, list, index, tag) => {
+    if (index < -1 || index > list.length) throw new g.DOMException("Index out of range", "IndexSizeError");
+    const made = document.createElement(tag);
+    if (index === -1 || index === list.length) (list.at(-1)?.parentNode ?? parent).appendChild(made);
+    else list[index].before(made);
+    return made;
+  };
+  const remove = (list, index) => (index === -1 ? list.at(-1) : list[index])?.remove();
+  const section = P("HTMLTableSectionElement");
+  for (const proto of [P("HTMLTableElement"), section]) {
+    getter(proto, "rows", function () { return rowsOf(this); });
+    add(proto, {
+      insertRow(index = -1) {
+        const rows = rowsOf(this);
+        let parent = this;
+        if (this.localName === "table" && !rows.length)
+          parent = kids(this, "tbody").at(-1) ?? this.appendChild(document.createElement("tbody"));
+        return insertAt(parent, rows, index, "tr");
+      },
+      deleteRow(index) { remove(rowsOf(this), index); },
+    });
+  }
+  const table = P("HTMLTableElement");
+  getter(table, "tBodies", function () { return kids(this, "tbody"); });
+  for (const [prop, tag, create, drop] of [["caption", "caption", "createCaption", "deleteCaption"],
+      ["tHead", "thead", "createTHead", "deleteTHead"], ["tFoot", "tfoot", "createTFoot", "deleteTFoot"]]) {
+    getter(table, prop, function () { return kids(this, tag)[0] ?? null; },
+           function (v) { kids(this, tag)[0]?.remove(); if (v) this.prepend(v); });
+    add(table, {
+      [create]() {
+        const found = kids(this, tag)[0];
+        if (found) return found;
+        const made = document.createElement(tag);
+        if (tag === "tfoot") this.appendChild(made);
+        else this.prepend(made);
+        return made;
+      },
+      [drop]() { kids(this, tag)[0]?.remove(); },
+    });
+  }
+  add(table, { createTBody() { return this.appendChild(document.createElement("tbody")); } });
+  const row = P("HTMLTableRowElement");
+  getter(row, "cells", function () { return kids(this, "td", "th"); });
+  getter(row, "sectionRowIndex", function () { return this.parentNode ? kids(this.parentNode, "tr").indexOf(this) : -1; });
+  getter(row, "rowIndex", function () {
+    let owner = this.parentNode;
+    if (owner && owner.localName !== "table") owner = owner.parentNode;
+    return owner ? rowsOf(owner).indexOf(this) : -1;
+  });
+  add(row, {
+    insertCell(index = -1) { return insertAt(this, this.cells, index, "td"); },
+    deleteCell(index) { remove(this.cells, index); },
+  });
+  const cell = P("HTMLTableCellElement");
+  getter(cell, "cellIndex", function () { return this.parentNode?.cells?.indexOf(this) ?? -1; });
+  for (const name of ["colSpan", "rowSpan"])
+    getter(cell, name, function () { return Number(this.getAttribute(name)) || 1; },
+           function (v) { this.setAttribute(name, v); });
+
+  getter(P("HTMLSelectElement"), "length", function () { return this.options.length; });
+  getter(P("HTMLFormElement"), "length", function () { return this.elements.length; });
+  const option = P("HTMLOptionElement");
+  getter(option, "text", function () { return this.textContent.trim(); }, function (v) { this.textContent = v; });
+  getter(option, "index", function () { return this.closest("select")?.options.indexOf(this) ?? 0; });
+  getter(option, "defaultSelected", function () { return this.hasAttribute("selected"); });
+  for (const name of ["HTMLScriptElement", "HTMLAnchorElement"])
+    getter(P(name), "text", function () { return this.textContent; }, function (v) { this.textContent = v; });
+  for (const name of ["HTMLInputElement", "HTMLTextAreaElement", "HTMLSelectElement", "HTMLButtonElement"]) {
+    const control = P(name);
+    getter(control, "form", function () { return this.closest("form"); });
+    getter(control, "labels", function () {
+      return document.querySelectorAll("label").filter((label) => label.control === this);
+    });
+    getter(control, "willValidate", function () { return !this.disabled; });
+    getter(control, "validity", () => ({ valid: true, valueMissing: false, typeMismatch: false,
+      patternMismatch: false, tooLong: false, tooShort: false, rangeUnderflow: false, rangeOverflow: false,
+      stepMismatch: false, badInput: false, customError: false }));
+  }
+  getter(P("HTMLLabelElement"), "control", function () {
+    const id = this.getAttribute("for");
+    return id ? document.getElementById(id) : this.querySelector("input,select,textarea,button");
+  });
+  // The caret is not known: report it at the end, where typing leaves it.
+  for (const name of ["HTMLInputElement", "HTMLTextAreaElement"])
+    for (const prop of ["selectionStart", "selectionEnd"])
+      getter(P(name), prop, function () { return String(this.value).length; });
+  const img = P("HTMLImageElement");
+  getter(img, "complete", () => true);
+  getter(img, "currentSrc", function () { return this.src; });
+  for (const name of ["naturalWidth", "naturalHeight"]) getter(img, name, () => 0);
+  add(img, { decode() { return Promise.resolve(); } });
+  add(Element.prototype, { scrollBy() {} });
+  getter(Element.prototype, "isContentEditable",
+         function () { const v = this.closest("[contenteditable]")?.getAttribute("contenteditable"); return v === "" || v === "true"; });
+  getter(Element.prototype, "contentEditable",
+         function () { return this.getAttribute("contenteditable") ?? "inherit"; },
+         function (v) { this.setAttribute("contenteditable", v); });
+  getter(Element.prototype, "draggable", function () { return this.getAttribute("draggable") === "true"; },
+         function (v) { this.setAttribute("draggable", String(!!v)); });
+
 })();
