@@ -10,6 +10,7 @@ pub mod hsts;
 pub mod log;
 pub mod net;
 pub mod passwords;
+pub mod replay;
 pub mod rtc;
 pub mod site;
 pub mod socket;

@@ -55,6 +55,13 @@ The desktop entry expects `kyanite-browser` to be in your `PATH`.
 
 Anything that is not a page is saved to `~/Downloads` (or `XDG_DOWNLOAD_DIR`) without overwriting.
 
+## Debugging a site
+
+`KYANITE_DUMP=1` keeps a copy of everything a page is made of in
+`~/.kyanite-browser-dump/`. `KYANITE_REPLAY=<one of its folders>` then answers
+every request from that copy, without network; the log lists what is missing.
+Dumps may hold private data.
+
 ## JavaScript
 
 Classic scripts and ES modules (with import maps), scripts added at run time, a DOM

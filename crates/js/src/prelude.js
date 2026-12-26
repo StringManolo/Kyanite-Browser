@@ -347,7 +347,18 @@
     removeAttributeNS(_, n) { this.removeAttribute(n); }
     hasAttributeNS(_, n) { return this.hasAttribute(n); }
     getAttributeNames() { return __attrNames(this._h); }
-    get attributes() { return this.getAttributeNames().map((name) => ({ name, value: this.getAttribute(name) })); }
+    get attributes() {
+      // An array that also answers like a NamedNodeMap.
+      const list = this.getAttributeNames().map((name) =>
+        ({ name, localName: name, nodeName: name, value: this.getAttribute(name), specified: true, ownerElement: this }));
+      const find = (name) => list.find((a) => a.name === String(name).toLowerCase() || a.name === String(name)) ?? null;
+      return Object.defineProperties(list, {
+        item: { value: (i) => list[i] ?? null },
+        getNamedItem: { value: find },
+        removeNamedItem: { value: (name) => { const a = find(name); this.removeAttribute(name); return a; } },
+        setNamedItem: { value: (a) => { this.setAttribute(a.name, a.value); return null; } },
+      });
+    }
     get innerHTML() { return __getHtml(this._h); }
     set innerHTML(v) {
       const leaving = this.childNodes.length && definitions.size ? customIn(this).filter((n) => n !== this) : [];
@@ -549,7 +560,7 @@
                               ["alt", "alt"], ["rel", "rel"], ["target", "target"], ["htmlFor", "for"],
                               ["placeholder", "placeholder"], ["lang", "lang"], ["dir", "dir"],
                               ["crossOrigin", "crossorigin"], ["integrity", "integrity"], ["media", "media"],
-                              ["content", "content"], ["role", "role"]])
+                              ["role", "role"]])
     reflect(Element.prototype, prop, attr);
   // URL attributes read back as absolute addresses.
   for (const attr of ["href", "src", "action"])
@@ -570,7 +581,6 @@
     configurable: true,
   });
   for (const attr of ["hidden", "disabled", "required", "multiple", "autofocus"]) flag(Element.prototype, attr);
-  flag(Element.prototype, "async"); flag(Element.prototype, "defer"); flag(Element.prototype, "open");
   flag(Element.prototype, "readonly", "readOnly");
 
   // One class per tag, so that `instanceof` and property descriptors behave.
@@ -596,8 +606,15 @@
     ["HTMLHeadElement", ["head"]], ["HTMLHtmlElement", ["html"]], ["HTMLTemplateElement", ["template"]],
     ["HTMLDialogElement", ["dialog"]], ["HTMLSlotElement", ["slot"]], ["HTMLMetaElement", ["meta"]],
     ["HTMLTableSectionElement", ["thead", "tbody", "tfoot"]], ["HTMLTableRowElement", ["tr"]],
-    ["HTMLTableCellElement", ["td", "th"]],
+    ["HTMLTableCellElement", ["td", "th"]], ["HTMLDetailsElement", ["details"]],
   ]) define(name, tags);
+  // Only on their own elements: on every element they would swallow the
+  // methods and fields that custom elements give these names (Polymer's `async`).
+  flag(g.HTMLScriptElement.prototype, "async");
+  flag(g.HTMLScriptElement.prototype, "defer");
+  flag(g.HTMLDialogElement.prototype, "open");
+  flag(g.HTMLDetailsElement.prototype, "open");
+  reflect(g.HTMLMetaElement.prototype, "content", "content");
   // Custom elements. `HTMLElement` shares the prototype of `Element`, so that
   // every element is an instance of it, and is what custom classes extend: its
   // constructor hands them the element being upgraded, or makes one.
@@ -1442,7 +1459,53 @@
     },
   });
   class Observer { observe() {} unobserve() {} disconnect() {} takeRecords() { return []; } }
-  g.ResizeObserver = g.PerformanceObserver = Observer;
+  g.PerformanceObserver = Observer;
+  // Nothing tells scripts about a new layout, so sizes are looked at again a
+  // few times, less and less often, after something starts being observed or
+  // while they keep changing.
+  const resizers = new Set();
+  const waits = [16, 100, 400, 1000, 3000, 8000];
+  let step = 0, sizeTimer = 0;
+  const lookAgain = () => {
+    clearTimeout(sizeTimer);
+    step = 0;
+    sizeTimer = setTimeout(checkSizes, waits[0]);
+  };
+  function checkSizes() {
+    let changed = false;
+    for (const observer of resizers) {
+      const entries = [];
+      for (const [target, last] of observer._sizes) {
+        const { width, height } = target.getBoundingClientRect();
+        if (last.width === width && last.height === height) continue;
+        observer._sizes.set(target, { width, height });
+        const box = [{ inlineSize: width, blockSize: height }];
+        const contentRect = { x: 0, y: 0, top: 0, left: 0, width, height, right: width, bottom: height };
+        entries.push({ target, contentRect, borderBoxSize: box, contentBoxSize: box, devicePixelContentBoxSize: box });
+      }
+      if (entries.length) {
+        changed = true;
+        safe(observer._callback, observer, entries, observer);
+      }
+    }
+    // A callback may have observed something new, and set its own timer.
+    clearTimeout(sizeTimer);
+    step = changed ? 0 : step + 1;
+    if (resizers.size && step < waits.length) sizeTimer = setTimeout(checkSizes, waits[step]);
+  }
+  g.ResizeObserver = class ResizeObserver {
+    constructor(callback) { this._callback = callback; this._sizes = new Map(); }
+    observe(target) {
+      this._sizes.set(target, { width: 0, height: 0 });
+      resizers.add(this);
+      lookAgain();
+    }
+    unobserve(target) {
+      this._sizes.delete(target);
+      if (!this._sizes.size) resizers.delete(this);
+    }
+    disconnect() { this._sizes.clear(); resizers.delete(this); }
+  };
   g.MutationObserver = g.WebKitMutationObserver = class MutationObserver {
     constructor(callback) { this._callback = callback; this._records = []; this._targets = new Map(); }
     observe(target, options = {}) {

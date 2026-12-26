@@ -160,6 +160,10 @@ impl Net {
         if let Some(hsts) = hsts {
             hsts.upgrade(&mut request.url);
         }
+        if crate::replay::active() {
+            let (mime, body) = crate::replay::answer(&request.url)?;
+            return Ok((request.url, mime.to_owned(), body.into()));
+        }
         let response = Self::send(client, request).await?;
         if let Some(hsts) = hsts {
             note(hsts, &response);
@@ -227,6 +231,11 @@ impl Net {
             let (url, body) = Self::bytes(&client, request).await?;
             let html = String::from_utf8_lossy(&body).into_owned();
             return Ok(Fetched::Page { url, html, csp: Vec::new() });
+        }
+        if crate::replay::active() {
+            let (_, body) = crate::replay::answer(&request.url)?;
+            let html = String::from_utf8_lossy(&body).into_owned();
+            return Ok(Fetched::Page { url: request.url, html, csp: Vec::new() });
         }
         let fragment = request.url.fragment().map(str::to_owned);
         let response = Self::send(&client, request).await?;
@@ -309,6 +318,14 @@ pub async fn script_request(
         };
     }
     hsts.upgrade(&mut url);
+    if crate::replay::active() {
+        return match crate::replay::answer(&url) {
+            Ok((mime, body)) => {
+                ScriptResponse { status: 200, body, headers: vec![("content-type".to_owned(), mime.to_owned())] }
+            }
+            Err(e) => refused(e),
+        };
+    }
     let mut request = client.request(method.parse().unwrap_or_default(), url).body(body);
     for (name, value) in headers {
         if !matches!(name.as_str(), "cookie" | "host" | "origin" | "referer" | "user-agent" | "content-length") {

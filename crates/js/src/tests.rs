@@ -689,3 +689,28 @@ fn polyfills_may_redefine_one_tree_method_with_another() {
     ");
     assert_eq!(out, "0,true,true,slot");
 }
+
+#[test]
+fn templates_and_custom_element_members() {
+    let (doc, js) = page("<p></p>");
+    js.run("t", "const t = document.createElement('template'); t.innerHTML = '<b>x</b><i>y</i>';
+        class A extends HTMLElement {} A.prototype.async = function () { return 'method'; };
+        customElements.define('x-a', A);
+        const a = document.createElement('x-a'); a.setAttribute('k', 'v');
+        const s = document.createElement('script'); s.async = true;
+        document.querySelector('p').textContent = [t.content.childNodes.length, t.childNodes.length,
+            typeof a.async === 'function' && a.async(), a.attributes.getNamedItem('k').value,
+            s.hasAttribute('async')].join()");
+    assert_eq!(text(&doc, "p"), "2,0,method,v,true");
+}
+
+#[test]
+fn resize_observers_hear_about_sizes() {
+    let (doc, js) = page("<div style='width:100px;height:20px'></div><p></p>");
+    doc.borrow_mut().resolve_frame(Default::default());
+    js.run("t", "new ResizeObserver((e) => document.querySelector('p').textContent = e[0].contentRect.width)
+        .observe(document.querySelector('div'))");
+    std::thread::sleep(js.next_timer().unwrap());
+    js.run_timers();
+    assert_eq!(text(&doc, "p"), "100");
+}

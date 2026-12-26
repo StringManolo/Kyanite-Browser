@@ -609,7 +609,13 @@ impl Engine {
                 // Detach the old children instead of letting Blitz free them: an
                 // event in flight or a script may still refer to them, and Blitz
                 // panics on a freed node.
-                let into = d.mutate().try_template_contents(id);
+                // A template keeps its markup apart, in `content`, even when
+                // nothing has asked for it yet.
+                let template = d
+                    .get_node(id)
+                    .and_then(|x| x.element_data())
+                    .is_some_and(|e| &*e.name.local == "template");
+                let into = template.then(|| d.mutate().template_contents(id));
                 let old = d.get_node(into.unwrap_or(id)).map(|x| x.children.clone()).unwrap_or_default();
                 let mut m = d.mutate();
                 for child in old {
