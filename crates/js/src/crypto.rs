@@ -8,8 +8,12 @@ use p256::ecdsa::{Signature, SigningKey, VerifyingKey};
 use p256::elliptic_curve::sec1::ToEncodedPoint;
 use p256::pkcs8::{DecodePrivateKey, DecodePublicKey, EncodePrivateKey, EncodePublicKey};
 use p256::{PublicKey, SecretKey};
+use aes_gcm::aead::consts::{U12, U16};
+use aes_gcm::aead::{Aead, KeyInit, Payload};
+use aes_gcm::aes::{Aes128, Aes256};
+use aes_gcm::AesGcm;
 use ring::rand::{SecureRandom, SystemRandom};
-use ring::{aead, digest, hmac, pbkdf2};
+use ring::{digest, hmac, pbkdf2};
 use rquickjs::{Ctx, Exception, TypedArray};
 
 fn digest_of(hash: &str) -> Option<&'static digest::Algorithm> {
@@ -52,22 +56,23 @@ fn public_bytes(key: &PublicKey) -> Vec<u8> {
     key.to_encoded_point(false).as_bytes().to_vec()
 }
 
+/// AES-GCM with the 12 byte IV everyone recommends, or the 16 byte one that
+/// some libraries use. ring only takes the first.
 fn aes(key: &[u8], iv: &[u8], data: &[u8], aad: &[u8], encrypt: bool) -> Option<Vec<u8>> {
-    let algorithm = match key.len() {
-        16 => &aead::AES_128_GCM,
-        32 => &aead::AES_256_GCM,
-        _ => return None,
-    };
-    let key = aead::LessSafeKey::new(aead::UnboundKey::new(algorithm, key).ok()?);
-    let nonce = aead::Nonce::try_assume_unique_for_key(iv).ok()?;
-    let mut buffer = data.to_vec();
-    if encrypt {
-        key.seal_in_place_append_tag(nonce, aead::Aad::from(aad), &mut buffer).ok()?;
-    } else {
-        let length = key.open_in_place(nonce, aead::Aad::from(aad), &mut buffer).ok()?.len();
-        buffer.truncate(length);
+    match (key.len(), iv.len()) {
+        (16, 12) => gcm::<AesGcm<Aes128, U12>>(key, iv, data, aad, encrypt),
+        (32, 12) => gcm::<AesGcm<Aes256, U12>>(key, iv, data, aad, encrypt),
+        (16, 16) => gcm::<AesGcm<Aes128, U16>>(key, iv, data, aad, encrypt),
+        (32, 16) => gcm::<AesGcm<Aes256, U16>>(key, iv, data, aad, encrypt),
+        _ => None,
     }
-    Some(buffer)
+}
+
+fn gcm<C: KeyInit + Aead>(key: &[u8], iv: &[u8], data: &[u8], aad: &[u8], encrypt: bool) -> Option<Vec<u8>> {
+    let cipher = C::new_from_slice(key).ok()?;
+    let nonce = iv.try_into().ok()?;
+    let payload = Payload { msg: data, aad };
+    if encrypt { cipher.encrypt(nonce, payload).ok() } else { cipher.decrypt(nonce, payload).ok() }
 }
 
 fn hkdf(hash: &str, secret: &[u8], salt: &[u8], info: &[u8], length: usize) -> Option<Vec<u8>> {

@@ -170,7 +170,8 @@
     if (algorithm.tagLength !== undefined && algorithm.tagLength !== 128)
       throw failure("NotSupportedError", "Only 128 bit tags are supported");
     const iv = bytes(algorithm.iv);
-    if (iv.length !== 12) throw failure("NotSupportedError", "Only 12 byte IVs are supported");
+    if (iv.length !== 12 && iv.length !== 16)
+      throw failure("NotSupportedError", "Only 12 and 16 byte IVs are supported");
     return native(encrypting ? "aes-encrypt" : "aes-decrypt", "", read(key, "AES-GCM", encrypting ? "encrypt" : "decrypt"),
                   iv, bytes(data), bytes(algorithm.additionalData ?? EMPTY)).buffer;
   };
@@ -850,35 +851,284 @@
   };
 
   // ---- WebRTC --------------------------------------------------------------
-  // Not supported: connections are refused, so that pages can say so.
-  const unsupported = () => Promise.reject(failure("NotSupportedError", "WebRTC is not supported yet"));
-  class DataChannel extends g.EventTarget {
-    constructor(label) {
-      super();
-      Object.assign(this, { label, readyState: "connecting", binaryType: "arraybuffer", bufferedAmount: 0 });
-    }
-    send() { throw failure("InvalidStateError", "The channel is not open"); }
-    close() { this.readyState = "closed"; }
+  // Data channels only. The transport is native: orders go out through __rtc,
+  // news come back to __rtcEvent.
+  const peers = new Map();  // id -> RTCPeerConnection
+  let peerId = 0, channelId = 0, askId = 0;
+  const order = (pc, command, data = "", binary = false) => __rtc(pc._id, JSON.stringify(command), data, binary);
+  const emit = (target, type, extra) => target.dispatchEvent(Object.assign(new g.Event(type), extra));
+
+  class RTCSessionDescription {
+    constructor(init = {}) { this.type = init.type; this.sdp = init.sdp ?? ""; }
+    toJSON() { return { type: this.type, sdp: this.sdp }; }
   }
-  g.RTCPeerConnection = class RTCPeerConnection extends g.EventTarget {
-    constructor() {
-      super();
-      Object.assign(this, { connectionState: "new", iceConnectionState: "new", iceGatheringState: "new",
-                            signalingState: "stable", localDescription: null, remoteDescription: null });
+  class RTCIceCandidate {
+    constructor(init = {}) {
+      this.candidate = init.candidate ?? "";
+      this.sdpMid = init.sdpMid ?? null;
+      this.sdpMLineIndex = init.sdpMLineIndex ?? null;
     }
-    createDataChannel(label) { return new DataChannel(label); }
-    createOffer() { return unsupported(); }
-    createAnswer() { return unsupported(); }
-    setLocalDescription() { return unsupported(); }
-    setRemoteDescription() { return unsupported(); }
-    addIceCandidate() { return Promise.resolve(); }
-    getStats() { return Promise.resolve(new Map()); }
+    toJSON() { return { candidate: this.candidate, sdpMid: this.sdpMid, sdpMLineIndex: this.sdpMLineIndex }; }
+  }
+
+  class RTCDataChannel extends g.EventTarget {
+    constructor(pc, label, options = {}) {
+      super();
+      Object.assign(this, {
+        label: String(label), ordered: options.ordered ?? true, protocol: String(options.protocol ?? ""),
+        negotiated: !!options.negotiated, id: options.negotiated ? options.id : null,
+        maxRetransmits: options.maxRetransmits ?? null, maxPacketLifeTime: options.maxPacketLifeTime ?? null,
+        readyState: "connecting", binaryType: "arraybuffer", bufferedAmount: 0, bufferedAmountLowThreshold: 0,
+        onopen: null, onmessage: null, onerror: null, onclose: null, onbufferedamountlow: null, onclosing: null,
+      });
+      this._pc = pc;
+    }
+    send(data) {
+      if (this.readyState !== "open") throw failure("InvalidStateError", "The channel is not open");
+      const binary = typeof data !== "string";
+      const raw = !binary ? new TextEncoder().encode(data) : data instanceof Blob ? data._bytes : bytes(data);
+      if (raw.length > 262144) throw failure("TypeError", "The message is too large");
+      this.bufferedAmount += raw.length;
+      order(this._pc, { op: "send", ch: this._ch, binary }, binary ? toBase64(raw) : data, binary);
+    }
+    close() {
+      if (this.readyState === "closing" || this.readyState === "closed") return;
+      this.readyState = "closing";
+      order(this._pc, { op: "closeChannel", ch: this._ch });
+    }
+  }
+
+  class RTCPeerConnection extends g.EventTarget {
+    constructor(configuration = {}) {
+      super();
+      Object.assign(this, {
+        connectionState: "new", iceConnectionState: "new", iceGatheringState: "new", signalingState: "stable",
+        localDescription: null, remoteDescription: null, canTrickleIceCandidates: null,
+        onnegotiationneeded: null, onicecandidate: null, onicegatheringstatechange: null,
+        oniceconnectionstatechange: null, onconnectionstatechange: null, onsignalingstatechange: null,
+        ondatachannel: null, ontrack: null,
+      });
+      this._id = ++peerId;
+      this._channels = new Map();  // number -> RTCDataChannel
+      this._asked = new Map();     // token -> [resolve, reject]
+      this._configuration = configuration;
+      this._candidates = [];
+      this._stats = { local: "", remote: "", localType: "host", sent: 0, received: 0 };
+      this.sctp = { maxMessageSize: 262144, state: "connecting" };
+      peers.set(this._id, this);
+      const iceServers = [configuration.iceServers ?? []].flat().flatMap((s) => [s.urls ?? s.url ?? []].flat());
+      order(this, { op: "create", iceServers: iceServers.map(String) });
+    }
+    getConfiguration() { return this._configuration; }
+    setConfiguration(configuration) { this._configuration = configuration; }
+    _closed() { return this.signalingState === "closed"; }
+    _ask(command) {
+      if (this._closed()) return Promise.reject(failure("InvalidStateError", "The connection is closed"));
+      return new Promise((resolve, reject) => {
+        this._asked.set(++askId, [resolve, reject]);
+        order(this, { ...command, token: askId });
+      });
+    }
+    _state(name, value) {
+      if (this[name] === value) return;
+      this[name] = value;
+      emit(this, name.toLowerCase() + "change");
+    }
+    createDataChannel(label, options) {
+      if (this._closed()) throw failure("InvalidStateError", "The connection is closed");
+      const channel = new RTCDataChannel(this, label, options);
+      channel._ch = ++channelId;
+      const first = this._channels.size === 0;
+      this._channels.set(channel._ch, channel);
+      order(this, {
+        op: "channel", ch: channel._ch, label: channel.label, ordered: channel.ordered, protocol: channel.protocol,
+        maxRetransmits: channel.maxRetransmits, maxPacketLifeTime: channel.maxPacketLifeTime,
+        negotiated: channel.negotiated ? channel.id : null,
+      });
+      if (first && !this.localDescription)
+        setTimeout(() => {
+          if (this.signalingState === "stable" && !this.localDescription) emit(this, "negotiationneeded");
+        }, 0);
+      return channel;
+    }
+    async createOffer() {
+      const { sdp } = await this._ask({ op: "offer" });
+      return { type: "offer", sdp };
+    }
+    async createAnswer() {
+      if (this.signalingState !== "have-remote-offer" || !this._answer)
+        throw failure("InvalidStateError", "There is no offer to answer");
+      return { type: "answer", sdp: this._answer };
+    }
+    async setLocalDescription(description) {
+      const type = description?.type ?? (this.signalingState === "have-remote-offer" ? "answer" : "offer");
+      if (type === "rollback") {
+        order(this, { op: "rollback" });
+        this.localDescription = null;
+        this._state("signalingState", "stable");
+        return;
+      }
+      if (!description?.sdp) description = type === "answer" ? await this.createAnswer() : await this.createOffer();
+      if (this._closed()) throw failure("InvalidStateError", "The connection is closed");
+      this.localDescription = new RTCSessionDescription(description);
+      this._state("signalingState", type === "offer" ? "have-local-offer" : "stable");
+      if (this.iceGatheringState === "new") setTimeout(() => this._gathered(), 0);
+    }
+    // Candidates were collected before the description was made.
+    _gathered() {
+      if (this._closed() || this.iceGatheringState !== "new") return;
+      this._state("iceGatheringState", "gathering");
+      const mid = /a=mid:(\S+)/.exec(this.localDescription?.sdp ?? "")?.[1] ?? "0";
+      for (const candidate of this._candidates) {
+        const line = candidate.replace(/^a=/, "").trim();
+        emit(this, "icecandidate", {
+          candidate: new RTCIceCandidate({ candidate: line, sdpMid: mid, sdpMLineIndex: 0 }),
+        });
+      }
+      this._state("iceGatheringState", "complete");
+      emit(this, "icecandidate", { candidate: null });
+    }
+    async setRemoteDescription(description) {
+      const type = description?.type;
+      if (type === "rollback") {
+        this.remoteDescription = null;
+        this._state("signalingState", "stable");
+        return;
+      }
+      if (type === "offer") {
+        const { sdp } = await this._ask({ op: "answer", sdp: String(description.sdp) });
+        this._answer = sdp;
+        this.remoteDescription = new RTCSessionDescription(description);
+        this.canTrickleIceCandidates = /a=ice-options:.*trickle/.test(description.sdp);
+        this._state("signalingState", "have-remote-offer");
+      } else {
+        if (this.signalingState !== "have-local-offer")
+          throw failure("InvalidStateError", "No offer was made");
+        await this._ask({ op: "accept", sdp: String(description.sdp) });
+        this.remoteDescription = new RTCSessionDescription(description);
+        this.canTrickleIceCandidates = /a=ice-options:.*trickle/.test(description.sdp);
+        this._state("signalingState", "stable");
+      }
+    }
+    addIceCandidate(candidate) {
+      if (candidate?.candidate && !this._closed())
+        order(this, { op: "candidate", candidate: String(candidate.candidate) });
+      return Promise.resolve();
+    }
+    getStats() {
+      const s = this._stats;
+      return Promise.resolve(new Map([
+        ["T", { id: "T", type: "transport", bytesSent: s.sent, bytesReceived: s.received, selectedCandidatePairId: "P" }],
+        ["L", { id: "L", type: "local-candidate", address: s.local, candidateType: s.localType, protocol: "udp" }],
+        ["R", { id: "R", type: "remote-candidate", address: s.remote, candidateType: "host", protocol: "udp" }],
+        ["P", { id: "P", type: "candidate-pair", localCandidateId: "L", remoteCandidateId: "R",
+                state: this.connectionState === "connected" ? "succeeded" : "in-progress",
+                nominated: this.connectionState === "connected", bytesSent: s.sent, bytesReceived: s.received }],
+      ]));
+    }
     getSenders() { return []; }
     getReceivers() { return []; }
-    addTrack() {}
+    getTransceivers() { return []; }
+    addTrack() { throw failure("NotSupportedError", "Audio and video are not supported"); }
+    addTransceiver() { throw failure("NotSupportedError", "Audio and video are not supported"); }
+    removeTrack() {}
     restartIce() {}
-    close() { this.connectionState = this.signalingState = "closed"; }
-  };
+    close() {
+      if (this._closed()) return;
+      this.signalingState = this.connectionState = this.iceConnectionState = this.sctp.state = "closed";
+      for (const channel of this._channels.values()) channel.readyState = "closed";
+      for (const [, reject] of this._asked.values()) reject(failure("InvalidStateError", "The connection is closed"));
+      this._asked.clear();
+      order(this, { op: "close" });
+    }
+    _channelClosed(channel) {
+      this._channels.delete(channel._ch);
+      if (channel.readyState === "closed") return;
+      channel.readyState = "closed";
+      emit(channel, "close");
+    }
+    _news(news, data) {
+      const channel = this._channels.get(news.ch);
+      const asked = this._asked.get(news.token);
+      this._asked.delete(news.token);
+      switch (news.ev) {
+        case "sdp":
+          this._candidates = news.candidates;
+          asked?.[0](news);
+          break;
+        case "ok": asked?.[0](news); break;
+        case "error":
+          console.warn("WebRTC: " + news.message);
+          asked?.[1](failure("OperationError", news.message));
+          break;
+        case "ice":
+          this._state("iceConnectionState", news.state);
+          if (news.state === "disconnected") this._state("connectionState", "disconnected");
+          else if (this._up && news.state !== "checking") this._state("connectionState", "connected");
+          else if (news.state === "checking") this._state("connectionState", "connecting");
+          break;
+        case "connected":
+          this._up = true;
+          this.sctp.state = "connected";
+          Object.assign(this._stats, { local: news.local, localType: news.localType, remote: news.remote });
+          if (this.iceConnectionState !== "completed") this._state("iceConnectionState", "connected");
+          this._state("connectionState", "connected");
+          break;
+        case "open": {
+          let opened = channel;
+          if (news.remote) {
+            opened = new RTCDataChannel(this, news.label, { ordered: news.ordered, protocol: news.protocol });
+            opened._ch = news.ch;
+            this._channels.set(news.ch, opened);
+          }
+          if (!opened || opened.readyState !== "connecting") break;
+          opened.id = news.id;
+          opened.readyState = "open";
+          if (news.remote) emit(this, "datachannel", { channel: opened });
+          emit(opened, "open");
+          break;
+        }
+        case "message": {
+          if (channel?.readyState !== "open") break;
+          this._stats.received += data.length;
+          const value = !news.binary ? new TextDecoder().decode(data)
+            : channel.binaryType === "blob" ? new Blob([data]) : data.buffer;
+          channel.dispatchEvent(new g.MessageEvent("message", { data: value }));
+          break;
+        }
+        case "sent": {
+          if (!channel) break;
+          this._stats.sent += news.bytes;
+          const before = channel.bufferedAmount;
+          channel.bufferedAmount = Math.max(0, before - news.bytes);
+          if (before > channel.bufferedAmountLowThreshold && channel.bufferedAmount <= channel.bufferedAmountLowThreshold)
+            emit(channel, "bufferedamountlow");
+          break;
+        }
+        case "closed":
+          if (channel) this._channelClosed(channel);
+          break;
+        case "failed":
+          console.warn("WebRTC: " + news.message);
+          this._state("iceConnectionState", "failed");
+          this._state("connectionState", "failed");
+          break;
+        case "shut":
+          peers.delete(this._id);
+          if (this._closed()) break;
+          // The other side ended it.
+          for (const open of [...this._channels.values()]) this._channelClosed(open);
+          if (this.connectionState !== "failed") this._state("connectionState", "closed");
+          break;
+        case "log": console.warn("WebRTC: " + news.message); break;
+      }
+    }
+  }
+  g.RTCPeerConnection = g.webkitRTCPeerConnection = RTCPeerConnection;
+  g.RTCSessionDescription = RTCSessionDescription;
+  g.RTCIceCandidate = RTCIceCandidate;
+  g.RTCDataChannel = RTCDataChannel;
+  g.__rtcEvent = (id, news, data) => peers.get(id)?._news(JSON.parse(news), fromBase64(data));
 
   // ---- files -----------------------------------------------------------------
   class Blob {
@@ -1134,7 +1384,8 @@
     g.__setFetchIds(firstFetch);
     socketId = firstFetch;
     for (const gone of ["window", "document", "parent", "top", "frames", "Window", "alert", "confirm", "prompt",
-                        "localStorage", "sessionStorage", "Worker", "__afterTurn"])
+                        "localStorage", "sessionStorage", "Worker", "__afterTurn",
+                        "RTCPeerConnection", "webkitRTCPeerConnection"])
       delete g[gone];
     g.name = name;
     g.onmessage = g.onerror = null;

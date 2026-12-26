@@ -61,9 +61,9 @@ Classic scripts and ES modules (with import maps), scripts added at run time, a 
 large enough for React 18, custom elements, events, timers, `URL`, `fetch`,
 `XMLHttpRequest` and history. Also:
 
-- Web Crypto: SHA, HMAC, AES-GCM (12-byte IV), PBKDF2, HKDF, ECDH and ECDSA on P-256
+- Web Crypto: SHA, HMAC, AES-GCM (12 or 16 byte IV), PBKDF2, HKDF, ECDH and ECDSA on P-256
 - `localStorage`, `sessionStorage` and `indexedDB`, kept per site
-- Web Workers, WebAssembly and WebSocket
+- Web Workers, WebAssembly, WebSocket and WebRTC data channels
 - dialogs, forms and drop-down lists (lists need JavaScript on the page)
 
 `fetch` and `XMLHttpRequest` reach other origins only when they allow it, without
@@ -72,9 +72,14 @@ cookies. `document.cookie` uses the same cookie jar as the network.
 `Intl` covers English and Spanish only. Frames are not loaded (an empty one has a
 blank document) and a 2D canvas accepts drawing calls but paints nothing.
 
-Missing: WebRTC, WebGL, video, shadow DOM, service workers, CORS
+WebRTC carries data channels only: no audio or video, and no TURN relay, so two
+devices behind strict NATs (some mobile networks) cannot reach each other. WebRTC
+talks directly over UDP and shows sites your network address; with a proxy set it
+is switched off.
+
+Missing: WebGL, video, shadow DOM, service workers, CORS
 preflight, binary `fetch` bodies, file pickers, RSA and AES-CBC. Sites such as
-YouTube will not work, and chats that connect peers to peers cannot connect.
+YouTube will not work.
 Script errors are written to the log with the code around the failing spot.
 
 ## If it closes or a page looks blank

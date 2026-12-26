@@ -13,3 +13,7 @@ strip = "debuginfo"
 # Emoji and flags from the colour emoji font first. See vendor/README.md.
 parley = { path = "vendor/parley" }
 blitz-dom = { path = "vendor/blitz-dom" }
+# WebRTC without aws-lc. See vendor/README.md.
+str0m-rust-crypto = { path = "vendor/str0m-rust-crypto" }
+# A fix in QuickJS modules. See vendor/README.md.
+rquickjs-sys = { path = "vendor/rquickjs-sys" }

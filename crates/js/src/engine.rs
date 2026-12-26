@@ -105,6 +105,9 @@ pub enum Action {
     Go(i32),
     /// Something for the `WebSocket` that scripts know as `id`.
     Socket { id: u32, command: SocketCommand },
+    /// Something for the `RTCPeerConnection` that scripts know as `id`: an
+    /// order in JSON and the bytes of a message.
+    Peer { id: u32, command: String, data: Vec<u8> },
     /// `cors` marks another origin, which has to allow the answer to be read.
     Fetch { id: u32, url: Url, method: String, body: String, headers: Vec<(String, String)>, cors: bool },
 }
@@ -841,6 +844,11 @@ impl Engine {
             actions.borrow_mut().push(Action::Socket { id, command });
         });
         let actions = self.actions.clone();
+        native!("__rtc", move |id: u32, command: String, data: String, binary: bool| {
+            let data = if binary { crate::base64::decode(&data).unwrap_or_default() } else { data.into_bytes() };
+            actions.borrow_mut().push(Action::Peer { id, command, data });
+        });
+        let actions = self.actions.clone();
         native!("__wsClose", move |id: u32, code: u16, reason: String| {
             actions.borrow_mut().push(Action::Socket { id, command: SocketCommand::Close { code, reason } });
         });
@@ -1113,6 +1121,15 @@ impl Engine {
         self.turn::<()>("socket", |ctx| {
             ctx.globals().get::<_, Function>("__wsEvent")?.call((id, kind, data, binary, code))
         });
+    }
+
+    /// News of an `RTCPeerConnection`. Workers have none.
+    pub fn peer(&self, id: u32, news: &str, data: &[u8]) {
+        let context = self.context.clone();
+        self.turn_in::<()>(&context, "peer connection", |ctx| {
+            ctx.globals().get::<_, Function>("__rtcEvent")?.call((id, news, crate::base64::encode(data)))
+        });
+        self.pump();
     }
 
     pub fn take_actions(&self) -> Vec<Action> {

@@ -518,3 +518,50 @@ fn dialogs_answer_scripts() {
     let out = result_of(&js, &doc, "out([confirm('?'), prompt('?', 'ana'), alert('!')])");
     assert_eq!(out, "false,ana,");
 }
+
+#[test]
+fn aes_gcm_takes_a_16_byte_iv() {
+    let (doc, js) = page("<p></p>");
+    // The expected bytes come from OpenSSL: trystero encrypts its signalling like this.
+    let out = result_of(&js, &doc, "
+        const s = crypto.subtle, range = (n) => Uint8Array.from({ length: n }, (_, i) => i);
+        const key = await s.importKey('raw', range(32), 'AES-GCM', false, ['encrypt', 'decrypt']);
+        const algorithm = { name: 'AES-GCM', iv: range(16) };
+        const sealed = await s.encrypt(algorithm, key, new TextEncoder().encode('kyanite'));
+        const hex = Array.from(new Uint8Array(sealed), (x) => x.toString(16).padStart(2, '0')).join('');
+        out(hex + ' ' + new TextDecoder().decode(await s.decrypt(algorithm, key, sealed)));
+    ");
+    assert_eq!(out, "0c15c11850902fce8ec59464ead74c2e0a6c340430ecbd kyanite");
+}
+
+#[test]
+fn events_of_fields_reach_the_window() {
+    let (doc, js) = page("<p></p><dialog id=d><form id=f><input name=room></form></dialog>");
+    let out = result_of(&js, &doc, "
+        const seen = [];
+        addEventListener('input', (e) => seen.push('win ' + e.target.name));
+        document.addEventListener('input', () => seen.push('doc'));
+        document.getElementById('d').showModal();
+        const field = document.querySelector('#f [name=room]');
+        field.focus();
+        field.value = 'x';
+        field.dispatchEvent(new Event('input', { bubbles: true }));
+        const path = []; for (let n = field; n; n = n.parentNode) path.push(n.nodeName);
+        out(seen.join(', ') + ' | ' + path.join(' ') + ' | ' + field.name);
+    ");
+    assert_eq!(out, "doc, win room | INPUT FORM DIALOG BODY HTML #document | room");
+}
+
+#[test]
+fn modules_that_import_an_awaiting_one_can_be_imported_again() {
+    let (doc, js) = page("<p></p>");
+    js.provide("http://a.test/dir/slow.js", "if (globalThis.never) await 0; export const s = 's'");
+    js.provide("http://a.test/dir/mid.js", "import { s } from './slow.js'; export const m = 'm' + s");
+    js.run_module("http://a.test/dir/app.js", "import { m } from './mid.js'; globalThis.first = m");
+    js.run_module("http://a.test/dir/late.js", "import { m } from './mid.js'; globalThis.second = m");
+    let out = result_of(&js, &doc, "
+        await new Promise((r) => setTimeout(r, 10)); out([globalThis.first, globalThis.second].join(' ')); const again = await import('./mid.js');
+        out([globalThis.first, globalThis.second, again.m].join(' '));
+    ");
+    assert_eq!(out, "ms ms ms");
+}

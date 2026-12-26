@@ -20,6 +20,7 @@ use tokio::sync::mpsc::{UnboundedSender, unbounded_channel};
 use kyanite_core::config::Config;
 use kyanite_core::data::{Downloads, History};
 use kyanite_core::passwords::{Login, Passwords};
+use kyanite_core::rtc::{self, Order};
 use kyanite_core::socket::{self, Incoming, Outgoing};
 use kyanite_core::storage::Sites;
 use kyanite_core::net::{Fetched, Net, ScriptResponse, script_request};
@@ -92,6 +93,15 @@ struct Ask {
 const IMPORT_TIMEOUT: Duration = Duration::from_secs(20);
 
 /// The answer to a script's `fetch`.
+/// News of an `RTCPeerConnection` of a page.
+struct PeerNews {
+    tab: u64,
+    seq: u64,
+    id: u32,
+    news: String,
+    data: Vec<u8>,
+}
+
 /// News of a `WebSocket` of a page.
 struct SocketNews {
     tab: u64,
@@ -138,6 +148,8 @@ struct App {
     sessions: HashMap<(u64, String), Area>,
     /// Open `WebSocket`s by tab, page and the number scripts gave them.
     sockets: HashMap<(u64, u64, u32), UnboundedSender<Outgoing>>,
+    /// Open `RTCPeerConnection`s, the same way.
+    peers: HashMap<(u64, u64, u32), UnboundedSender<Order>>,
     /// Waits for the user to say whether to save it.
     login: Option<Login>,
     reveal: Option<usize>,
@@ -521,7 +533,7 @@ impl App {
         engine.configure(&Options {
             user_agent: self.config.user_agent().to_owned(),
             language: self.lang().tag().to_owned(),
-            disabled: self.config.disabled_apis(),
+            disabled: self.disabled_apis(),
         });
         engine.set_storage(storage);
         let (jar, at) = (net.clone(), url.clone());
@@ -621,6 +633,19 @@ impl App {
         });
     }
 
+    /// What developer mode takes from scripts. WebRTC talks directly, around
+    /// any proxy, so a proxy takes it away too.
+    fn disabled_apis(&self) -> std::collections::BTreeSet<String> {
+        let mut disabled = self.config.disabled_apis();
+        if !self.config.developer("developer.proxy").is_empty() {
+            disabled.insert("RTCPeerConnection".to_owned());
+        }
+        if disabled.contains("RTCPeerConnection") {
+            disabled.insert("webkitRTCPeerConnection".to_owned());
+        }
+        disabled
+    }
+
     fn socket_command(&mut self, tab: u64, seq: u64, id: u32, command: SocketCommand) {
         let message = match command {
             SocketCommand::Open { url, protocols } => {
@@ -652,6 +677,35 @@ impl App {
                 let event = Incoming::Closed(1006, String::new());
                 Self::send(&self.inner.proxy, SocketNews { tab, seq, id, event });
             }
+        }
+    }
+
+    fn peer_order(&mut self, tab: u64, seq: u64, id: u32, command: &str, data: Vec<u8>) {
+        let Some(order) = Order::parse(command, data) else { return };
+        let key = (tab, seq, id);
+        // A page does not need more than this; each one is a socket.
+        if order.creates() && self.peers.keys().filter(|(t, ..)| *t == tab).count() < 128 {
+            let (sender, receiver) = unbounded_channel();
+            self.peers.insert(key, sender);
+            let proxy = self.inner.proxy.clone();
+            self.runtime.spawn(rtc::run(receiver, move |news, data| {
+                Self::send(&proxy, PeerNews { tab, seq, id, news: news.to_string(), data });
+            }));
+        }
+        if let Some(sender) = self.peers.get(&key) {
+            let _ = sender.send(order);
+        }
+    }
+
+    fn peer_news(&mut self, news: &PeerNews) {
+        let Some(page) = self.pages.get(&news.tab).filter(|p| p.seq == news.seq) else { return };
+        if let Some(engine) = page.engine.borrow().as_ref() {
+            engine.peer(news.id, &news.news, &news.data);
+        }
+        self.after_scripts();
+        if let Some(view) = self.view() {
+            view.poll();
+            view.request_redraw();
         }
     }
 
@@ -708,6 +762,7 @@ impl App {
         self.sites.flush();
         // Sockets of pages that are gone close when their sender is dropped.
         self.sockets.retain(|(tab, seq, _), _| self.pages.get(tab).is_some_and(|p| p.seq == *seq));
+        self.peers.retain(|(tab, seq, _), sender| !sender.is_closed() && self.pages.get(tab).is_some_and(|p| p.seq == *seq));
         for (tab, seq, action) in asked {
             match action {
                 Action::Navigate(url) => self.load(tab, Request::get(url), Visit::New),
@@ -730,6 +785,7 @@ impl App {
                     self.load(tab, request, Visit::New);
                 }
                 Action::Socket { id, command } => self.socket_command(tab, seq, id, command),
+                Action::Peer { id, command, data } => self.peer_order(tab, seq, id, &command, data),
                 Action::Fetch { id, url, method, body, headers, cors } => {
                     self.fetch_for_script(tab, seq, Ask { id, url, method, body, headers, cors })
                 }
@@ -1250,6 +1306,8 @@ impl ApplicationHandler for App {
                         self.finish(loaded);
                     } else if let Some(ready) = data.downcast_ref::<ScriptsReady>() {
                         self.run_scripts(ready);
+                    } else if let Some(news) = data.downcast_ref::<PeerNews>() {
+                        self.peer_news(news);
                     } else if let Some(news) = data.downcast_ref::<SocketNews>() {
                         self.socket_news(news);
                     } else if let Some(response) = data.downcast_ref::<Response>() {
@@ -1324,6 +1382,7 @@ pub fn run(start: String) -> Result<(), Box<dyn std::error::Error>> {
         private_sites: Sites::in_memory(),
         sessions: Default::default(),
         sockets: Default::default(),
+        peers: Default::default(),
         login: None,
         reveal: None,
         navigator,

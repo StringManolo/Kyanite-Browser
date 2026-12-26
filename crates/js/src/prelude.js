@@ -80,7 +80,7 @@
       if (this instanceof Node) {
         let n = this;
         while (n.parentNode) path.push((n = n.parentNode));
-        if (n === root()) path.push(document, win);
+        if (n === document) path.push(win);
       } else if (this === document) path.push(win);
       return run(path, event);
     }

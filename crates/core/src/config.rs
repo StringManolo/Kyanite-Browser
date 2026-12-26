@@ -27,7 +27,7 @@ pub const DEFAULTS: &[(&str, &str)] = &[
     ("developer.disabled_apis", ""),
 ];
 
-pub const USER_AGENT: &str = "Mozilla/5.0 (X11; Linux) KyaniteBrowser/0.6";
+pub const USER_AGENT: &str = "Mozilla/5.0 (X11; Linux) KyaniteBrowser/0.7";
 
 /// `%s` is replaced by what was typed.
 pub const ENGINES: &[(&str, &str)] = &[
@@ -54,6 +54,7 @@ pub const APIS: &[&str] = &[
     "customElements",
     "open",
     "setInterval",
+    "RTCPeerConnection",
 ];
 
 /// What one site is not allowed to do.
