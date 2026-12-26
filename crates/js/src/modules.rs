@@ -12,7 +12,7 @@ use rquickjs::{CatchResultExt, Ctx, Error, Function, Module, Result};
 use url::Url;
 
 /// Gets the text of a script. Blocks until it has it.
-pub type Fetch = Rc<dyn Fn(&Url) -> std::result::Result<String, String>>;
+pub type Fetch = std::sync::Arc<dyn Fn(&Url) -> std::result::Result<String, String> + Send + Sync>;
 
 /// `<script type="importmap">`: what bare names like `react` stand for.
 #[derive(Default)]

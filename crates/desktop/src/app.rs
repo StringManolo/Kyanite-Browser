@@ -26,7 +26,8 @@ use kyanite_core::net::{Fetched, Net, ScriptResponse, script_request};
 use kyanite_core::tabs::{Tabs, Visit};
 use kyanite_core::{escape, log};
 use kyanite_js::{
-    Action, Area, Engine, Options, PageDocument, SocketCommand, SocketEvent, Source, Storage, scripts,
+    Action, Area, Cookies, DialogKind, Engine, Options, PageDocument, SocketCommand, SocketEvent, Source, Storage,
+    scripts,
 };
 use url::Url;
 use winit_core::application::ApplicationHandler;
@@ -438,6 +439,12 @@ impl App {
         if font_size != "16" {
             document.add_user_agent_stylesheet(UserAgentStylesheet::parse(&format!(":root{{font-size:{font_size}px}}")));
         }
+        // With scripts on, `<noscript>` has nothing to say (nor styles to apply).
+        if run_scripts {
+            for node in document.query_selector_all("noscript").unwrap_or_default() {
+                document.mutate().remove_and_drop_all_children(node);
+            }
+        }
         let found = scripts(&document, &url);
         let title = document
             .find_title_node()
@@ -514,9 +521,22 @@ impl App {
             disabled: self.config.disabled_apis(),
         });
         engine.set_storage(storage);
+        let (jar, at) = (net.clone(), url.clone());
+        let (also, there) = (net.clone(), url.clone());
+        engine.set_cookies(Cookies {
+            read: Box::new(move || jar.jar().for_script(&at)),
+            write: Box::new(move |text| also.jar().set_from_script(&there, text)),
+        });
+        let (site, lang) = (url.host_str().unwrap_or("").to_owned(), self.lang());
+        // A page that keeps asking cannot hold the browser for ever.
+        let left = std::cell::Cell::new(10u8);
+        engine.set_dialogs(Rc::new(move |kind: DialogKind, message: &str, value: &str| {
+            left.set(left.get().checked_sub(1)?);
+            crate::dialog::ask(kind, &site, message, value, lang)
+        }));
         // For `import` and for scripts added while running.
         let (client, handle) = (net.client(), self.runtime.handle().clone());
-        engine.set_fetch(Rc::new(move |url: &Url| {
+        engine.set_fetch(Arc::new(move |url: &Url| {
             log::line(&format!("import {url}"));
             let request = Net::bytes(&client, Request::get(url.clone()));
             let (_, body) = handle.block_on(async { tokio::time::timeout(IMPORT_TIMEOUT, request).await })
@@ -530,7 +550,10 @@ impl App {
         }
         for (i, script) in ready.scripts.iter().enumerate() {
             let kind = if script.module { "module" } else { "script" };
-            log::line(&format!("{kind} {}/{} ({} bytes)", i + 1, ready.scripts.len(), script.code.len()));
+            // Private tabs leave no addresses in the log.
+            let private = self.tabs.get_mut(ready.tab).is_some_and(|t| t.private);
+            let from = script.address.as_deref().filter(|a| !private && !a.starts_with("data:")).unwrap_or("");
+            log::line(&format!("{kind} {}/{} ({} bytes) {from}", i + 1, ready.scripts.len(), script.code.len()));
             let address = script.address.clone().unwrap_or_else(|| format!("{url}#inline-{i}"));
             if script.module {
                 engine.run_module(&address, &script.code);
@@ -681,6 +704,13 @@ impl App {
                     retitled = true;
                 }
                 Action::Go(n) => self.go(tab, n),
+                Action::Submit { url, body } => {
+                    let mut request = Request::get(url);
+                    request.method = "POST".parse().unwrap_or_default();
+                    request.content_type = Some("application/x-www-form-urlencoded".to_owned());
+                    request.body = Body::Bytes(body.into_bytes().into());
+                    self.load(tab, request, Visit::New);
+                }
                 Action::Socket { id, command } => self.socket_command(tab, seq, id, command),
                 Action::Fetch { id, url, method, body, headers, cors } => {
                     self.fetch_for_script(tab, seq, Ask { id, url, method, body, headers, cors })

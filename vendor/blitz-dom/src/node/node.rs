@@ -1870,8 +1870,10 @@ impl Node {
         let y = y + self.final_layout().location.y - self.scroll_offset().y as f32;
 
         // Recurse up the positioning hierarchy
+        // A box removed by a script may still be named until the next layout.
         self.containing_block()
-            .map(|i| self.with(i).absolute_position(x, y))
+            .and_then(|i| self.tree().get(i))
+            .map(|node| node.absolute_position(x, y))
             .unwrap_or(crate::util::Point { x, y })
     }
 

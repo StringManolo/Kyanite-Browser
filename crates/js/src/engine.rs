@@ -11,7 +11,12 @@ use rquickjs::context::EvalOptions;
 use rquickjs::{CatchResultExt, Context, Ctx, Function, Runtime};
 use url::Url;
 
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{Receiver, Sender, channel};
+
 use crate::modules::{self, Fetch, ImportMap, Modules, Sources};
+use crate::worker::{self, FromWorker, ToWorker, Worker};
 
 const MEMORY_LIMIT: usize = 192 * 1024 * 1024;
 /// Longest a single turn (script, event or timer) may run. Large bundles are
@@ -67,10 +72,32 @@ enum WorkerOp {
     Stop { id: u32 },
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum DialogKind {
+    Alert,
+    Confirm,
+    Prompt,
+}
+
+/// Asks the user and waits: the message and the proposed answer of `prompt`.
+/// `None` is "cancel".
+pub type Dialogs = Rc<dyn Fn(DialogKind, &str, &str) -> Option<String>>;
+
+/// The cookie jar as `document.cookie` sees it.
+pub struct Cookies {
+    pub read: Box<dyn Fn() -> String>,
+    pub write: Box<dyn Fn(&str)>,
+}
+
 /// Something a script asked the browser to do.
 #[derive(Debug, PartialEq)]
 pub enum Action {
     Navigate(Url),
+    /// `form.submit()` of a POST form.
+    Submit {
+        url: Url,
+        body: String,
+    },
     /// The address changed without a load: a new entry in the history, or with
     /// `replace` another address for the current one.
     History { url: Url, key: u32, replace: bool },
@@ -100,7 +127,7 @@ pub enum SocketEvent {
 }
 
 /// What the user's settings change for scripts.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct Options {
     pub user_agent: String,
     /// `en-US` or `es-ES`.
@@ -169,7 +196,35 @@ fn clone_node(doc: &mut BaseDocument, id: NodeId, deep: bool) -> NodeId {
     if !deep {
         doc.mutate().remove_and_drop_all_children(copy);
     }
+    clone_templates(doc, id, copy, deep);
     copy
+}
+
+/// Each copied `<template>` needs contents of its own.
+fn clone_templates(doc: &mut BaseDocument, from: NodeId, to: NodeId, deep: bool) {
+    let contents = doc.mutate().try_template_contents(from);
+    if let Some(contents) = contents {
+        if let Some(element) = doc.get_node_mut(to).and_then(|x| x.element_data_mut()) {
+            element.template_contents = None;
+        }
+        let fresh = doc.mutate().template_contents(to);
+        if deep {
+            let children = doc.get_node(contents).map(|x| x.children.clone()).unwrap_or_default();
+            for child in children {
+                let copy = clone_node(doc, child, true);
+                doc.mutate().append_children(fresh, &[copy]);
+            }
+        }
+    }
+    if deep {
+        let pairs: Vec<(NodeId, NodeId)> = match (doc.get_node(from), doc.get_node(to)) {
+            (Some(a), Some(b)) => a.children.iter().copied().zip(b.children.iter().copied()).collect(),
+            _ => Vec::new(),
+        };
+        for (a, b) in pairs {
+            clone_templates(doc, a, b, true);
+        }
+    }
 }
 
 fn attr_name(name: &str) -> QualName {
@@ -193,8 +248,18 @@ fn import_map(doc: &BaseDocument, url: &Url) -> ImportMap {
 }
 
 pub struct Engine {
+    dialogs: Rc<RefCell<Option<Dialogs>>>,
+    cookies: Rc<RefCell<Option<Cookies>>>,
     context: Context,
-    workers: RefCell<BTreeMap<u32, Context>>,
+    workers: RefCell<BTreeMap<u32, Worker>>,
+    /// What workers send, and what has arrived but not been handled.
+    inbox: (Sender<FromWorker>, Receiver<FromWorker>),
+    arrived: RefCell<VecDeque<FromWorker>>,
+    /// Until when an answer of a worker is expected soon.
+    busy: Cell<Instant>,
+    /// In a worker: the way back to the page.
+    outbox: Option<Sender<FromWorker>>,
+    options: RefCell<Options>,
     queue: Rc<RefCell<VecDeque<WorkerOp>>>,
     last_worker: Rc<Cell<u32>>,
     storage: Rc<RefCell<Storage>>,
@@ -209,12 +274,51 @@ pub struct Engine {
 
 impl Engine {
     pub fn new(doc: Rc<RefCell<BaseDocument>>, url: &Url) -> rquickjs::Result<Self> {
+        Self::build(doc, url, None, Arc::default())
+    }
+
+    /// The engine of a worker, with its script already run.
+    pub(crate) fn for_worker(
+        doc: Rc<RefCell<BaseDocument>>,
+        start: &worker::Start,
+        out: Sender<FromWorker>,
+        stop: Arc<AtomicBool>,
+    ) -> rquickjs::Result<Self> {
+        let mut engine = Self::build(doc, &start.url, Some(start.id), stop)?;
+        engine.outbox = Some(out);
+        if let Some(fetch) = &start.fetch {
+            engine.set_fetch(fetch.clone());
+        }
+        engine.context.with(|ctx| {
+            ctx.globals()
+                .get::<_, Function>("__enterWorker")?
+                .call::<_, ()>((start.id * WORKER_IDS, start.name.as_str()))
+        })?;
+        engine.configure(&start.options);
+        engine.turn::<()>(start.url.as_str(), |ctx| {
+            if start.module {
+                modules::run(ctx, start.url.as_str(), start.code.clone())
+            } else {
+                eval_classic(ctx, &start.code)
+            }
+        });
+        Ok(engine)
+    }
+
+    fn build(
+        doc: Rc<RefCell<BaseDocument>>,
+        url: &Url,
+        worker: Option<u32>,
+        stop: Arc<AtomicBool>,
+    ) -> rquickjs::Result<Self> {
         let runtime = Runtime::new()?;
         runtime.set_memory_limit(MEMORY_LIMIT);
         runtime.set_max_stack_size(2 * 1024 * 1024);
         let deadline = Rc::new(Cell::new(Instant::now() + TURN));
         let limit = deadline.clone();
-        runtime.set_interrupt_handler(Some(Box::new(move || Instant::now() > limit.get())));
+        runtime.set_interrupt_handler(Some(Box::new(move || {
+            Instant::now() > limit.get() || stop.load(Ordering::Relaxed)
+        })));
         let modules = Rc::new(Sources {
             page: url.clone(),
             map: RefCell::new(import_map(&doc.borrow(), url)),
@@ -225,8 +329,15 @@ impl Engine {
         runtime.set_loader(Modules(modules.clone()), Modules(modules.clone()));
         let context = Context::full(&runtime)?;
         let engine = Engine {
+            dialogs: Rc::default(),
+            cookies: Rc::default(),
             context,
             workers: Default::default(),
+            inbox: channel(),
+            arrived: Default::default(),
+            busy: Cell::new(Instant::now()),
+            outbox: None,
+            options: Default::default(),
             queue: Default::default(),
             last_worker: Default::default(),
             storage: Default::default(),
@@ -237,7 +348,7 @@ impl Engine {
             modules,
             current: Rc::default(),
         };
-        engine.context.with(|ctx| engine.install(&ctx, url, None))?;
+        engine.context.with(|ctx| engine.install(&ctx, url, worker))?;
         Ok(engine)
     }
 
@@ -422,12 +533,18 @@ impl Engine {
         });
         let h = self.host.clone();
         native!("__getText", move |node: u32| -> String {
-            h.node(node, |d, _, id| d.get_node(id).map(|x| x.text_content()).unwrap_or_default())
+            h.node(node, |d, _, id| match d.get_node(id) {
+                Some(x) => match &x.data {
+                    NodeData::Comment { contents } => contents.clone(),
+                    _ => x.text_content(),
+                },
+                None => String::new(),
+            })
         });
         let h = self.host.clone();
         native!("__setText", move |node: u32, text: String| {
             h.node(node, |d, _, id| {
-                if d.get_node(id).is_some_and(|x| matches!(x.data, NodeData::Text(_))) {
+                if d.get_node(id).is_some_and(|x| matches!(x.data, NodeData::Text(_) | NodeData::Comment { .. })) {
                     return d.mutate().set_node_text(id, &text);
                 }
                 let children = d.get_node(id).map(|x| x.children.clone()).unwrap_or_default();
@@ -436,12 +553,19 @@ impl Engine {
                 for c in children.iter() {
                     m.remove_node(*c);
                 }
-                m.append_children(id, &[child]);
+                if !text.is_empty() {
+                    m.append_children(id, &[child]);
+                }
             })
+        });
+        let h = self.host.clone();
+        native!("__template", move |node: u32| -> Option<u32> {
+            h.node(node, |d, n, id| Some(n.of(d.mutate().template_contents(id))))
         });
         let h = self.host.clone();
         native!("__getHtml", move |node: u32| -> String {
             h.node(node, |d, _, id| {
+                let id = d.mutate().try_template_contents(id).unwrap_or(id);
                 let children = d.get_node(id).map(|x| x.children.clone()).unwrap_or_default();
                 children.iter().filter_map(|&c| d.get_node(c)).map(|c| c.outer_html()).collect()
             })
@@ -452,12 +576,23 @@ impl Engine {
                 // Detach the old children instead of letting Blitz free them: an
                 // event in flight or a script may still refer to them, and Blitz
                 // panics on a freed node.
-                let old = d.get_node(id).map(|x| x.children.clone()).unwrap_or_default();
+                let into = d.mutate().try_template_contents(id);
+                let old = d.get_node(into.unwrap_or(id)).map(|x| x.children.clone()).unwrap_or_default();
                 let mut m = d.mutate();
                 for child in old {
                     m.remove_node(child);
                 }
                 m.set_inner_html(id, &html);
+                drop(m);
+                // The parser fills the element itself: hand that to the contents.
+                if let Some(into) = into {
+                    let parsed = d.get_node(id).map(|x| x.children.clone()).unwrap_or_default();
+                    let mut m = d.mutate();
+                    for child in parsed {
+                        m.remove_node(child);
+                        m.append_children(into, &[child]);
+                    }
+                }
             })
         });
         let h = self.host.clone();
@@ -475,9 +610,14 @@ impl Engine {
                 if d.get_node(child).is_none() {
                     return;
                 }
-                let anchor = before
+                let mut anchor = before
                     .and_then(|b| n.ids.get(b as usize).copied())
-                    .filter(|&b| b != child && d.get_node(b).is_some_and(|x| x.parent == Some(parent)));
+                    .filter(|&b| d.get_node(b).is_some_and(|x| x.parent == Some(parent)));
+                // Before itself: that is before what follows it.
+                if anchor == Some(child) {
+                    let siblings = d.get_node(parent).map(|x| x.children.clone()).unwrap_or_default();
+                    anchor = siblings.iter().skip_while(|&&s| s != child).nth(1).copied();
+                }
                 let mut m = d.mutate();
                 m.remove_node(child);
                 match anchor {
@@ -538,6 +678,37 @@ impl Engine {
             {
                 actions.borrow_mut().push(Action::History { url, key, replace });
             }
+        });
+        let (actions, base) = (self.actions.clone(), url.clone());
+        native!("__submit", move |to: String, body: String| {
+            if let Ok(url) = base.join(&to)
+                && matches!(url.scheme(), "http" | "https")
+            {
+                actions.borrow_mut().push(Action::Submit { url, body });
+            }
+        });
+        let (dialogs, deadline) = (self.dialogs.clone(), self.deadline.clone());
+        native!("__dialog", move |kind: u8, message: String, value: String| -> Option<String> {
+            let kind = match kind {
+                0 => DialogKind::Alert,
+                1 => DialogKind::Confirm,
+                _ => DialogKind::Prompt,
+            };
+            let ask = dialogs.borrow().clone();
+            let answer = ask.and_then(|ask| ask(kind, &message, &value));
+            // The time the user took does not count against the script.
+            deadline.set(Instant::now() + TURN);
+            answer
+        });
+        let cookies = self.cookies.clone();
+        native!("__cookieGet", move || -> Option<String> { cookies.borrow().as_ref().map(|c| (c.read)()) });
+        let cookies = self.cookies.clone();
+        native!("__cookieSet", move |text: String| -> bool {
+            cookies.borrow().as_ref().map(|c| (c.write)(&text)).is_some()
+        });
+        let h = self.host.clone();
+        native!("__dark", move || -> bool {
+            h.with(|d, _| matches!(d.viewport().color_scheme, blitz_traits::shell::ColorScheme::Dark))
         });
         let actions = self.actions.clone();
         native!("__go", move |n: i32| actions.borrow_mut().push(Action::Go(n)));
@@ -717,66 +888,110 @@ impl Engine {
         })
     }
 
-    fn worker(&self, id: u32) -> Option<Context> {
-        self.workers.borrow().get(&id).cloned()
+    /// Moves what workers sent to where it is handled.
+    fn collect(&self) {
+        let mut arrived = self.arrived.borrow_mut();
+        let before = arrived.len();
+        arrived.extend(self.inbox.1.try_iter());
+        if arrived.len() > before {
+            // More often follows soon.
+            self.busy.set(self.busy.get().max(Instant::now() + Duration::from_secs(2)));
+        }
     }
 
-    /// Workers run between the turns of the page, one at a time.
+    fn send_to_worker(&self, id: u32, message: ToWorker) {
+        if let Some(worker) = self.workers.borrow().get(&id) {
+            self.busy.set(Instant::now() + Duration::from_secs(20));
+            let _ = worker.to.send(message);
+        }
+    }
+
+    /// Passes messages between the page and its workers.
     fn pump(&self) {
         for _ in 0..MAX_MESSAGES {
-            let Some(op) = self.queue.borrow_mut().pop_front() else { return };
+            let Some(op) = self.queue.borrow_mut().pop_front() else {
+                break;
+            };
             match op {
-                WorkerOp::Start { id, url, module, name } => self.start_worker(id, &url, module, &name),
-                WorkerOp::ToWorker { id, data } => {
-                    if let Some(context) = self.worker(id) {
-                        self.turn_in::<()>(&context, "worker message", |ctx| {
-                            ctx.globals().get::<_, Function>("__deliver")?.call((data,))
-                        });
-                    }
-                }
+                // Workers do not start workers of their own.
+                WorkerOp::Start { .. } if self.outbox.is_some() => {}
+                WorkerOp::Start { id, url, module, name } => self.start_worker(id, url, module, name),
+                WorkerOp::ToWorker { id, data } => self.send_to_worker(id, ToWorker::Message(data)),
                 WorkerOp::ToPage { id, data } => {
-                    self.turn_in::<()>(&self.context, "message of a worker", |ctx| {
-                        ctx.globals().get::<_, Function>("__fromWorker")?.call((id, data))
-                    });
+                    if let Some(out) = &self.outbox {
+                        let _ = out.send(FromWorker::Message { id, data });
+                    }
                 }
                 WorkerOp::Stop { id } => {
                     self.workers.borrow_mut().remove(&id);
                 }
             }
         }
+        self.collect();
+        for _ in 0..MAX_MESSAGES {
+            let Some(news) = self.arrived.borrow_mut().pop_front() else {
+                break;
+            };
+            match news {
+                FromWorker::Message { id, data } => {
+                    // Not from a worker that has been terminated.
+                    if self.workers.borrow().contains_key(&id) {
+                        self.turn_in::<()>(&self.context, "message of a worker", |ctx| {
+                            ctx.globals().get::<_, Function>("__fromWorker")?.call((id, data))
+                        });
+                    }
+                }
+                FromWorker::Action(action) => self.actions.borrow_mut().push(action),
+                FromWorker::Failed { id, error } => self.worker_failed(id, error),
+            }
+        }
     }
 
-    fn start_worker(&self, id: u32, url: &Url, module: bool, name: &str) {
+    /// In a worker: a message from the page.
+    pub(crate) fn deliver(&self, data: String) {
+        self.call::<_, ()>("__deliver", (data,));
+    }
+
+    fn worker_failed(&self, id: u32, error: String) {
+        crate::log(&format!("[js error] worker: {error}"));
+        self.turn_in::<()>(&self.context, "worker", |ctx| {
+            ctx.globals().get::<_, Function>("__workerFailed")?.call((id, error))
+        });
+    }
+
+    fn start_worker(&self, id: u32, url: Url, module: bool, name: String) {
         let started = self.modules.get(url.as_str()).and_then(|code| {
-            let context = Context::full(&self._runtime).map_err(|e| e.to_string())?;
-            context
-                .with(|ctx| {
-                    self.install(&ctx, url, Some(id))?;
-                    ctx.globals().get::<_, Function>("__enterWorker")?.call::<_, ()>((id * WORKER_IDS, name))
-                })
-                .map_err(|e| e.to_string())?;
-            Ok((context, code))
+            log_worker(&url);
+            let start = worker::Start {
+                id,
+                url,
+                module,
+                name,
+                code,
+                fetch: self.modules.fetch.borrow().clone(),
+                options: self.options.borrow().clone(),
+            };
+            worker::spawn(start, self.inbox.0.clone()).map_err(|e| e.to_string())
         });
         match started {
-            Ok((context, code)) => {
-                self.workers.borrow_mut().insert(id, context.clone());
-                log_worker(url);
-                self.turn_in::<()>(&context, url.as_str(), |ctx| {
-                    if module { modules::run(ctx, url.as_str(), code) } else { eval_classic(ctx, &code) }
-                });
+            Ok(worker) => {
+                self.workers.borrow_mut().insert(id, worker);
             }
-            Err(error) => {
-                crate::log(&format!("[js error] worker {url}: {error}"));
-                self.turn_in::<()>(&self.context, "worker", |ctx| {
-                    ctx.globals().get::<_, Function>("__workerFailed")?.call((id, error))
-                });
-            }
+            Err(error) => self.worker_failed(id, error),
         }
     }
 
     /// What scripts keep, in the hands of the browser; call before any script.
     pub fn set_storage(&self, storage: Storage) {
         *self.storage.borrow_mut() = storage;
+    }
+
+    pub fn set_dialogs(&self, dialogs: Dialogs) {
+        *self.dialogs.borrow_mut() = Some(dialogs);
+    }
+
+    pub fn set_cookies(&self, cookies: Cookies) {
+        *self.cookies.borrow_mut() = Some(cookies);
     }
 
     /// Runs a classic script; `element` is its position among the scripts.
@@ -835,6 +1050,7 @@ impl Engine {
 
     /// Applies the user's preferences; call before running any script.
     pub fn configure(&self, options: &Options) {
+        *self.options.borrow_mut() = options.clone();
         let disabled: Vec<&str> = options.disabled.iter().map(String::as_str).collect();
         self.call::<_, ()>("__configure", (options.user_agent.as_str(), options.language.as_str(), disabled));
     }
@@ -848,46 +1064,45 @@ impl Engine {
         self.call::<_, ()>("__loaded", ());
     }
 
-    fn contexts(&self) -> Vec<Context> {
-        std::iter::once(self.context.clone()).chain(self.workers.borrow().values().cloned()).collect()
-    }
-
-    /// Time until the next timer is due.
+    /// Time until there is something to do.
     pub fn next_timer(&self) -> Option<Duration> {
-        if !self.queue.borrow().is_empty() {
+        self.collect();
+        if !self.queue.borrow().is_empty() || !self.arrived.borrow().is_empty() {
             return Some(Duration::ZERO);
         }
-        let due = self.contexts().into_iter().filter_map(|context| {
-            let ms: f64 = self.turn_in(&context, "timers", |ctx| {
-                ctx.globals().get::<_, Function>("__nextTimer")?.call(())
-            });
-            (ms >= 0.0).then(|| Duration::from_millis(ms as u64))
-        });
-        due.min()
+        let ms: f64 =
+            self.turn_in(&self.context, "timers", |ctx| ctx.globals().get::<_, Function>("__nextTimer")?.call(()));
+        let timer = (ms >= 0.0).then(|| Duration::from_millis(ms as u64));
+        if self.workers.borrow().is_empty() {
+            return timer;
+        }
+        // Workers cannot wake the window: look for their answers.
+        let poll = Duration::from_millis(if Instant::now() < self.busy.get() { 10 } else { 200 });
+        Some(timer.map_or(poll, |t| t.min(poll)))
     }
 
     pub fn run_timers(&self) {
-        for context in self.contexts() {
-            self.turn_in::<()>(&context, "timer", |ctx| ctx.globals().get::<_, Function>("__runTimers")?.call(()));
-        }
+        self.turn_in::<()>(&self.context, "timer", |ctx| ctx.globals().get::<_, Function>("__runTimers")?.call(()));
         self.pump();
     }
 
     pub fn respond(&self, id: u32, status: u16, body: &str, headers: &[(String, String)]) {
-        let headers: Vec<Vec<&str>> = headers.iter().map(|(n, v)| vec![n.as_str(), v.as_str()]).collect();
-        let context = match id / WORKER_IDS {
-            0 => Some(self.context.clone()),
-            worker => self.worker(worker),
-        };
-        if let Some(context) = context {
-            self.turn_in::<()>(&context, "response", |ctx| {
-                ctx.globals().get::<_, Function>("__respond")?.call((id, status, body, headers))
-            });
-            self.pump();
+        let worker = id / WORKER_IDS;
+        if worker != 0 && self.outbox.is_none() {
+            let (body, headers) = (body.to_owned(), headers.to_vec());
+            return self.send_to_worker(worker, ToWorker::Respond { id, status, body, headers });
         }
+        let headers: Vec<Vec<&str>> = headers.iter().map(|(n, v)| vec![n.as_str(), v.as_str()]).collect();
+        self.turn::<()>("response", |ctx| {
+            ctx.globals().get::<_, Function>("__respond")?.call((id, status, body, headers))
+        });
     }
 
     pub fn socket(&self, id: u32, event: SocketEvent) {
+        let worker = id / WORKER_IDS;
+        if worker != 0 && self.outbox.is_none() {
+            return self.send_to_worker(worker, ToWorker::Socket { id, event });
+        }
         let (kind, data, binary, code) = match event {
             SocketEvent::Open { protocol } => ("open", protocol, false, 0),
             SocketEvent::Text(text) => ("message", text, false, 0),
@@ -895,16 +1110,9 @@ impl Engine {
             SocketEvent::Error => ("error", String::new(), false, 0),
             SocketEvent::Closed { code, reason } => ("close", reason, false, code),
         };
-        let context = match id / WORKER_IDS {
-            0 => Some(self.context.clone()),
-            worker => self.worker(worker),
-        };
-        if let Some(context) = context {
-            self.turn_in::<()>(&context, "socket", |ctx| {
-                ctx.globals().get::<_, Function>("__wsEvent")?.call((id, kind, data, binary, code))
-            });
-            self.pump();
-        }
+        self.turn::<()>("socket", |ctx| {
+            ctx.globals().get::<_, Function>("__wsEvent")?.call((id, kind, data, binary, code))
+        });
     }
 
     pub fn take_actions(&self) -> Vec<Action> {

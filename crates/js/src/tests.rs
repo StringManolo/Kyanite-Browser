@@ -188,9 +188,13 @@ fn result_of(js: &Engine, doc: &Rc<RefCell<BaseDocument>>, script: &str) -> Stri
         "const out = (v) => document.querySelector('p').textContent = String(v);
          (async () => {{ {script} }})().catch((e) => out('failed: ' + e + e.stack));"
     ));
-    for _ in 0..20 {
+    // Workers run on their own threads: wait for them.
+    for i in 0..4000 {
         std::thread::sleep(std::time::Duration::from_millis(5));
         js.run_timers();
+        if i >= 20 && !text(doc, "p").is_empty() {
+            break;
+        }
     }
     text(doc, "p")
 }
@@ -455,4 +459,62 @@ fn streams_and_missing_devices() {
           document.querySelector('p').textContent = out.join(' ');
         })();");
     assert_eq!(text(&doc, "p"), "añ hi NotFoundError  12");
+}
+
+#[test]
+fn comments_templates_and_empty_elements_survive() {
+    let (doc, js) = page("<p></p><section><!--$--><div></div><br><template><i>x</i></template></section>");
+    let out = result_of(
+        &js,
+        &doc,
+        "
+        const s = document.querySelector('section');
+        const t = s.querySelector('template');
+        const copy = t.cloneNode(true);
+        copy.content.firstChild.textContent = 'y';
+        out([s.firstChild.data, s.innerHTML, t.content.nodeType, document.importNode(t.content, true).nodeType]);
+    ",
+    );
+    assert_eq!(out, "$,<!--$--><div></div><br><template><i>x</i></template>,11,11");
+}
+
+#[test]
+fn inserting_a_node_before_itself_leaves_it_there() {
+    let (doc, js) = page("<p></p><ul><li>a</li><li>b</li></ul>");
+    let out = result_of(
+        &js,
+        &doc,
+        "
+        const u = document.querySelector('ul');
+        u.prepend(u.firstChild);
+        u.insertBefore(u.lastChild, u.lastChild);
+        out(u.textContent);
+    ",
+    );
+    assert_eq!(out, "ab");
+}
+
+#[test]
+fn mutation_observers_report_changes() {
+    let (doc, js) = page("<p></p><div></div>");
+    let out = result_of(
+        &js,
+        &doc,
+        "
+        const d = document.querySelector('div');
+        new MutationObserver((records) => out(records.map((r) => r.type + r.addedNodes.length)))
+            .observe(d, { childList: true, attributes: true, subtree: true });
+        const b = d.appendChild(document.createElement('b'));
+        b.setAttribute('x', '1');
+    ",
+    );
+    assert_eq!(out, "childList1,attributes0");
+}
+
+#[test]
+fn dialogs_answer_scripts() {
+    let (doc, js) = page("<p></p>");
+    js.set_dialogs(Rc::new(|kind, _, value| (kind != crate::DialogKind::Confirm).then(|| value.to_owned())));
+    let out = result_of(&js, &doc, "out([confirm('?'), prompt('?', 'ana'), alert('!')])");
+    assert_eq!(out, "false,ana,");
 }

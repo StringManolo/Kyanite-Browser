@@ -185,7 +185,11 @@ impl Node {
 
         match &self.data {
             NodeData::Document(_) => {}
-            NodeData::Comment { .. } => {}
+            NodeData::Comment { contents } => {
+                writer.push_str("<!--");
+                writer.push_str(contents);
+                writer.push_str("-->");
+            }
             NodeData::AnonymousBlock(_) => {}
             // NodeData::Doctype { name, .. } => write!(s, "DOCTYPE {name}"),
             NodeData::Text(data) => {
@@ -290,7 +294,9 @@ impl Node {
                 {
                     writer.push_str(" style=\"background-color:initial!important\"");
                 }
-                if !has_children {
+                // Only XML closes itself: in HTML `<div />` opens a `div`.
+                let html = !opts.xml_namespaces && data.name.ns == ns!(html);
+                if !has_children && !html {
                     writer.push_str(" /");
                 }
                 writer.push('>');
@@ -298,8 +304,20 @@ impl Node {
                     writer.push('\n');
                 }
 
-                if has_children {
-                    for &child_id in &self.children {
+                // HTML elements close, except those that never have content.
+                let void = matches!(
+                    data.name.local.as_ref(),
+                    "area" | "base" | "br" | "col" | "embed" | "hr" | "img" | "input" | "link" | "meta"
+                        | "source" | "track" | "wbr"
+                );
+                // A `<template>` shows its contents, which are not its children.
+                let inside: &[_] = data
+                    .template_contents
+                    .and_then(|id| self.tree().get(id))
+                    .map_or(&self.children, |contents| &contents.children);
+
+                if has_children || !inside.is_empty() || (html && !void) {
+                    for &child_id in inside {
                         self.tree()[child_id].write_outer_html_in_style(writer, opts, nesting + 1);
                     }
 

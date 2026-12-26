@@ -18,4 +18,6 @@ stylo = "0.26"
 blitz-html = { version = "=0.3.0-beta.8", default-features = false }
 blitz-traits = "=0.3.0-beta.8"
 url = "2"
+x11rb = "0.14"
+anyrender = "0.16"
 winit-core = "=0.31.0-beta.5"

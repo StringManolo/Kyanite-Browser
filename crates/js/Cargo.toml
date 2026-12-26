@@ -12,7 +12,7 @@ ring = "0.17"
 p256 = { version = "0.13", default-features = false, features = ["ecdh", "ecdsa", "pkcs8", "std"] }
 serde_json = "1"
 # WebAssembly, interpreted: QuickJS has none.
-wasmi = { version = "2", default-features = false, features = ["std", "stable", "validate", "auto-dispatch", "memory64"] }
+wasmi = { version = "2", default-features = false, features = ["std", "stable", "validate", "portable-dispatch", "memory64"] }
 
 [dev-dependencies]
 blitz-html = { version = "=0.3.0-beta.8", default-features = false }

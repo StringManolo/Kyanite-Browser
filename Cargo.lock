@@ -1790,6 +1790,7 @@ dependencies = [
 name = "kyanite-browser"
 version = "0.6.1"
 dependencies = [
+ "anyrender",
  "anyrender_vello_cpu",
  "blitz-dom",
  "blitz-html",
@@ -1802,6 +1803,7 @@ dependencies = [
  "tokio",
  "url",
  "winit-core",
+ "x11rb 0.14.0",
 ]
 
 [[package]]

@@ -1174,3 +1174,10 @@ slot {
         background-color: transparent;
     }
 }
+
+/* Kyanite: the default colours follow the page's `color-scheme`. */
+:where(:root) {
+    color: light-dark(black, #e8e8e8);
+    background-color: light-dark(transparent, #121212);
+}
+a:any-link { color: light-dark(#0000ee, #9e9eff); }

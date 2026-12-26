@@ -53,6 +53,43 @@ impl Jar {
         state.blocked = blocked;
     }
 
+    /// What `document.cookie` of a page shows.
+    pub fn for_script(&self, url: &Url) -> String {
+        let state = self.state();
+        if Self::refuses(&state, url) {
+            return String::new();
+        }
+        state
+            .store
+            .matches(url)
+            .into_iter()
+            .filter(|c| !c.http_only().unwrap_or(false))
+            .map(|c| format!("{}={}", c.name(), c.value()))
+            .collect::<Vec<_>>()
+            .join("; ")
+    }
+
+    /// `document.cookie = ...`: never one that is `HttpOnly`.
+    pub fn set_from_script(&self, url: &Url, text: &str) {
+        {
+            let mut state = self.state();
+            if Self::refuses(&state, url) {
+                return;
+            }
+            let Ok(cookie) = RawCookie::parse(text.to_owned()) else {
+                return;
+            };
+            let guarded =
+                state.store.matches(url).iter().any(|c| c.name() == cookie.name() && c.http_only().unwrap_or(false));
+            if guarded || cookie.http_only().unwrap_or(false) {
+                return;
+            }
+            // Refused (another domain, say) is the same as ignored.
+            let _ = state.store.insert_raw(&cookie, url);
+        }
+        self.save();
+    }
+
     /// Writes the cookies that outlive the session.
     pub fn save(&self) {
         let Some(file) = &self.file else { return };
@@ -131,6 +168,20 @@ impl reqwest::cookie::CookieStore for Jar {
 mod tests {
     use super::*;
     use reqwest::cookie::CookieStore as _;
+
+    #[test]
+    fn scripts_read_and_write_all_but_http_only() {
+        let jar = Jar::new(false);
+        let url = Url::parse("https://a.test/").unwrap();
+        let header = HeaderValue::from_static("secret=1; Path=/; HttpOnly");
+        jar.set_cookies(&mut [&header].into_iter(), &url);
+        jar.set_from_script(&url, "seen=yes; Max-Age=60");
+        jar.set_from_script(&url, "secret=2; Path=/");
+        assert_eq!(jar.for_script(&url), "seen=yes");
+        assert!(jar.cookies(&url).unwrap().to_str().unwrap().contains("secret=1"));
+        jar.set_from_script(&url, "seen=; Max-Age=0");
+        assert_eq!(jar.for_script(&url), "");
+    }
 
     #[test]
     fn cookies_can_be_listed_blocked_and_removed() {

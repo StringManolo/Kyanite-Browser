@@ -6,8 +6,9 @@ mod engine;
 mod modules;
 mod page;
 mod wasm;
+mod worker;
 
-pub use engine::{Action, Area, Engine, Options, SocketCommand, SocketEvent, Storage};
+pub use engine::{Action, Area, Cookies, DialogKind, Dialogs, Engine, Options, SocketCommand, SocketEvent, Storage};
 pub use modules::Fetch;
 pub use page::{PageDocument, Script, Source, scripts};
 

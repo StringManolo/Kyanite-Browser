@@ -23,7 +23,7 @@ a{color:#dbe4ee;text-decoration:none}
 .off{color:#73859a}
 .notice{padding:4px 8px;background:#2f6b4f;color:#fff}
 form{display:flex;flex:1;margin:0}
-input{flex:1;min-width:0;padding:4px 8px;border:1px solid #73859a;border-radius:5px}
+input{flex:1;min-width:0;padding:4px 8px;border:1px solid #73859a;border-radius:5px;color:#1b2733;background:#fff}
 #view{flex:1;display:flex;flex-direction:column;min-height:0;background:#fff}
 #row{flex:1;display:flex;min-height:0}
 #pages{flex:1;position:relative;min-width:0}

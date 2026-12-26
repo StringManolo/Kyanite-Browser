@@ -22,7 +22,8 @@
       const kind = __kind(h);
       if (kind === 1) {
         const tag = __tag(h);
-        n = new (tagClasses.get(tag) || Element)(h);
+        if (tag === "#document-fragment" || tag === "kyanite-fragment") n = new DocumentFragment(h);
+        else n = new (tagClasses.get(tag) || Element)(h);
         if (tag === "form") n = named(n);
       } else n = new (kind === 8 ? Comment : Text)(h);
       nodes.set(h, n);
@@ -127,6 +128,34 @@
     return !event.defaultPrevented;
   }
 
+  const observers = new Set();  // MutationObservers that are watching
+  let delivering = false;
+  function mutated(target, change) {
+    for (const observer of observers) {
+      for (const [watched, options] of observer._targets) {
+        if (!options[change.type]) continue;
+        if (watched !== target && !(options.subtree && watched.contains(target))) continue;
+        const filter = options.attributeFilter;
+        if (change.type === "attributes" && filter && !filter.includes(change.attributeName)) continue;
+        observer._records.push({
+          target, addedNodes: [], removedNodes: [], previousSibling: null, nextSibling: null,
+          attributeName: null, attributeNamespace: null, ...change,
+          oldValue: options.attributeOldValue || options.characterDataOldValue ? change.oldValue ?? null : null,
+        });
+        break;
+      }
+    }
+    if (delivering) return;
+    delivering = true;
+    Promise.resolve().then(() => {
+      delivering = false;
+      for (const observer of [...observers]) {
+        const records = observer.takeRecords();
+        if (records.length) safe(observer._callback, observer, records, observer);
+      }
+    });
+  }
+
   const toNode = (x) => (x instanceof Node ? x : document.createTextNode(String(x)));
 
   class Node extends EventTarget {
@@ -141,7 +170,19 @@
     get previousSibling() { return wrap(__sibling(this._h, -1)); }
     get isConnected() { return __connected(this._h); }
     get textContent() { return __getText(this._h); }
-    set textContent(v) { __setText(this._h, String(v ?? "")); }
+    set textContent(v) {
+      const text = String(v ?? "");
+      if (!observers.size) return __setText(this._h, text);
+      if (this.nodeType === 3 || this.nodeType === 8) {
+        const oldValue = this.textContent;
+        __setText(this._h, text);
+        mutated(this, { type: "characterData", oldValue });
+      } else {
+        const removedNodes = this.childNodes;
+        __setText(this._h, text);
+        mutated(this, { type: "childList", removedNodes, addedNodes: this.childNodes });
+      }
+    }
     hasChildNodes() { return __child(this._h, 0) !== undefined && __child(this._h, 0) !== null; }
     contains(other) {
       for (let n = other; n && n !== document; n = n.parentNode) if (n === this) return true;
@@ -152,8 +193,13 @@
       // A fragment hands over its children.
       if (child instanceof DocumentFragment) for (const c of child.childNodes) this.insertBefore(c, ref);
       else {
+        if (this._h === undefined || child?._h === undefined)
+          throw new TypeError("insertBefore: not a node of this document");
         const moved = child.isConnected ? customIn(child) : [];
-        __insert(this._h, child._h, ref ? ref._h : null);
+        const from = observers.size ? child.parentNode : null;
+        __insert(this._h, child._h, ref?._h ?? null);
+        if (from) mutated(from, { type: "childList", removedNodes: [child] });
+        if (observers.size) mutated(this, { type: "childList", addedNodes: [child] });
         disconnect(moved);
         if (definitions.size && child.isConnected) connect(customIn(child));
         if (child.localName === "script") startScript(child);
@@ -166,7 +212,9 @@
     replaceChild(child, old) { this.insertBefore(child, old); old.remove(); return old; }
     remove() {
       const leaving = customIn(this);
+      const from = observers.size ? this.parentNode : null;
       __remove(this._h);
+      if (from) mutated(from, { type: "childList", removedNodes: [this] });
       disconnect(leaving);
     }
     before(...items) { const p = this.parentNode; items.forEach((i) => p?.insertBefore(toNode(i), this)); }
@@ -254,13 +302,17 @@
       // Objects that only borrow the prototype have no node behind them.
       if (this._h === undefined) return;
       const before = upgraded.has(this) ? this.getAttribute(n) : null;
+      const oldValue = observers.size ? this.getAttribute(n) : null;
       __setAttr(this._h, String(n), String(v));
+      if (observers.size) mutated(this, { type: "attributes", attributeName: String(n), oldValue });
       safeCallback(this, String(n), before, String(v));
       if (n === "src" && this.localName === "script") startScript(this);
     }
     removeAttribute(n) {
       const before = upgraded.has(this) ? this.getAttribute(n) : null;
+      const oldValue = observers.size ? this.getAttribute(n) : null;
       __removeAttr(this._h, String(n));
+      if (oldValue !== null) mutated(this, { type: "attributes", attributeName: String(n), oldValue });
       if (before !== null) safeCallback(this, String(n), before, null);
     }
     hasAttribute(n) { return this.getAttribute(n) !== null; }
@@ -278,7 +330,9 @@
     get innerHTML() { return __getHtml(this._h); }
     set innerHTML(v) {
       const leaving = this.childNodes.length && definitions.size ? customIn(this).filter((n) => n !== this) : [];
+      const removedNodes = observers.size ? this.childNodes : null;
       __setHtml(this._h, String(v));
+      if (removedNodes) mutated(this, { type: "childList", removedNodes, addedNodes: this.childNodes });
       disconnect(leaving);
       if (definitions.size && this.isConnected) connect(customIn(this));
     }
@@ -568,6 +622,20 @@
     upgrade(root) { customIn(root).forEach(upgrade); },
   };
   g.HTMLMediaElement = g.HTMLVideoElement;
+  Object.defineProperty(g.HTMLTemplateElement.prototype, "content",
+    { get() { return wrap(__template(this._h)); }, configurable: true });
+  // Interfaces that scripts patch or test with `instanceof`, one per name.
+  for (const name of ("Area Base BR Data DataList Details Directory DList Embed FieldSet Font FrameSet Frame " +
+      "Heading HR Legend Map Marquee Menu Meter Mod OList Object OptGroup Output Param Picture Pre Progress " +
+      "Quote Source TableCaption TableCell TableCol TableRow TableSection Time Title Track Unknown").split(" "))
+    if (!g["HTML" + name + "Element"]) g["HTML" + name + "Element"] = class extends Element {};
+  for (const [name, parent] of [["ShadowRoot", DocumentFragment], ["CDATASection", Text],
+      ["ProcessingInstruction", CharacterData], ["DocumentType", Node], ["Attr", Node],
+      ["MathMLElement", Element]])
+    if (!g[name]) g[name] = class extends parent {};
+  for (const name of ["Range", "StaticRange", "Selection", "NamedNodeMap", "DOMTokenList", "CSSStyleDeclaration",
+      "CSSStyleSheet", "StyleSheet", "CSSRule", "Navigator", "Screen", "Location", "History", "Performance"])
+    if (!g[name]) g[name] = function () { throw new TypeError("Illegal constructor"); };
   g.SVGSVGElement = class extends Element {
     static [Symbol.hasInstance](x) { return x instanceof g.SVGElement && x.localName === "svg"; }
   };
@@ -616,12 +684,15 @@
   };
   Form.prototype.submit = Form.prototype.requestSubmit = function () {
     if (!this.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }))) return;
-    if ((this.getAttribute("method") || "get").toLowerCase() !== "get") return;
+    const method = (this.getAttribute("method") || "get").toLowerCase();
+    if (method !== "get" && method !== "post") return;
     const data = new URLSearchParams();
     for (const el of this.elements)
       if (el.name && !el.disabled && !((el.type === "checkbox" || el.type === "radio") && !el.checked))
         data.append(el.name, el.value);
-    __navigate((this.getAttribute("action") || location.pathname) + "?" + data);
+    const action = this.getAttribute("action") || location.href;
+    if (method === "post") __submit(action, String(data));
+    else __navigate(action.split("?")[0] + "?" + data);
   };
 
   // `"onclick" in element` is how libraries detect events.
@@ -839,7 +910,7 @@
     }
     createTextNode(t) { return wrap(__text(String(t))); }
     createComment(t) { return wrap(__comment(String(t))); }
-    createDocumentFragment() { return new DocumentFragment(__create("kyanite-fragment", "")); }
+    createDocumentFragment() { return wrap(__create("kyanite-fragment", "")); }
     createEvent() { return new Event(""); }
     createRange() {
       return { setStart() {}, setEnd() {}, collapse() {}, selectNodeContents() {},
@@ -981,7 +1052,7 @@
   g.console = {};
   for (const level of ["log", "info", "warn", "error", "debug"])
     g.console[level] = (...a) => __log(level, a.map(show).join(" "));
-  g.alert = (m) => __log("alert", show(m));
+  g.alert = (m = "") => { __log("alert", show(m)); __dialog(0, show(m), ""); };
 
   // Timers
   let nextId = 1;
@@ -1187,14 +1258,28 @@
 
   const cookies = new Map();  // visible to this page's scripts only
   Object.defineProperty(document, "cookie", {
-    get: () => [...cookies].map(([k, v]) => k + "=" + v).join("; "),
+    get: () => __cookieGet() ?? [...cookies].map(([k, v]) => k + "=" + v).join("; "),
     set: (v) => {
+      if (__cookieSet(String(v))) return;
       const pair = String(v).split(";")[0], i = pair.indexOf("=");
       if (i > 0) cookies.set(pair.slice(0, i).trim(), pair.slice(i + 1).trim());
     },
   });
   class Observer { observe() {} unobserve() {} disconnect() {} takeRecords() { return []; } }
-  g.MutationObserver = g.ResizeObserver = g.PerformanceObserver = Observer;
+  g.ResizeObserver = g.PerformanceObserver = Observer;
+  g.MutationObserver = g.WebKitMutationObserver = class MutationObserver {
+    constructor(callback) { this._callback = callback; this._records = []; this._targets = new Map(); }
+    observe(target, options = {}) {
+      this._targets.set(target, {
+        ...options,
+        attributes: options.attributes ?? !!(options.attributeFilter || options.attributeOldValue),
+        characterData: options.characterData ?? !!options.characterDataOldValue,
+      });
+      observers.add(this);
+    }
+    disconnect() { this._targets.clear(); this._records = []; observers.delete(this); }
+    takeRecords() { return this._records.splice(0); }
+  };
   // Everything counts as visible, so that lazy content appears.
   g.IntersectionObserver = class extends Observer {
     constructor(callback) { super(); this._callback = callback; }
@@ -1207,7 +1292,9 @@
     const q = String(media);
     const min = /min-width:\s*([\d.]+)(px|em|rem)/.exec(q), max = /max-width:\s*([\d.]+)(px|em|rem)/.exec(q);
     const px = (m) => Number(m[1]) * (m[2] === "px" ? 1 : 16);
-    const matches = !/dark|print|reduce|hover: none|coarse/.test(q) && !!(min || max || /light|screen|hover|fine/.test(q))
+    const scheme = /prefers-color-scheme:\s*(dark|light)/.exec(q);
+    const matches = scheme ? (scheme[1] === "dark") === __dark()
+      : !/print|reduce|hover: none|coarse/.test(q) && !!(min || max || /screen|hover|fine/.test(q))
       && (!min || innerWidth >= px(min)) && (!max || innerWidth <= px(max));
     return { media: q, matches, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} };
   };
@@ -1228,8 +1315,8 @@
   g.scrollTo = g.scrollBy = g.scroll = () => {};
   g.open = (url) => { if (url) __navigate(String(url)); return null; };
   g.close = g.focus = g.blur = g.print = g.stop = () => {};
-  g.confirm = () => false;
-  g.prompt = () => null;
+  g.confirm = (m = "") => __dialog(1, String(m), "") != null;
+  g.prompt = (m = "", value = "") => __dialog(2, String(m), String(value)) ?? null;
 
   g.Image = class Image { constructor() { return document.createElement("img"); } };
   g.MessageChannel = class MessageChannel {

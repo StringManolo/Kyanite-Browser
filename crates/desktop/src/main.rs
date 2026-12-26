@@ -2,6 +2,7 @@
 
 mod app;
 mod chrome;
+mod dialog;
 mod i18n;
 mod pages;
 mod scroll;
