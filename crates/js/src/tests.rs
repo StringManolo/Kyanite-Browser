@@ -565,3 +565,40 @@ fn modules_that_import_an_awaiting_one_can_be_imported_again() {
     ");
     assert_eq!(out, "ms ms ms");
 }
+
+#[test]
+fn removed_elements_take_no_styles_and_window_is_an_event_target() {
+    let (doc, js) = page("<p></p>");
+    let out = result_of(&js, &doc, "
+        for (let i = 0; i < 3; i++) {
+            const s = document.createElement('style');
+            s.textContent = 'p{color:red}';
+            document.head.appendChild(s);
+            s.textContent = 'p{color:blue}';
+            s.remove();
+        }
+        const sheet = new CSSStyleSheet();
+        sheet.replaceSync('a{}');
+        out([window instanceof EventTarget, window instanceof Window, typeof new Range().setStart]);
+    ");
+    assert_eq!(out, "true,true,function");
+}
+
+#[test]
+fn what_shadow_dom_polyfills_rely_on() {
+    let (doc, js) = page("<p></p>");
+    let out = result_of(&js, &doc, "
+        const parent = Object.getOwnPropertyDescriptor(Node.prototype, 'parentNode').get;
+        const event = new Event('x', { bubbles: true, composed: true, target: 1 });
+        out([
+            document instanceof Node,
+            parent.call(document.documentElement) === document,
+            parent.call(document),
+            !!Object.getOwnPropertyDescriptor(Event.prototype, 'target').get,
+            event.target,
+            event.composed,
+            typeof CustomElementRegistry.prototype.define,
+        ]);
+    ");
+    assert_eq!(out, "true,true,,true,,true,function");
+}

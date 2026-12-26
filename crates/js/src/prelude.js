@@ -31,7 +31,8 @@
     return n;
   };
   const report = (e) => __log("error", String(e) + (e && e.stack ? "\n" + e.stack : ""));
-  const safe = (fn, self, ...args) => { try { return fn.apply(self, args); } catch (e) { report(e); } };
+  // An optional callback that is not there is not an error.
+  const safe = (fn, self, ...args) => { if (typeof fn !== "function") return; try { return fn.apply(self, args); } catch (e) { report(e); } };
   g.reportError = report;
 
   const captures = (options) => options === true || !!(options && options.capture);
@@ -56,8 +57,8 @@
     }
     // phase: 1 capturing, 2 at the target, 3 bubbling
     _fire(event, phase) {
-      event.currentTarget = this;
-      event.eventPhase = phase;
+      event._current = this;
+      event._phase = phase;
       const list = [...(listeners.get(this._key) || [])]
         .filter((l) => l.type === event.type && (phase === 2 || l.capture === (phase === 1)));
       if (phase === 2) list.sort((a, b) => b.capture - a.capture);
@@ -88,18 +89,25 @@
 
   class Event {
     constructor(type, init = {}) {
-      Object.assign(this, init);
+      // Extra members of `init`, never over the accessors below.
+      for (const key in init) if (!(key in this)) this[key] = init[key];
+      this._composed = !!init.composed;
       this.type = String(type);
       this.bubbles = !!init.bubbles;
       this.cancelable = !!init.cancelable;
       this.defaultPrevented = false;
       this.isTrusted = false;
       this.timeStamp = Date.now();
-      this.eventPhase = 0;
-      this.target = this.currentTarget = null;
+      this._phase = 0;
+      this._target = this._current = null;
       this._stop = this._now = false;
       this._path = [];
     }
+    // Accessors, as in browsers: polyfills of shadow DOM redefine them.
+    get target() { return this._target; }
+    get currentTarget() { return this._current; }
+    get eventPhase() { return this._phase; }
+    get composed() { return this._composed; }
     preventDefault() { this.defaultPrevented = true; }
     stopPropagation() { this._stop = true; }
     stopImmediatePropagation() { this._stop = this._now = true; }
@@ -116,15 +124,15 @@
     g[name] = class extends Event {};
 
   function run(path, event) {
-    event.target = path[0];
+    event._target = path[0];
     event._path = path;
     event._stop = event._now = false;
     for (let i = path.length - 1; i > 0 && !event._stop; i--) path[i]._fire(event, 1);
     if (!event._stop) path[0]._fire(event, 2);
     if (event.bubbles)
       for (let i = 1; i < path.length && !event._stop; i++) path[i]._fire(event, 3);
-    event.eventPhase = 0;
-    event.currentTarget = null;
+    event._phase = 0;
+    event._current = null;
     return !event.defaultPrevented;
   }
 
@@ -601,7 +609,9 @@
     if (upgraded.has(element) && definitions.get(element.localName)?.observed.includes(name))
       safe(element.attributeChangedCallback, element, name, before, after, null);
   };
-  g.customElements = {
+  // A prototype of its own: polyfills replace `define` there.
+  g.CustomElementRegistry = function CustomElementRegistry() { throw new TypeError("Illegal constructor"); };
+  g.CustomElementRegistry.prototype = {
     define(name, cls) {
       name = String(name);
       if (!name.includes("-")) throw new SyntaxError("Not a custom element name: " + name);
@@ -621,6 +631,7 @@
     },
     upgrade(root) { customIn(root).forEach(upgrade); },
   };
+  g.customElements = Object.create(g.CustomElementRegistry.prototype);
   g.HTMLMediaElement = g.HTMLVideoElement;
   Object.defineProperty(g.HTMLTemplateElement.prototype, "content",
     { get() { return wrap(__template(this._h)); }, configurable: true });
@@ -633,8 +644,18 @@
       ["ProcessingInstruction", CharacterData], ["DocumentType", Node], ["Attr", Node],
       ["MathMLElement", Element]])
     if (!g[name]) g[name] = class extends parent {};
-  for (const name of ["Range", "StaticRange", "Selection", "NamedNodeMap", "DOMTokenList", "CSSStyleDeclaration",
-      "CSSStyleSheet", "StyleSheet", "CSSRule", "Navigator", "Screen", "Location", "History", "Performance"])
+  // These two can be built by scripts. Adopted style sheets are kept, not applied.
+  g.Range = function Range() { return document.createRange(); };
+  g.CSSStyleSheet = class CSSStyleSheet {
+    constructor() { this.cssRules = []; this.disabled = false; }
+    get rules() { return this.cssRules; }
+    insertRule(text, index = 0) { this.cssRules.splice(index, 0, { cssText: String(text) }); return index; }
+    deleteRule(index) { this.cssRules.splice(index, 1); }
+    replaceSync(text) { this.cssRules = [{ cssText: String(text) }]; }
+    replace(text) { this.replaceSync(text); return Promise.resolve(this); }
+  };
+  for (const name of ["StaticRange", "Selection", "NamedNodeMap", "DOMTokenList", "CSSStyleDeclaration",
+      "StyleSheet", "CSSRule", "Navigator", "Screen", "Location", "History", "Performance"])
     if (!g[name]) g[name] = function () { throw new TypeError("Illegal constructor"); };
   g.SVGSVGElement = class extends Element {
     static [Symbol.hasInstance](x) { return x instanceof g.SVGElement && x.localName === "svg"; }
@@ -868,8 +889,26 @@
   g.NodeIterator = NodeIterator;
 
   const root = () => wrap(__root());
-  const document = new (class Document extends EventTarget {
-    constructor() { super(); this._key = "document"; this.readyState = "loading"; this._focus = null; }
+  const document = new (class Document extends Node {
+    // A node with no handle: what is in it is the root element.
+    get ownerDocument() { return null; }
+    get parentNode() { return null; }
+    get parentElement() { return null; }
+    get childNodes() { return [root()]; }
+    get children() { return [root()]; }
+    get firstChild() { return root(); }
+    get lastChild() { return root(); }
+    get firstElementChild() { return root(); }
+    get lastElementChild() { return root(); }
+    get nextSibling() { return null; }
+    get previousSibling() { return null; }
+    get isConnected() { return true; }
+    get textContent() { return null; }
+    set textContent(v) {}
+    hasChildNodes() { return true; }
+    getRootNode() { return this; }
+    // The handle of the root node: scripts call the getters of Node on it too.
+    constructor() { super(__document()); this._key = "document"; nodes.set(this._h, this); this.readyState = "loading"; this._focus = null; }
     get nodeType() { return 9; }
     get nodeName() { return "#document"; }
     get documentElement() { return root(); }
@@ -960,7 +999,11 @@
   Object.defineProperty(g, "_key", { value: "window" });
   g.dispatchEvent = (e) => run([win], e);
   g.window = g.self = g.top = g.parent = g.frames = g;
-  g.Window = function Window() {};
+  // As in browsers: window -> Window.prototype -> EventTarget.prototype.
+  g.Window = function Window() { throw new TypeError("Illegal constructor"); };
+  g.Window.prototype = Object.create(EventTarget.prototype,
+    { constructor: { value: g.Window, writable: true, configurable: true } });
+  Object.setPrototypeOf(g, g.Window.prototype);
 
   // The address. `history.pushState` changes it without loading anything.
   let address = __href;

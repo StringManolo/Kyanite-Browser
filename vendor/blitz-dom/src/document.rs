@@ -1673,12 +1673,36 @@ impl BaseDocument {
     }
 
     pub fn upsert_stylesheet_for_node(&mut self, node_id: NodeId) {
+        // A script may have removed the element before its styles were read.
+        if !self.takes_stylesheet(node_id) {
+            return;
+        }
         let raw_styles = self.nodes[node_id].text_content();
         let sheet = self.make_stylesheet(raw_styles, Origin::Author);
         self.add_stylesheet_for_node(sheet, node_id);
     }
 
+    /// Whether `node_id` is still an element of the document.
+    fn takes_stylesheet(&self, node_id: NodeId) -> bool {
+        self.nodes
+            .get(node_id)
+            .is_some_and(|node| node.flags.is_in_document() && node.element_data().is_some())
+    }
+
+    /// Takes a sheet out of the cascade, if it is in it: Stylo panics otherwise.
+    pub(crate) fn forget_stylesheet(&mut self, sheet: DocumentStyleSheet) {
+        let known = (0..self.stylist.sheet_count(Origin::Author))
+            .any(|i| self.stylist.sheet_at(Origin::Author, i) == Some(&sheet));
+        if known {
+            self.stylist.remove_stylesheet(sheet, &self.guard.read());
+        }
+    }
+
     pub fn add_stylesheet_for_node(&mut self, stylesheet: DocumentStyleSheet, node_id: NodeId) {
+        // The download of a `<link>` may end after a script has removed it.
+        if !self.takes_stylesheet(node_id) {
+            return;
+        }
         if let Some(media) = self.nodes[node_id].element_data().and_then(|element| {
             element
                 .attrs
@@ -1691,7 +1715,7 @@ impl BaseDocument {
         self.stylesheet_generation += 1;
 
         if let Some(old) = old {
-            self.stylist.remove_stylesheet(old, &self.guard.read())
+            self.forget_stylesheet(old);
         }
 
         // Fetch @font-face fonts

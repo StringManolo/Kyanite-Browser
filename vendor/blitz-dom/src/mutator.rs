@@ -1466,8 +1466,7 @@ impl<'doc> DocumentMutator<'doc> {
             }
         };
 
-        let guard = self.doc.guard.read();
-        self.doc.stylist.remove_stylesheet(stylesheet, &guard);
+        self.doc.forget_stylesheet(stylesheet);
         self.doc
             .stylist
             .force_stylesheet_origins_dirty(Origin::Author.into());
