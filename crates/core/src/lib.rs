@@ -3,6 +3,7 @@
 pub mod config;
 pub mod cookies;
 pub mod data;
+pub mod dump;
 pub mod download;
 pub mod log;
 pub mod net;

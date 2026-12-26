@@ -24,7 +24,7 @@ use kyanite_core::socket::{self, Incoming, Outgoing};
 use kyanite_core::storage::Sites;
 use kyanite_core::net::{Fetched, Net, ScriptResponse, script_request};
 use kyanite_core::tabs::{Tabs, Visit};
-use kyanite_core::{escape, log};
+use kyanite_core::{dump, escape, log};
 use kyanite_js::{
     Action, Area, Cookies, DialogKind, Engine, Options, PageDocument, SocketCommand, SocketEvent, Source, Storage,
     scripts,
@@ -439,6 +439,9 @@ impl App {
         if font_size != "16" {
             document.add_user_agent_stylesheet(UserAgentStylesheet::parse(&format!(":root{{font-size:{font_size}px}}")));
         }
+        if !private {
+            dump::save("page", url.as_str(), html.as_bytes());
+        }
         // With scripts on, `<noscript>` has nothing to say (nor styles to apply).
         if run_scripts {
             for node in document.query_selector_all("noscript").unwrap_or_default() {
@@ -536,11 +539,15 @@ impl App {
         }));
         // For `import` and for scripts added while running.
         let (client, handle) = (net.client(), self.runtime.handle().clone());
+        let private = self.tabs.get_mut(ready.tab).is_some_and(|t| t.private);
         engine.set_fetch(Arc::new(move |url: &Url| {
             log::line(&format!("import {url}"));
             let request = Net::bytes(&client, Request::get(url.clone()));
             let (_, body) = handle.block_on(async { tokio::time::timeout(IMPORT_TIMEOUT, request).await })
                 .map_err(|_| "timed out".to_owned())??;
+            if !private {
+                dump::save("import", url.as_str(), &body);
+            }
             Ok(String::from_utf8_lossy(&body).into_owned())
         }));
         for script in &ready.scripts {
@@ -550,11 +557,13 @@ impl App {
         }
         for (i, script) in ready.scripts.iter().enumerate() {
             let kind = if script.module { "module" } else { "script" };
-            // Private tabs leave no addresses in the log.
-            let private = self.tabs.get_mut(ready.tab).is_some_and(|t| t.private);
+            // Private tabs leave no addresses in the log, and nothing on disk.
             let from = script.address.as_deref().filter(|a| !private && !a.starts_with("data:")).unwrap_or("");
             log::line(&format!("{kind} {}/{} ({} bytes) {from}", i + 1, ready.scripts.len(), script.code.len()));
             let address = script.address.clone().unwrap_or_else(|| format!("{url}#inline-{i}"));
+            if !private {
+                dump::save("script", &address, script.code.as_bytes());
+            }
             if script.module {
                 engine.run_module(&address, &script.code);
             } else {
@@ -562,6 +571,11 @@ impl App {
             }
         }
         engine.loaded();
+        // What the scripts left, to compare with what arrived.
+        if !private && let Some(page) = self.pages.get(&ready.tab).and_then(|p| p.doc.as_ref()) {
+            let document = page.borrow();
+            dump::save("dom", url.as_str(), document.root_element().outer_html().as_bytes());
+        }
         *cell.borrow_mut() = Some(engine);
         self.after_scripts();
     }
@@ -596,9 +610,13 @@ impl App {
         let net = self.net_of(tab);
         let client = if ask.cors { net.anonymous_client() } else { net.client() };
         let proxy = self.inner.proxy.clone();
+        let asked = (!self.is_private(tab)).then(|| ask.url.to_string());
         self.runtime.spawn(async move {
             let answer =
                 script_request(client, page.origin(), ask.url, &ask.method, ask.body, &ask.headers, ask.cors).await;
+            if let Some(asked) = asked {
+                dump::save("fetch", &asked, answer.body.as_bytes());
+            }
             Self::send(&proxy, Response { tab, seq, id: ask.id, answer });
         });
     }

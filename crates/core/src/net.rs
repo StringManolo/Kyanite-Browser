@@ -290,7 +290,12 @@ impl NetProvider for Net {
                 log::line(&format!("resource {asked}"));
             }
             match Net::bytes(&client, request).await {
-                Ok((url, bytes)) => handler.bytes(url.to_string(), bytes),
+                Ok((url, bytes)) => {
+                    if !quiet {
+                        crate::dump::save("resource", url.as_str(), &bytes);
+                    }
+                    handler.bytes(url.to_string(), bytes)
+                }
                 Err(error) => {
                     if !quiet {
                         log::line(&format!("resource failed {asked}: {error}"));
