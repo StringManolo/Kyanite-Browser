@@ -9,6 +9,7 @@ mod wasm;
 mod worker;
 
 pub use engine::{Action, Area, Cookies, DialogKind, Dialogs, Engine, Options, SocketCommand, SocketEvent, Storage};
+pub use kyanite_core::csp::Csp;
 pub use modules::Fetch;
 pub use page::{PageDocument, Script, Source, scripts};
 

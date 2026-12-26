@@ -1,6 +1,6 @@
 [package]
 name = "kyanite-core"
-version = "0.7.0"
+version = "0.8.0"
 edition = "2024"
 
 # No windows or toolkit: shared by Desktop, Android and Terminal.
@@ -30,3 +30,6 @@ ring = "0.17"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 cookie_store = { version = "0.22", features = ["serde_json"] }
+# For `SameSite`, which cookie_store keeps but does not re-export.
+cookie = "0.18"
+psl = "2.1.284"

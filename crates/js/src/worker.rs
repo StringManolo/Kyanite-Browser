@@ -16,7 +16,7 @@ use crate::modules::Fetch;
 
 pub(crate) enum ToWorker {
     Message(String),
-    Respond { id: u32, status: u16, body: String, headers: Vec<(String, String)> },
+    Respond { id: u32, status: u16, body: Vec<u8>, headers: Vec<(String, String)> },
     Socket { id: u32, event: SocketEvent },
 }
 

@@ -405,6 +405,7 @@ fn developer(lang: Lang, data: &Data<'_>) -> String {
     }
     html += &row("JavaScript", &switch(lang, c, "developer.javascript"));
     html += &row(lang.t("Styles, images and fonts", "Estilos, imágenes y fuentes"), &switch(lang, c, "developer.resources"));
+    html += &row("Content-Security-Policy", &switch(lang, c, "developer.csp"));
     html += &row("User agent", &field(lang, c, "developer.user_agent", c.user_agent()));
     html += &row("Proxy", &field(lang, c, "developer.proxy", "socks5://127.0.0.1:9050"));
     html += &format!(

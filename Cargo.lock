@@ -2271,7 +2271,7 @@ dependencies = [
 
 [[package]]
 name = "kyanite-browser"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "anyrender",
  "anyrender_vello_cpu",
@@ -2291,16 +2291,18 @@ dependencies = [
 
 [[package]]
 name = "kyanite-core"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "blitz-dom",
  "blitz-traits",
+ "cookie",
  "cookie_store",
  "data-url",
  "futures-util",
  "image",
  "libc",
  "percent-encoding",
+ "psl",
  "rcgen",
  "reqwest",
  "ring",
@@ -2316,12 +2318,13 @@ dependencies = [
 
 [[package]]
 name = "kyanite-js"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "aes-gcm",
  "blitz-dom",
  "blitz-html",
  "blitz-traits",
+ "kyanite-core",
  "p256 0.13.2",
  "ring",
  "rquickjs",
@@ -3236,6 +3239,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "985e7ec9bb745e6ce6535b544d84d6cd6f7ad8bd711c398938ae983b91a766d9"
 dependencies = [
  "unicode-ident",
+]
+
+[[package]]
+name = "psl"
+version = "2.1.284"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c1efa97a61df3b3d545f834703de3e5557f9f3669f7795e66c7bbac012a89afe"
+dependencies = [
+ "psl-types",
 ]
 
 [[package]]

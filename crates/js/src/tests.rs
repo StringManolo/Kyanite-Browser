@@ -66,7 +66,7 @@ fn timers_promises_and_requests() {
     let actions = js.take_actions();
     let [Action::Fetch { id, url, .. }] = actions.as_slice() else { panic!("{actions:?}") };
     assert_eq!(url.as_str(), "http://a.test/api");
-    js.respond(*id, 200, r#"{"v":"listo"}"#, &[]);
+    js.respond(*id, 200, br#"{"v":"listo"}"#, &[]);
     assert_eq!(text(&doc, "p"), "listo");
     assert_eq!(js.take_actions(), [Action::Navigate(Url::parse("http://a.test/dir/next").unwrap())]);
 }
@@ -601,4 +601,60 @@ fn what_shadow_dom_polyfills_rely_on() {
         ]);
     ");
     assert_eq!(out, "true,true,,true,,true,function");
+}
+
+#[test]
+fn fetch_moves_bytes_both_ways() {
+    let (doc, js) = page("<p></p>");
+    js.run("t", "const show = (t) => document.querySelector('p').textContent += t + ';';
+        const form = new FormData();
+        form.append('f', new Blob([new Uint8Array([0, 255, 128])], { type: 'a/b' }), 'x.bin');
+        fetch('/up', { method: 'POST', body: new Uint8Array([9, 0, 255, 8]).subarray(1, 3) })
+            .then(async (r) => show(new Uint8Array(await r.arrayBuffer()).join() + ' ' + (await r.blob()).size));
+        fetch('/form', { method: 'POST', body: form });
+        const x = new XMLHttpRequest();
+        x.open('GET', '/x');
+        x.responseType = 'arraybuffer';
+        x.onload = () => show(new Uint8Array(x.response).join());
+        x.send();
+        const d = new TextDecoder();
+        show(d.decode(new Uint8Array([0x61, 0xc3]), { stream: true }) + d.decode(new Uint8Array([0xb1])));
+        show(new TextDecoder('latin1').decode(new Uint8Array([0xf1])));");
+    let actions = js.take_actions();
+    let [Action::Fetch { id: up, body, .. }, Action::Fetch { body: form, headers, .. }, Action::Fetch { id: xhr, .. }] =
+        actions.as_slice()
+    else {
+        panic!("{actions:?}")
+    };
+    assert_eq!(body, &[0, 255]);
+    assert!(headers.iter().any(|(n, v)| n == "content-type" && v.starts_with("multipart/form-data; boundary=")));
+    assert!(form.windows(3).any(|w| w == [0, 255, 128]));
+    assert!(String::from_utf8_lossy(form).contains("name=\"f\"; filename=\"x.bin\"\r\nContent-Type: a/b\r\n"));
+    js.respond(*up, 200, &[1, 200, 0], &[]);
+    js.respond(*xhr, 200, &[255, 0, 7], &[]);
+    assert_eq!(text(&doc, "p"), "añ;ñ;1,200,0 3;255,0,7;");
+}
+
+#[test]
+fn content_security_policy_stops_text_becoming_code() {
+    let (doc, js) = page("<p></p><button onclick=\"window.handled = true\">b</button>");
+    let mut csp = Csp::new(&Url::parse("http://a.test/dir/page").unwrap());
+    csp.add("default-src 'self'; script-src 'nonce-n'");
+    js.set_policy(std::sync::Arc::new(csp));
+    js.run("t", "const out = [];
+        for (const attempt of [() => eval('1'), () => Function('return 1')(), () => (function () {}).constructor('1')])
+          try { attempt(); out.push('ran'); } catch (e) { out.push(e.name); }
+        out.push(String((() => {}) instanceof Function));
+        const made = (nonce, text) => { const s = document.createElement('script'); if (nonce) s.nonce = nonce;
+          s.textContent = text; document.body.appendChild(s); };
+        made('n', 'out.push(\"nonce\")');
+        made(null, 'out.push(\"bare\")');
+        setTimeout('out.push(\"timer\")', 0);
+        document.querySelector('button').click();
+        out.push(String(window.handled));
+        try { new Worker('/w.js'); out.push('worker'); } catch (e) { out.push(e.name); }
+        ");
+    // Added scripts run after the one that added them.
+    js.run("t2", "document.querySelector('p').textContent = out.join(' ');");
+    assert_eq!(text(&doc, "p"), "EvalError EvalError EvalError true undefined SecurityError nonce");
 }

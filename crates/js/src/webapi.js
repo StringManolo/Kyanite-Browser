@@ -1366,7 +1366,7 @@
       super();
       this.onmessage = this.onerror = null;
       this._id = __workerStart(String(url), options.type === "module", String(options.name ?? ""));
-      if (!this._id) throw failure("SecurityError", "Workers can only run code of this site: " + url);
+      if (!this._id) throw failure("SecurityError", "Workers can only run code of this site that its Content-Security-Policy allows: " + url);
       workers.set(this._id, this);
     }
     postMessage(data) { if (workers.has(this._id)) __workerSend(this._id, pack(data)); }
@@ -1395,7 +1395,7 @@
     g.__deliver = (data) => { if (!closed) g.dispatchEvent(message(unpack(data))); };
     g.WorkerGlobalScope = g.DedicatedWorkerGlobalScope = function WorkerGlobalScope() {};
     g.importScripts = (...urls) => {
-      for (const url of urls) __runScript(0, new URL(url, location.href).href, "", false);
+      for (const url of urls) __runScript(0, new URL(url, location.href).href, "", false, null);
     };
   };
 })();

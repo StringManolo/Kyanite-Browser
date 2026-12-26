@@ -22,12 +22,13 @@ pub const DEFAULTS: &[(&str, &str)] = &[
     ("developer.enabled", "false"),
     ("developer.javascript", "true"),
     ("developer.resources", "true"),
+    ("developer.csp", "true"),
     ("developer.user_agent", ""),
     ("developer.proxy", ""),
     ("developer.disabled_apis", ""),
 ];
 
-pub const USER_AGENT: &str = "Mozilla/5.0 (X11; Linux) KyaniteBrowser/0.7";
+pub const USER_AGENT: &str = "Mozilla/5.0 (X11; Linux) KyaniteBrowser/0.8";
 
 /// `%s` is replaced by what was typed.
 pub const ENGINES: &[(&str, &str)] = &[

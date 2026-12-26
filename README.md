@@ -67,7 +67,20 @@ large enough for React 18, custom elements, events, timers, `URL`, `fetch`,
 - dialogs, forms and drop-down lists (lists need JavaScript on the page)
 
 `fetch` and `XMLHttpRequest` reach other origins only when they allow it, without
-cookies. `document.cookie` uses the same cookie jar as the network.
+cookies. `document.cookie` uses the same cookie jar as the network. Bodies are
+bytes both ways (`arrayBuffer`, `Blob`, `FormData` uploads).
+
+## Security
+
+- Cookies: `HttpOnly`, `Secure`, `SameSite` (`Lax` when a cookie says nothing)
+  and the public suffix list.
+- HSTS is remembered (in `hsts.json`), and https pages do not load plain http.
+  There is no preload list, so the first visit typed as `http://` is not covered.
+- `Content-Security-Policy`: scripts, inline handlers, `eval`, connections,
+  workers, forms and downloaded styles, images and fonts. Inline styles are not
+  restricted, and code inside workers is not either. Developer mode can switch it off.
+
+There is no sandbox: a bug in the browser runs with your user's rights.
 
 `Intl` covers English and Spanish only. Frames are not loaded (an empty one has a
 blank document) and a 2D canvas accepts drawing calls but paints nothing.
@@ -78,7 +91,7 @@ talks directly over UDP and shows sites your network address; with a proxy set i
 is switched off.
 
 Missing: WebGL, video, shadow DOM, service workers, CORS
-preflight, binary `fetch` bodies, file pickers, RSA and AES-CBC. Sites such as
+preflight, file pickers, RSA and AES-CBC. Sites such as
 YouTube will not work.
 Script errors are written to the log with the code around the failing spot.
 

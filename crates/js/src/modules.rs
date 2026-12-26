@@ -11,6 +11,8 @@ use rquickjs::module::Declared;
 use rquickjs::{CatchResultExt, Ctx, Error, Function, Module, Result};
 use url::Url;
 
+use crate::Csp;
+
 /// Gets the text of a script. Blocks until it has it.
 pub type Fetch = std::sync::Arc<dyn Fn(&Url) -> std::result::Result<String, String> + Send + Sync>;
 
@@ -85,6 +87,8 @@ pub(crate) struct Sources {
     /// Sources already at hand, by address.
     pub known: RefCell<HashMap<String, String>>,
     pub fetch: RefCell<Option<Fetch>>,
+    /// What the page lets itself import.
+    pub csp: RefCell<std::sync::Arc<Csp>>,
     /// The end of the current turn; time spent downloading does not count.
     pub deadline: Rc<Cell<Instant>>,
 }
@@ -125,6 +129,10 @@ impl Resolver for Modules {
 
 impl Loader for Modules {
     fn load<'js>(&mut self, ctx: &Ctx<'js>, name: &str, _: Option<ImportAttributes<'js>>) -> Result<Module<'js, Declared>> {
+        let known = self.0.known.borrow().contains_key(name);
+        if !known && !Url::parse(name).is_ok_and(|url| self.0.csp.borrow().allows_import(&url)) {
+            return Err(Error::new_loading_message(name, "blocked by the page's Content-Security-Policy"));
+        }
         let code = self.0.get(name).map_err(|e| Error::new_loading_message(name, e))?;
         declare(ctx, name, code)
     }

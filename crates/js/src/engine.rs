@@ -8,8 +8,11 @@ use std::time::{Duration, Instant};
 
 use blitz_dom::{BaseDocument, LocalName, NodeData, NodeId, QualName, ns};
 use rquickjs::context::EvalOptions;
-use rquickjs::{CatchResultExt, Context, Ctx, Function, Runtime};
+use rquickjs::{TypedArray, CatchResultExt, Context, Ctx, Function, Runtime};
 use url::Url;
+
+use kyanite_core::csp::Kind;
+use crate::Csp;
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -26,6 +29,22 @@ const PRELUDE: &str = include_str!("prelude.js");
 const WEBAPI: &str = include_str!("webapi.js");
 const COMPAT: &str = include_str!("compat.js");
 const INTL: &str = include_str!("intl.js");
+
+/// Without `'unsafe-eval'`, text does not turn into code.
+const NO_EVAL: &str = r#"(() => {
+  const refused = () => { throw new EvalError("blocked by the page's Content-Security-Policy"); };
+  for (const sample of [function () {}, async function () {}, function* () {}, async function* () {}])
+    Object.defineProperty(Object.getPrototypeOf(sample), "constructor", { value: refused, configurable: true });
+  const blocked = function Function() { refused(); };
+  blocked.prototype = Object.getPrototypeOf(function () {});
+  Object.defineProperty(blocked.prototype, "constructor", { value: blocked, configurable: true });
+  globalThis.Function = blocked;
+  globalThis.eval = function () { refused(); };
+})();"#;
+
+fn utf8_encode<'js>(ctx: Ctx<'js>, text: String) -> rquickjs::Result<TypedArray<'js, u8>> {
+    TypedArray::new(ctx, text.into_bytes())
+}
 
 /// Classic scripts are sloppy mode unless they say "use strict", but
 /// `rquickjs` evaluates in strict mode by default: then `name = value` without
@@ -111,7 +130,7 @@ pub enum Action {
     /// order in JSON and the bytes of a message.
     Peer { id: u32, command: String, data: Vec<u8> },
     /// `cors` marks another origin, which has to allow the answer to be read.
-    Fetch { id: u32, url: Url, method: String, body: String, headers: Vec<(String, String)>, cors: bool },
+    Fetch { id: u32, url: Url, method: String, body: Vec<u8>, headers: Vec<(String, String)>, cors: bool },
 }
 
 #[derive(Debug, PartialEq)]
@@ -329,6 +348,7 @@ impl Engine {
             map: RefCell::new(import_map(&doc.borrow(), url)),
             known: Default::default(),
             fetch: Default::default(),
+            csp: Default::default(),
             deadline: deadline.clone(),
         });
         runtime.set_loader(Modules(modules.clone()), Modules(modules.clone()));
@@ -729,7 +749,7 @@ impl Engine {
         native!("__request", move |id: u32,
                                    to: String,
                                    method: String,
-                                   body: String,
+                                   body: TypedArray<'_, u8>,
                                    headers: Vec<Vec<String>>|
               -> bool {
             let Ok(url) = base.join(&to) else { return false };
@@ -751,9 +771,14 @@ impl Engine {
             if !matches!(url.scheme(), "http" | "https" | "data") || (cors && url.scheme() != "data" && !simple) {
                 return false;
             }
+            // SAFETY: copied at once, no script runs while the slice lives.
+            #[allow(unsafe_code)]
+            let body = unsafe { body.as_bytes() }.unwrap_or_default().to_vec();
             actions.borrow_mut().push(Action::Fetch { id, url, method, body, headers, cors });
             true
         });
+        let sources = self.modules.clone();
+        native!("__cspHandler", move |code: String| -> bool { sources.csp.borrow().allows_handler(&code) });
         let current = self.current.clone();
         native!("__currentScript", move || -> Option<u32> { current.get() });
         let base = url.clone();
@@ -761,8 +786,25 @@ impl Engine {
         let (sources, current) = (self.modules.clone(), self.current.clone());
         globals.set(
             "__runScript",
-            Function::new(ctx.clone(), move |ctx: Ctx<'_>, node: u32, src: Option<String>, text: String, module: bool| {
+            Function::new(ctx.clone(), move |ctx: Ctx<'_>,
+                                            node: u32,
+                                            src: Option<String>,
+                                            text: String,
+                                            module: bool,
+                                            nonce: Option<String>| {
                 let base = &sources.page;
+                let allowed = {
+                    let csp = sources.csp.borrow();
+                    match &src {
+                        Some(src) => base.join(src).is_ok_and(|url| csp.allows_script(&url, nonce.as_deref(), false)),
+                        None => csp.allows_inline(nonce.as_deref(), &text),
+                    }
+                };
+                if !allowed {
+                    let what = src.as_deref().unwrap_or("inline script");
+                    let why = format!("{what}: blocked by the page's Content-Security-Policy");
+                    return Err(rquickjs::Exception::throw_message(&ctx, &why));
+                }
                 let (address, code) = match src {
                     Some(src) => {
                         let address = base.join(&src).map(String::from).unwrap_or(src);
@@ -783,6 +825,13 @@ impl Engine {
             })?,
         )?;
         globals.set("__crypto", Function::new(ctx.clone(), crate::crypto::native)?)?;
+        native!("__utf8Encode", utf8_encode);
+        native!("__utf8Decode", |bytes: TypedArray<'_, u8>| {
+            // SAFETY: copied at once, no script runs while the slice lives.
+            #[allow(unsafe_code)]
+            let bytes = unsafe { bytes.as_bytes() }.unwrap_or_default();
+            String::from_utf8_lossy(bytes).into_owned()
+        });
         let s = self.storage.clone();
         native!("__storeGet", move |area: u8, key: String| -> Option<String> {
             s.borrow().area(area).borrow().get(&key).cloned()
@@ -809,9 +858,13 @@ impl Engine {
             s.borrow().area(area).borrow().keys().cloned().collect()
         });
         let (queue, last, base) = (self.queue.clone(), self.last_worker.clone(), url.clone());
+        let sources = self.modules.clone();
         native!("__workerStart", move |src: String, module: bool, name: String| -> u32 {
             // Workers only run code of their own site.
             let Some(url) = base.join(&src).ok().filter(|u| u.origin() == base.origin()) else { return 0 };
+            if !sources.csp.borrow().allows(Kind::Worker, &url) {
+                return 0;
+            }
             last.set(last.get() + 1);
             queue.borrow_mut().push_back(WorkerOp::Start { id: last.get(), url, module, name });
             last.get()
@@ -1040,6 +1093,15 @@ impl Engine {
         *self.modules.fetch.borrow_mut() = Some(fetch);
     }
 
+    /// The page's `Content-Security-Policy`, to be set before its scripts run.
+    pub fn set_policy(&self, csp: Arc<Csp>) {
+        let eval = csp.allows_eval();
+        *self.modules.csp.borrow_mut() = csp;
+        if !eval {
+            self.turn::<()>("policy", |ctx| ctx.eval(NO_EVAL));
+        }
+    }
+
     /// Sources downloaded beforehand, so that imports find them.
     pub fn provide(&self, address: &str, code: &str) {
         self.modules.known.borrow_mut().insert(address.to_owned(), code.to_owned());
@@ -1104,14 +1166,15 @@ impl Engine {
         self.pump();
     }
 
-    pub fn respond(&self, id: u32, status: u16, body: &str, headers: &[(String, String)]) {
+    pub fn respond(&self, id: u32, status: u16, body: &[u8], headers: &[(String, String)]) {
         let worker = id / WORKER_IDS;
         if worker != 0 && self.outbox.is_none() {
-            let (body, headers) = (body.to_owned(), headers.to_vec());
+            let (body, headers) = (body.to_vec(), headers.to_vec());
             return self.send_to_worker(worker, ToWorker::Respond { id, status, body, headers });
         }
         let headers: Vec<Vec<&str>> = headers.iter().map(|(n, v)| vec![n.as_str(), v.as_str()]).collect();
         self.turn::<()>("response", |ctx| {
+            let body = TypedArray::new(ctx.clone(), body)?;
             ctx.globals().get::<_, Function>("__respond")?.call((id, status, body, headers))
         });
     }

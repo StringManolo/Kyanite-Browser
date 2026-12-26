@@ -2,13 +2,16 @@
 
 pub mod config;
 pub mod cookies;
+pub mod csp;
 pub mod data;
 pub mod dump;
 pub mod download;
+pub mod hsts;
 pub mod log;
 pub mod net;
 pub mod passwords;
 pub mod rtc;
+pub mod site;
 pub mod socket;
 pub mod storage;
 pub mod tabs;

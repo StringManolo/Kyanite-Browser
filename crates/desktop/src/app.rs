@@ -3,7 +3,7 @@
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
-use std::sync::Arc;
+use std::sync::{Arc, PoisonError, RwLock};
 use std::time::{Duration, Instant};
 
 use anyrender_vello_cpu::VelloCpuWindowRenderer;
@@ -14,7 +14,7 @@ use blitz_shell::{
     create_default_event_loop,
 };
 use blitz_traits::navigation::{NavigationOptions, NavigationProvider, NavigationTarget};
-use blitz_traits::net::{Body, EntryValue, NetProvider, Request};
+use blitz_traits::net::{Body, EntryValue, Request};
 use style::values::specified::box_::DisplayInside;
 use tokio::sync::mpsc::{UnboundedSender, unbounded_channel};
 use kyanite_core::config::Config;
@@ -23,7 +23,8 @@ use kyanite_core::passwords::{Login, Passwords};
 use kyanite_core::rtc::{self, Order};
 use kyanite_core::socket::{self, Incoming, Outgoing};
 use kyanite_core::storage::Sites;
-use kyanite_core::net::{Fetched, Net, ScriptResponse, script_request};
+use kyanite_core::csp::{Csp, Kind};
+use kyanite_core::net::{Fetched, Net, ScriptResponse, script_request, upgrade_from};
 use kyanite_core::tabs::{Tabs, Visit};
 use kyanite_core::{dump, escape, log};
 use kyanite_js::{
@@ -84,9 +85,8 @@ struct Ask {
     id: u32,
     url: Url,
     method: String,
-    body: String,
+    body: Vec<u8>,
     headers: Vec<(String, String)>,
-    cors: bool,
 }
 
 /// How long an `import` may keep the window waiting.
@@ -124,6 +124,8 @@ struct Page {
     /// Load that produced the document; replies for older ones are dropped.
     seq: u64,
     url: Option<Url>,
+    /// What the page lets itself do.
+    csp: Arc<Csp>,
     doc: Option<Rc<RefCell<blitz_dom::BaseDocument>>>,
     engine: Rc<RefCell<Option<Engine>>>,
     /// One of the browser's own pages, whose links are commands.
@@ -216,7 +218,7 @@ impl App {
                 drop(mutator);
                 drop(doc);
                 let page =
-                    Page { node, doc_id: None, seq: 0, url: None, doc: None, engine: Rc::default(), internal: false };
+                    Page { node, doc_id: None, seq: 0, url: None, csp: Arc::default(), doc: None, engine: Rc::default(), internal: false };
                 self.pages.insert(id, page);
             }
         }
@@ -276,7 +278,13 @@ impl App {
         view.request_redraw();
     }
 
+    /// Loads what the user asked for.
     fn load(&mut self, tab: u64, request: Request, visit: Visit) {
+        self.load_from(tab, request, visit, None);
+    }
+
+    /// Loads an address; `from` is the page that asked for it.
+    fn load_from(&mut self, tab: u64, mut request: Request, visit: Visit, from: Option<Url>) {
         let internal = request.url.scheme() == "kyanite";
         let net = self.net_of(tab);
         let Some(state) = self.tabs.get_mut(tab) else { return };
@@ -294,9 +302,10 @@ impl App {
         if !private {
             log::line(&format!("loading {}", request.url));
         }
-        let (client, proxy, url) = (net.client(), self.inner.proxy.clone(), request.url.clone());
+        let client = net.for_page(from.as_ref(), &mut request);
+        let (proxy, url) = (self.inner.proxy.clone(), request.url.clone());
         self.runtime.spawn(async move {
-            let result = Net::navigate(client, request).await;
+            let result = Net::navigate(client, request, net.hsts()).await;
             let loaded = Loaded { tab, seq, visit, url, result };
             proxy.send_event(BlitzShellEvent::Embedder(Arc::new(loaded)));
         });
@@ -336,6 +345,7 @@ impl App {
         page.seq = seq;
         page.url = Some(url);
         page.engine = Rc::default();
+        page.csp = Arc::default();
         page.internal = true;
         let document = Rc::new(RefCell::new(document));
         page.doc = Some(document.clone());
@@ -352,8 +362,8 @@ impl App {
     }
 
     fn finish(&mut self, loaded: &Loaded) {
-        let (url, html) = match &loaded.result {
-            Ok(Fetched::Page { url, html }) => (url.clone(), html.clone()),
+        let (url, html, csp) = match &loaded.result {
+            Ok(Fetched::Page { url, html, csp }) => (url.clone(), html.clone(), csp.clone()),
             Ok(Fetched::Download { path, bytes }) => return self.downloaded(loaded, path, *bytes),
             Err(error) => (
                 loaded.url.clone(),
@@ -363,13 +373,14 @@ impl App {
                     escape(loaded.url.as_str()),
                     escape(error)
                 ),
+                Vec::new(),
             ),
         };
         let Some(state) = self.tabs.get_mut(loaded.tab) else { return };
         if !state.commit(loaded.seq, url.clone(), loaded.visit) {
             return;
         }
-        self.show(loaded.tab, loaded.seq, url, &html);
+        self.show(loaded.tab, loaded.seq, url, &html, &csp);
         self.net.jar().save();
         if loaded.result.is_ok() {
             self.remember(loaded.tab);
@@ -409,7 +420,7 @@ impl App {
         if empty {
             state.title = lang.t("Download", "Descarga").into();
             let html = format!("<title>Download</title><p>{}", escape(&notice));
-            self.show(loaded.tab, loaded.seq, loaded.url.clone(), &html);
+            self.show(loaded.tab, loaded.seq, loaded.url.clone(), &html, &[]);
         } else {
             self.notice = Some(notice);
             self.refresh();
@@ -417,7 +428,7 @@ impl App {
     }
 
     /// Builds the document of a tab and starts its scripts.
-    fn show(&mut self, tab: u64, seq: u64, url: Url, html: &str) {
+    fn show(&mut self, tab: u64, seq: u64, url: Url, html: &str, headers: &[String]) {
         let net = self.net_of(tab);
         let private = self.is_private(tab);
         let site = self.config.site(&url);
@@ -428,6 +439,14 @@ impl App {
             && self.config.developer("developer.javascript") == "true"
             && !disabled("KYANITE_NO_JS");
         let font_size = self.config.get("page.font_size").to_owned();
+        let enforce = self.config.developer("developer.csp") == "true";
+        let mut policy = Csp::new(&url);
+        if enforce {
+            headers.iter().for_each(|h| policy.add(h));
+        }
+        // Resources start downloading while the page is parsed; `<meta>`
+        // policies join before their answers are looked at.
+        let shared = Arc::new(RwLock::new(policy.clone()));
         let Some(view) = self.inner.windows.values_mut().next() else { return };
         let Some(page) = self.pages.get_mut(&tab) else { return };
 
@@ -440,7 +459,7 @@ impl App {
             DocumentConfig {
                 base_url: Some(url.to_string()),
                 // Also off with KYANITE_NO_RESOURCES=1.
-                net_provider: resources.then(|| net.clone() as Arc<dyn NetProvider>),
+                net_provider: resources.then(|| net.provider(url.clone(), shared.clone())),
                 navigation_provider: Some(self.navigator.clone()),
                 html_parser_provider: Some(Arc::new(HtmlProvider)),
                 shell_provider: Some(shell_provider),
@@ -460,7 +479,30 @@ impl App {
                 document.mutate().remove_and_drop_all_children(node);
             }
         }
-        let found = scripts(&document, &url);
+        if enforce {
+            for node in document.query_selector_all("meta[http-equiv]").unwrap_or_default() {
+                let Some(element) = document.get_node(node).and_then(|n| n.element_data()) else { continue };
+                let attr = |n: &str| element.attrs().iter().find(|a| *a.name.local == *n).map(|a| a.value.to_string());
+                if attr("http-equiv").is_some_and(|v| v.eq_ignore_ascii_case("content-security-policy"))
+                    && let Some(content) = attr("content")
+                {
+                    policy.add(&content);
+                }
+            }
+        }
+        *shared.write().unwrap_or_else(PoisonError::into_inner) = policy.clone();
+        let mut found = scripts(&document, &url);
+        found.retain(|script| {
+            let nonce = script.nonce.as_deref();
+            let (allowed, what) = match &script.source {
+                Source::Inline(code) => (policy.allows_inline(nonce, code), "an inline script"),
+                Source::External(address) => (policy.allows_script(address, nonce, true), address.as_str()),
+            };
+            if !allowed && !private {
+                log::line(&format!("[js error] Content-Security-Policy blocks {what}"));
+            }
+            allowed
+        });
         let title = document
             .find_title_node()
             .map(|n| n.text_content().trim().to_owned())
@@ -468,7 +510,8 @@ impl App {
             .unwrap_or_else(|| url.host_str().unwrap_or("Page").to_owned());
         page.doc_id = Some(document.id());
         page.seq = seq;
-        page.url = Some(url);
+        page.url = Some(url.clone());
+        page.csp = Arc::new(policy);
         page.engine = Rc::default();
         page.internal = false;
         let document = Rc::new(RefCell::new(document));
@@ -488,18 +531,19 @@ impl App {
 
         // Also off with KYANITE_NO_JS=1.
         if !found.is_empty() && run_scripts {
-            let (client, proxy) = (net.client(), self.inner.proxy.clone());
+            let (net, proxy) = (net.clone(), self.inner.proxy.clone());
             self.runtime.spawn(async move {
                 // All at once, then run in document order.
                 let tasks: Vec<_> = found
                     .into_iter()
                     .map(|script| {
-                        let client = client.clone();
+                        let (net, page) = (net.clone(), url.clone());
                         tokio::spawn(async move {
                             let (address, code) = match script.source {
                                 Source::Inline(code) => (None, code),
-                                Source::External(url) => {
+                                Source::External(mut url) => {
                                     let address = url.to_string();
+                                    let client = net.for_resource(&page, &mut url);
                                     let body = Net::bytes(&client, Request::get(url))
                                         .await
                                         .map_err(|e| log::line(&format!("[js error] {address}: {e}")))
@@ -524,7 +568,7 @@ impl App {
         let net = self.net_of(ready.tab);
         let Some(page) = self.pages.get(&ready.tab).filter(|p| p.seq == ready.seq) else { return };
         let (Some(doc), Some(url)) = (page.doc.clone(), page.url.clone()) else { return };
-        let cell = page.engine.clone();
+        let (cell, csp) = (page.engine.clone(), page.csp.clone());
         let storage = self.storage_of(ready.tab, &url);
         let engine = match Engine::new(doc, &url) {
             Ok(engine) => engine,
@@ -536,6 +580,7 @@ impl App {
             disabled: self.disabled_apis(),
         });
         engine.set_storage(storage);
+        engine.set_policy(csp);
         let (jar, at) = (net.clone(), url.clone());
         let (also, there) = (net.clone(), url.clone());
         engine.set_cookies(Cookies {
@@ -550,11 +595,13 @@ impl App {
             crate::dialog::ask(kind, &site, message, value, lang)
         }));
         // For `import` and for scripts added while running.
-        let (client, handle) = (net.client(), self.runtime.handle().clone());
+        let (from, at, handle) = (net.clone(), url.clone(), self.runtime.handle().clone());
         let private = self.tabs.get_mut(ready.tab).is_some_and(|t| t.private);
         engine.set_fetch(Arc::new(move |url: &Url| {
             log::line(&format!("import {url}"));
-            let request = Net::bytes(&client, Request::get(url.clone()));
+            let mut address = url.clone();
+            let client = from.for_resource(&at, &mut address);
+            let request = Net::bytes(&client, Request::get(address));
             let (_, body) = handle.block_on(async { tokio::time::timeout(IMPORT_TIMEOUT, request).await })
                 .map_err(|_| "timed out".to_owned())??;
             if !private {
@@ -617,17 +664,26 @@ impl App {
         self.net.jar().save();
     }
 
-    fn fetch_for_script(&mut self, tab: u64, seq: u64, ask: Ask) {
-        let Some(page) = self.pages.get(&tab).and_then(|p| p.url.clone()) else { return };
-        let net = self.net_of(tab);
-        let client = if ask.cors { net.anonymous_client() } else { net.client() };
+    fn fetch_for_script(&mut self, tab: u64, seq: u64, mut ask: Ask) {
+        let Some(found) = self.pages.get(&tab) else { return };
+        let (Some(page), csp) = (found.url.clone(), found.csp.clone()) else { return };
+        upgrade_from(&page, &mut ask.url);
         let proxy = self.inner.proxy.clone();
+        if !csp.allows(Kind::Connect, &ask.url) {
+            let why = "blocked by the page's Content-Security-Policy";
+            let answer = ScriptResponse { body: why.into(), ..Default::default() };
+            return Self::send(&proxy, Response { tab, seq, id: ask.id, answer });
+        }
+        let net = self.net_of(tab);
+        let cors = ask.url.scheme() != "data" && ask.url.origin() != page.origin();
+        let client = if cors { net.anonymous_client() } else { net.client() };
         let asked = (!self.is_private(tab)).then(|| ask.url.to_string());
+        let hsts = net.hsts().clone();
         self.runtime.spawn(async move {
             let answer =
-                script_request(client, page.origin(), ask.url, &ask.method, ask.body, &ask.headers, ask.cors).await;
+                script_request(client, hsts, page.origin(), ask.url, &ask.method, ask.body, &ask.headers, cors).await;
             if let Some(asked) = asked {
-                dump::save("fetch", &asked, answer.body.as_bytes());
+                dump::save("fetch", &asked, &answer.body);
             }
             Self::send(&proxy, Response { tab, seq, id: ask.id, answer });
         });
@@ -648,9 +704,17 @@ impl App {
 
     fn socket_command(&mut self, tab: u64, seq: u64, id: u32, command: SocketCommand) {
         let message = match command {
-            SocketCommand::Open { url, protocols } => {
-                let Some(page) = self.pages.get(&tab).and_then(|p| p.url.clone()) else { return };
+            SocketCommand::Open { mut url, protocols } => {
+                let Some(found) = self.pages.get(&tab) else { return };
+                let (Some(page), csp) = (found.url.clone(), found.csp.clone()) else { return };
                 let net = self.net_of(tab);
+                upgrade_from(&page, &mut url);
+                net.hsts().upgrade(&mut url);
+                if !csp.allows(Kind::Connect, &url) {
+                    log::line("[js error] Content-Security-Policy blocks a WebSocket");
+                    let event = Incoming::Closed(1006, String::new());
+                    return Self::send(&self.inner.proxy, SocketNews { tab, seq, id, event });
+                }
                 // Cookies only go to the page's own host.
                 let same = url.host_str() == page.host_str();
                 let client = if same { net.client() } else { net.anonymous_client() };
@@ -765,7 +829,10 @@ impl App {
         self.peers.retain(|(tab, seq, _), sender| !sender.is_closed() && self.pages.get(tab).is_some_and(|p| p.seq == *seq));
         for (tab, seq, action) in asked {
             match action {
-                Action::Navigate(url) => self.load(tab, Request::get(url), Visit::New),
+                Action::Navigate(url) => {
+                    let from = self.pages.get(&tab).and_then(|p| p.url.clone());
+                    self.load_from(tab, Request::get(url), Visit::New, from);
+                }
                 Action::History { url, key, replace } => {
                     if let Some(state) = self.tabs.get_mut(tab) {
                         state.change_address(url.clone(), key, replace);
@@ -778,16 +845,22 @@ impl App {
                 }
                 Action::Go(n) => self.go(tab, n),
                 Action::Submit { url, body } => {
+                    let Some(page) = self.pages.get(&tab) else { continue };
+                    if !page.csp.allows(Kind::Form, &url) {
+                        log::line("[js error] Content-Security-Policy blocks a form");
+                        continue;
+                    }
+                    let from = page.url.clone();
                     let mut request = Request::get(url);
                     request.method = "POST".parse().unwrap_or_default();
                     request.content_type = Some("application/x-www-form-urlencoded".to_owned());
                     request.body = Body::Bytes(body.into_bytes().into());
-                    self.load(tab, request, Visit::New);
+                    self.load_from(tab, request, Visit::New, from);
                 }
                 Action::Socket { id, command } => self.socket_command(tab, seq, id, command),
                 Action::Peer { id, command, data } => self.peer_order(tab, seq, id, &command, data),
-                Action::Fetch { id, url, method, body, headers, cors } => {
-                    self.fetch_for_script(tab, seq, Ask { id, url, method, body, headers, cors })
+                Action::Fetch { id, url, method, body, headers, .. } => {
+                    self.fetch_for_script(tab, seq, Ask { id, url, method, body, headers })
                 }
             }
         }
@@ -844,7 +917,12 @@ impl App {
         if !matches!(options.url.scheme(), "http" | "https" | "data") {
             return;
         }
+        let from = source.and_then(|(tab, _)| self.pages.get(&tab)).and_then(|p| p.url.clone());
         if let Some((tab, _)) = source {
+            let csp = self.pages.get(&tab).map(|p| p.csp.clone()).unwrap_or_default();
+            if options.method == "POST" && !csp.allows(Kind::Form, &options.url) {
+                return log::line("[js error] Content-Security-Policy blocks a form");
+            }
             self.offer_password(tab, &options);
         }
         let tab = match source {
@@ -856,7 +934,7 @@ impl App {
         if let Some(tab) = tab {
             // Loading clears the offer to save a password, which is for after.
             let login = self.login.take();
-            self.load(tab, options.into_request(), Visit::New);
+            self.load_from(tab, options.into_request(), Visit::New, from);
             if login.is_some() {
                 self.login = login;
                 self.refresh();

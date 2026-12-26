@@ -427,24 +427,12 @@
     }
   };
   g.TextDecoderStream = class extends TransformStream {
-    constructor() {
-      let held = new Uint8Array(0);
-      const decoder = new TextDecoder();
-      // A character may be cut in two by the end of a chunk.
+    constructor(label, options) {
+      const decoder = new TextDecoder(label, options);
+      const put = (text, c) => { if (text) c.enqueue(text); };
       super({
-        transform(chunk, c) {
-          const all = new Uint8Array(held.length + chunk.byteLength);
-          all.set(held);
-          all.set(new Uint8Array(chunk.buffer ?? chunk, chunk.byteOffset ?? 0, chunk.byteLength), held.length);
-          let end = all.length, back = 1;
-          while (back <= 3 && back <= end && (all[end - back] & 0xc0) === 0x80) back++;
-          const lead = all[end - back];
-          const size = lead >= 0xf0 ? 4 : lead >= 0xe0 ? 3 : lead >= 0xc0 ? 2 : 1;
-          if (back <= end && size > back) end -= back;
-          held = all.slice(end);
-          if (end) c.enqueue(decoder.decode(all.subarray(0, end)));
-        },
-        flush(c) { if (held.length) c.enqueue(decoder.decode(held)); },
+        transform: (chunk, c) => put(decoder.decode(chunk, { stream: true }), c),
+        flush: (c) => put(decoder.decode(), c),
       });
     }
   };

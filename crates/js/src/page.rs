@@ -16,6 +16,8 @@ pub struct Script {
     pub node: NodeId,
     pub source: Source,
     pub module: bool,
+    /// What a `Content-Security-Policy` may ask it to carry.
+    pub nonce: Option<String>,
 }
 
 #[derive(Debug, PartialEq)]
@@ -50,7 +52,7 @@ pub fn scripts(doc: &BaseDocument, base: &Url) -> Vec<Script> {
         };
         let deferred = module || (attr("defer").is_some() && matches!(source, Source::External(_)));
         let list = if deferred { &mut later } else { &mut now };
-        list.push(Script { node: node_id, source, module });
+        list.push(Script { node: node_id, source, module, nonce: attr("nonce") });
     }
     now.append(&mut later);
     now
