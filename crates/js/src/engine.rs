@@ -410,6 +410,27 @@ impl Engine {
         }
         native!("__htmlDda", html_dda);
         let h = self.host.clone();
+        let h = self.host.clone();
+        native!("__computed", move |node: u32, name: String| -> Option<String> {
+            h.node(node, |d, _, id| {
+                // Asking for the style of something new styles the page first,
+                // unless it is inside a hidden box and has none to get.
+                let unstyled = d.get_node(id).is_some_and(|n| {
+                    n.flags.is_in_document()
+                        && n.primary_styles().is_none()
+                        && !std::iter::successors(n.parent, |&up| d.get_node(up)?.parent).any(|up| {
+                            d.get_node(up)
+                                .and_then(|a| a.primary_styles())
+                                .is_some_and(|s| s.get_box().display.is_none())
+                        })
+                });
+                if unstyled {
+                    d.resolve_at_frame_time();
+                }
+                d.get_node(id).and_then(|n| n.computed_style_value(&name))
+            })
+        });
+        let h = self.host.clone();
         native!("__imageSize", move |node: u32| -> Vec<f64> {
             h.node(node, |d, _, id| image_size(d, id).map(|(w, h)| vec![w, h]).unwrap_or_default())
         });
@@ -850,7 +871,7 @@ impl Engine {
                     return modules::run(&ctx, &address, code);
                 }
                 let before = current.replace(Some(node));
-                let result = ctx.eval::<(), _>(code);
+                let result = eval_classic(&ctx, &address, &code);
                 current.set(before);
                 result
             })?,

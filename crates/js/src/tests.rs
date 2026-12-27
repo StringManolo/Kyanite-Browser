@@ -753,3 +753,21 @@ fn custom_elements_are_upgraded_before_they_are_attached() {
             box.firstChild.up, t.firstChild.cloneNode(true).up === undefined].join()");
     assert_eq!(text(&doc, "p"), "1,1,true");
 }
+
+#[test]
+fn computed_style_comes_from_the_style_sheets() {
+    let (doc, js) = page("<style>div { display: flex; line-height: 20px; --gap: 4px; width: 50px }</style><div></div><p></p>");
+    js.run("t", "const s = getComputedStyle(document.querySelector('div'));
+        document.querySelector('p').textContent =
+            [s.display, s.lineHeight, s.getPropertyValue('--gap').trim(), s.width, s.getPropertyValue('line-height')].join()");
+    assert_eq!(text(&doc, "p"), "flex,20px,4px,50px,20px");
+}
+
+#[test]
+fn scripts_added_while_running_are_not_strict() {
+    let (doc, js) = page("<p></p>");
+    js.run("t", "const s = document.createElement('script');
+        s.textContent = \"(function () { var w = this; undeclared = typeof w; })(); document.querySelector('p').textContent = undeclared\";
+        document.body.appendChild(s)");
+    assert_eq!(text(&doc, "p"), "object");
+}

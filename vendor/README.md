@@ -14,3 +14,7 @@ under proot on ARM. `crates/core/src/rtc.rs` makes the certificates with ring.
 change in `quickjs/quickjs.c` (`js_inner_module_evaluation`, `js_evaluate_module`): importing a module
 that had already run after a top-level `await` somewhere below it hung for ever.
 Only the files that a Linux build reads are kept.
+
+`taffy` is taffy 0.17.0 (MIT) with one change in `src/compute/flexbox.rs`: when a
+row flex container is sized by its content, an item that clips its overflow
+counts what it holds, not its `flex-basis`.

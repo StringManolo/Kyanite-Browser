@@ -1562,7 +1562,24 @@
       && (!min || innerWidth >= px(min)) && (!max || innerWidth <= px(max));
     return { media: q, matches, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} };
   };
-  g.getComputedStyle = (el) => el.style;
+  // Read-only, asked property by property. What the engine has no computed
+  // value for (shorthands, boxes not styled yet) comes from the inline style.
+  const cssName = (name) => name === "cssFloat" ? "float"
+    : name.replace(/^(webkit|moz|ms)(?=[A-Z])/, "-$1").replace(/[A-Z]/g, (c) => "-" + c.toLowerCase());
+  g.getComputedStyle = (el, pseudo) => {
+    const value = (name) => pseudo ? ""
+      : __computed(el._h, name) ?? el.style?.getPropertyValue(name) ?? "";
+    const own = {
+      getPropertyValue: (name) => value(String(name).startsWith("--") ? String(name) : String(name).toLowerCase()),
+      getPropertyPriority: () => "",
+      item: () => "",
+      length: 0,
+    };
+    return new Proxy(own, {
+      get: (t, p) => p in t || typeof p !== "string" ? t[p] : value(cssName(p)),
+      set: () => true,
+    });
+  };
   g.getSelection = () => ({ rangeCount: 0, isCollapsed: true, anchorNode: null, focusNode: null,
                             addRange() {}, removeAllRanges() {}, toString: () => "" });
   const started = Date.now();

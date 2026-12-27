@@ -2375,3 +2375,35 @@ mod test {
         );
     }
 }
+
+impl Node {
+    /// What `getComputedStyle` answers for one CSS property or variable, or
+    /// `None` where there is no style or the name is not a single property.
+    pub fn computed_style_value(&self, name: &str) -> Option<String> {
+        use style::properties::{PropertyDeclarationId, PropertyId};
+        use style::values::computed::Display;
+
+        let styles = self.primary_styles()?;
+        if let Some(custom) = name.strip_prefix("--") {
+            let custom = style::Atom::from(custom);
+            return Some(styles.computed_value_to_string(PropertyDeclarationId::Custom(&custom)));
+        }
+        let id = PropertyId::parse_unchecked(name, None).ok()?;
+        let longhand = id.as_shorthand().err()?;
+        // A box that was laid out answers with the size it got.
+        let display = styles.get_box().display;
+        if matches!(name, "width" | "height") && display != Display::Inline && display != Display::None {
+            let layout = self.final_layout();
+            let border_box = styles.get_position().box_sizing
+                == style::properties::longhands::box_sizing::computed_value::T::BorderBox;
+            let (size, padding, border) = if name == "width" {
+                (layout.size.width, layout.padding.left + layout.padding.right, layout.border.left + layout.border.right)
+            } else {
+                (layout.size.height, layout.padding.top + layout.padding.bottom, layout.border.top + layout.border.bottom)
+            };
+            let size = if border_box { size } else { (size - padding - border).max(0.0) };
+            return Some(format!("{size}px"));
+        }
+        Some(styles.computed_value_to_string(longhand))
+    }
+}
