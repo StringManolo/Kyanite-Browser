@@ -714,3 +714,42 @@ fn resize_observers_hear_about_sizes() {
     js.run_timers();
     assert_eq!(text(&doc, "p"), "100");
 }
+
+#[test]
+fn document_all_is_not_plain_undefined() {
+    let (doc, js) = page("<p></p>");
+    js.run("t", "let nothing; document.querySelector('p').textContent =
+        [typeof document.all, document.all == undefined, nothing === document.all, !!document.all].join()");
+    assert_eq!(text(&doc, "p"), "undefined,true,false,false");
+}
+
+#[test]
+fn scripts_hear_of_scrolling() {
+    let (doc, js) = page("<p></p>");
+    js.run("t", "addEventListener('scroll', () => document.querySelector('p').textContent =
+        [scrollY, document.documentElement.scrollTop].join())");
+    js.scrolled(0.0, 40.0);
+    assert_eq!(text(&doc, "p"), "40,40");
+}
+
+#[test]
+fn intersection_entries_are_complete() {
+    let (doc, js) = page("<div></div><p></p>");
+    js.run("t", "new IntersectionObserver((e) => document.querySelector('p').textContent =
+        ['intersectionRatio' in IntersectionObserverEntry.prototype, typeof e[0].intersectionRect.height].join())
+        .observe(document.querySelector('div'))");
+    std::thread::sleep(js.next_timer().unwrap());
+    js.run_timers();
+    assert_eq!(text(&doc, "p"), "true,number");
+}
+
+#[test]
+fn custom_elements_are_upgraded_before_they_are_attached() {
+    let (doc, js) = page("<template><x-a></x-a></template><p></p>");
+    js.run("t", "customElements.define('x-a', class extends HTMLElement { constructor() { super(); this.up = 1; } });
+        const t = document.querySelector('template').content;
+        const box = document.createElement('div'); box.innerHTML = '<x-a></x-a>';
+        document.querySelector('p').textContent = [document.importNode(t, true).firstChild.up,
+            box.firstChild.up, t.firstChild.cloneNode(true).up === undefined].join()");
+    assert_eq!(text(&doc, "p"), "1,1,true");
+}

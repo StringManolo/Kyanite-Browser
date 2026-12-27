@@ -164,6 +164,8 @@ struct App {
     /// Shown in the toolbar until the next load.
     notice: Option<String>,
     scrollbars: Scrollbars,
+    /// The page last told of its scroll position, and that position.
+    scrolled: (u64, f64, f64),
 }
 
 impl App {
@@ -1235,6 +1237,36 @@ impl App {
         self.pages.get(&tab)?.doc.clone()
     }
 
+    fn tell_images(&mut self) {
+        let mut any = false;
+        for page in self.pages.values() {
+            if let Some(engine) = page.engine.borrow().as_ref() {
+                any |= engine.images_loaded();
+            }
+        }
+        if any && let Some(view) = self.view() {
+            view.poll();
+            view.request_redraw();
+        }
+    }
+
+    /// Scripts hear of scrolling however it happened: wheel, keys or bar.
+    fn tell_scroll(&mut self) {
+        let Some(tab) = self.tabs.active().map(|t| t.id) else { return };
+        let Some(page) = self.pages.get(&tab) else { return };
+        let Some(Ok(at)) = page.doc.as_ref().map(|d| d.try_borrow().map(|d| d.viewport_scroll())) else { return };
+        let now = (page.seq, at.x, at.y);
+        if now == self.scrolled {
+            return;
+        }
+        // A new page starts at the top, which is not news.
+        let news = now.0 == self.scrolled.0 || (now.1, now.2) != (0.0, 0.0);
+        self.scrolled = now;
+        if news && let Some(engine) = page.engine.borrow().as_ref() {
+            engine.scrolled(now.1, now.2);
+        }
+    }
+
     /// Blitz does not build the anonymous table that `table { display: block }`
     /// needs (GitHub styles its tables so), and puts every row on one line.
     fn fix_tables(&mut self) {
@@ -1401,6 +1433,8 @@ impl ApplicationHandler for App {
         // Reset first, so an expired deadline does not spin the loop.
         event_loop.set_control_flow(ControlFlow::Wait);
         self.inner.about_to_wait(event_loop);
+        self.tell_scroll();
+        self.tell_images();
         let timer = self.timers();
         self.after_scripts();
         self.fix_tables();
@@ -1471,6 +1505,7 @@ pub fn run(start: String) -> Result<(), Box<dyn std::error::Error>> {
         start: Some(start),
         notice: None,
         scrollbars: Scrollbars::default(),
+        scrolled: (0, 0.0, 0.0),
     };
     let result = event_loop.run_app(Box::new(app));
     log::line(&format!("event loop ended: {result:?}"));

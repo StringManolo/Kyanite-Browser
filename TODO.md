@@ -35,4 +35,8 @@ https://duckduckgo.com screen is flickering like crazy (epilepsia type visuals)
 ##### Functionality
 - Hard focus on improving video performance. For KyaniteAndroid we might have to run the browser outside of proot and tunnel with sockets. (This is to allow apps like youtube to work fine in old cheap smartphones. We might also need for enforce gpu usage somehow. Could also add a full live video decoding that allows to reproduce the videos y lower quality  higher compression, lower memory, skipping frames, and in its own process) 
 
+- Improve cache a lot. Abuse cache way more than common browsers for lighting fast loading
+
+- Multiple treads for performance.
+
 ##### Other

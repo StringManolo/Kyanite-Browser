@@ -10,6 +10,7 @@ use style::values::computed::Overflow;
 use stylo_taffy::CopyStyleGetters;
 
 use crate::events::{DragMode, WheelGesture};
+use style::values::computed::PositionProperty;
 use crate::util::Point;
 use crate::{BaseDocument, Node};
 
@@ -484,15 +485,14 @@ impl BaseDocument {
 
     /// The data of a `scroll` or `scrollend` event for the viewport
     pub(crate) fn viewport_scroll_event_data(&self) -> Option<BlitzScrollEvent> {
-        let root = self.try_root_element()?;
+        self.try_root_element()?;
         let offset = self.viewport_scroll();
-        let layout = *root.final_layout();
         let scale = self.viewport.scale() as f64;
         Some(BlitzScrollEvent {
             scroll_top: offset.y,
             scroll_left: offset.x,
-            scroll_width: layout.size.width.max(root.scroll_width()) as i32,
-            scroll_height: layout.size.height.max(root.scroll_height()) as i32,
+            scroll_width: self.viewport_content_size().0 as i32,
+            scroll_height: self.viewport_content_size().1 as i32,
             client_width: (self.viewport.window_size.0 as f64 / scale) as i32,
             client_height: (self.viewport.window_size.1 as f64 / scale) as i32,
         })
@@ -642,6 +642,30 @@ impl BaseDocument {
     /// Duration of an animated scroll.
     const SMOOTH_SCROLL_DURATION: Duration = Duration::from_millis(300);
 
+    /// What the viewport can scroll over, in CSS pixels: the root element,
+    /// what overflows it, and the boxes positioned against the page itself,
+    /// which the root's own overflow leaves out. Fixed boxes stay with the
+    /// screen and do not count.
+    pub fn viewport_content_size(&self) -> (f64, f64) {
+        let Some(root) = self.try_root_element() else { return (0.0, 0.0) };
+        let layout = root.final_layout();
+        let mut width = layout.size.width.max(root.scroll_width());
+        let mut height = layout.size.height.max(root.scroll_height());
+        for &id in root.hoisted_children.borrow().iter() {
+            let Some(child) = self.nodes.get(id) else { continue };
+            let fixed = child
+                .primary_styles()
+                .is_some_and(|style| style.get_box().position == PositionProperty::Fixed);
+            if fixed {
+                continue;
+            }
+            let at = child.final_layout();
+            width = width.max(at.location.x + at.size.width);
+            height = height.max(at.location.y + at.size.height);
+        }
+        (width as f64, height as f64)
+    }
+
     /// Returns the current, minimum and maximum scroll offsets for the given
     /// scroll target. `include_hidden` controls whether
     /// `overflow: hidden` axes count as scrollable (they do for programmatic scrolls,
@@ -657,16 +681,7 @@ impl BaseDocument {
                 // both the root element itself and any content which overflows it (e.g. when
                 // the root element has a fixed height but its content is taller). A document
                 // without a root element has no scrollable content.
-                let (content_width, content_height) = match self.try_root_element() {
-                    Some(root) => {
-                        let layout = root.final_layout();
-                        (
-                            layout.size.width.max(root.scroll_width()) as f64,
-                            layout.size.height.max(root.scroll_height()) as f64,
-                        )
-                    }
-                    None => (0.0, 0.0),
-                };
+                let (content_width, content_height) = self.viewport_content_size();
                 let scale = self.viewport.scale() as f64;
                 let window_width = self.viewport.window_size.0 as f64 / scale;
                 let window_height = self.viewport.window_size.1 as f64 / scale;

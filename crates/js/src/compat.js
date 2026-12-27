@@ -537,7 +537,8 @@
   const img = P("HTMLImageElement");
   getter(img, "complete", () => true);
   getter(img, "currentSrc", function () { return this.src; });
-  for (const name of ["naturalWidth", "naturalHeight"]) getter(img, name, () => 0);
+  getter(img, "naturalWidth", function () { return __imageSize(this._h)[0] ?? 0; });
+  getter(img, "naturalHeight", function () { return __imageSize(this._h)[1] ?? 0; });
   add(img, { decode() { return Promise.resolve(); } });
   add(Element.prototype, { scrollBy() {} });
   getter(Element.prototype, "isContentEditable",

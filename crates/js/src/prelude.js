@@ -364,6 +364,8 @@
       const leaving = this.childNodes.length && definitions.size ? customIn(this).filter((n) => n !== this) : [];
       const removedNodes = observers.size ? this.childNodes : null;
       __setHtml(this._h, String(v));
+      // Template content stays inert.
+      if (this.localName !== "template") g.customElements.upgrade(this);
       if (removedNodes) mutated(this, { type: "childList", removedNodes, addedNodes: this.childNodes });
       disconnect(leaving);
       if (definitions.size && this.isConnected) connect(customIn(this));
@@ -1032,7 +1034,13 @@
     }
     createTreeWalker(root, show, filter) { return new TreeWalker(root, show, filter); }
     createNodeIterator(root, show, filter) { return new NodeIterator(root, show, filter); }
-    importNode(node, deep) { return node.cloneNode(deep); }
+    // Unlike a clone of template content, what comes into the document is
+    // upgraded at once: scripts set properties on it before attaching it.
+    importNode(node, deep) {
+      const copy = node.cloneNode(deep);
+      g.customElements.upgrade(copy);
+      return copy;
+    }
     adoptNode(node) { node.remove(); return node; }
     getElementById(id) { return root().querySelector("#" + escapeId(id)); }
     getElementsByName(n) { return this.querySelectorAll('[name="' + String(n).replace(/["\\]/g, "\\$&") + '"]'); }
@@ -1051,6 +1059,13 @@
     set location(v) { __navigate(String(v)); }
   })();
   g.document = document;
+  const all = {};
+  Object.defineProperties(all, {
+    length: { get: () => document.getElementsByTagName("*").length },
+    item: { value: (i) => document.getElementsByTagName("*")[i] ?? null },
+  });
+  __htmlDda(all);
+  Object.defineProperty(document, "all", { get: () => all, configurable: true });
   g.Document = g.HTMLDocument = document.constructor;
   for (const [name, value] of Object.entries({ referrer: "", visibilityState: "visible", hidden: false,
                                                 characterSet: "UTF-8", compatMode: "CSS1Compat" }))
@@ -1524,8 +1539,18 @@
     constructor(callback) { super(); this._callback = callback; }
     observe(target) {
       setTimeout(() => safe(this._callback, this,
-        [{ target, isIntersecting: true, intersectionRatio: 1, boundingClientRect: target.getBoundingClientRect() }], this), 0);
+        [new g.IntersectionObserverEntry(target)], this), 0);
     }
+  };
+  // Pages look for these two members, and without them bring a polyfill that
+  // needs more of the engine than this stand-in does.
+  g.IntersectionObserverEntry = class IntersectionObserverEntry {
+    constructor(target) { this.target = target; this.boundingClientRect = target.getBoundingClientRect(); }
+    get isIntersecting() { return true; }
+    get intersectionRect() { return this.boundingClientRect; }
+    get rootBounds() { return null; }
+    get time() { return performance.now(); }
+    get intersectionRatio() { return 1; }
   };
   g.matchMedia = (media) => {
     const q = String(media);
@@ -1748,6 +1773,19 @@
     navigator.languages = [language, language.split("-")[0]];
     for (const name of disabled) try { delete g[name]; } catch {}
   };
+  g.__scrolled = (x, y) => {
+    g.scrollX = g.pageXOffset = x;
+    g.scrollY = g.pageYOffset = y;
+    document.dispatchEvent(new g.Event("scroll", { bubbles: true }));
+  };
+  // The root's size and position, for scripts, are those of the window.
+  const htmlElement = document.documentElement;
+  if (htmlElement) Object.defineProperties(htmlElement, {
+    clientWidth: { get: () => g.innerWidth, configurable: true },
+    clientHeight: { get: () => g.innerHeight, configurable: true },
+    scrollLeft: { get: () => g.scrollX, set() {}, configurable: true },
+    scrollTop: { get: () => g.scrollY, set() {}, configurable: true },
+  });
   g.__loaded = () => {
     document.readyState = "interactive";
     run([document, win], new Event("readystatechange"));

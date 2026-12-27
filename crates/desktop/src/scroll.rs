@@ -61,10 +61,7 @@ fn measure(page: &BaseDocument) -> [Axis; 2] {
     let scale = viewport.scale_f64();
     let scroll = page.viewport_scroll();
     // The same extent Blitz uses to limit the scroll of the viewport.
-    let root = page.root_element();
-    let layout = root.final_layout();
-    let width = layout.size.width.max(root.scroll_width()) as f64;
-    let height = layout.size.height.max(root.scroll_height()) as f64;
+    let (width, height) = page.viewport_content_size();
     [
         Axis { offset: scroll.x, seen: viewport.window_size.0 as f64 / scale, total: width },
         Axis { offset: scroll.y, seen: viewport.window_size.1 as f64 / scale, total: height },
