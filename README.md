@@ -57,8 +57,9 @@ Anything that is not a page is saved to `~/Downloads` (or `XDG_DOWNLOAD_DIR`) wi
 
 ## Video and sound
 
-`<video>` and `<audio>` play MP4 files with H.264 and AAC. There is no Media
-Source yet, so sites that stream through it (YouTube among them) do not play.
+`<video>` and `<audio>` play H.264 and AAC in MP4, as files or streamed through
+Media Source. Pages are told that nothing above 640x480 or 30 fps plays, so
+that streaming sites pick what a phone can decode in software.
 Sound needs a PulseAudio server and `libpulse-simple.so.0`; without them the
 picture plays in silence.
 

@@ -2,6 +2,9 @@
 //! PulseAudio and offers each picture when its time comes.
 
 mod pulse;
+mod source;
+
+pub use source::Source;
 
 /// Set when sound had to be thrown away for want of a PulseAudio server.
 pub static NO_SOUND: AtomicBool = AtomicBool::new(false);
@@ -15,7 +18,8 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 unsafe extern "C" {
-    fn media_open(data: *const u8, size: usize) -> *mut c_void;
+    fn media_open(data: *const u8, size: usize, raw: c_int) -> *mut c_void;
+    fn media_reload(media: *mut c_void, data: *const u8, size: usize) -> c_int;
     fn media_close(media: *mut c_void);
     fn media_info(media: *const c_void, width: *mut c_int, height: *mut c_int, duration: *mut f64);
     fn media_next(
@@ -27,22 +31,32 @@ unsafe extern "C" {
 
 enum Piece {
     Picture(Picture, f64),
-    Sound(Vec<u8>),
+    Sound(Vec<u8>, f64),
+    /// Nothing more until the page appends.
+    Starved,
     End,
 }
 
 /// The decoder over a file it owns.
 struct Decoder {
     handle: *mut c_void,
-    /// Read by the C side for as long as `handle` lives.
+    /// Read by the C side while it is attached.
     _data: Vec<u8>,
 }
 
 impl Decoder {
-    fn open(data: Vec<u8>) -> Option<Self> {
+    fn open(data: Vec<u8>, raw: bool) -> Option<Self> {
         // SAFETY: the bytes stay where they are, owned by the result.
-        let handle = unsafe { media_open(data.as_ptr(), data.len()) };
+        let handle = unsafe { media_open(data.as_ptr(), data.len(), raw.into()) };
         (!handle.is_null()).then(|| Self { handle, _data: data })
+    }
+
+    fn reload(&mut self, data: Vec<u8>) -> bool {
+        // SAFETY: the handle is open; C lets go of the old bytes before
+        // taking the new ones, which live as long as `self` or the next call.
+        let loaded = unsafe { media_reload(self.handle, data.as_ptr(), data.len()) == 0 };
+        self._data = data;
+        loaded
     }
 
     fn info(&self) -> (u32, u32, f64) {
@@ -61,7 +75,7 @@ impl Decoder {
                     let rgba = std::slice::from_raw_parts(out, len as usize).to_vec();
                     Piece::Picture(Picture { width: width as u32, height: height as u32, rgba }, pts)
                 }
-                2 => Piece::Sound(std::slice::from_raw_parts(out, len as usize).to_vec()),
+                2 => Piece::Sound(std::slice::from_raw_parts(out, len as usize).to_vec(), pts),
                 _ => Piece::End,
             }
         }
@@ -77,6 +91,105 @@ impl Drop for Decoder {
     fn drop(&mut self) {
         // SAFETY: opened in `open` and closed only here.
         unsafe { media_close(self.handle) };
+    }
+}
+
+/// Where the pictures and the sound come from.
+enum Feed {
+    File(Decoder, f64),
+    Stream(Source, Vec<Track>),
+}
+
+/// The decoding of one `SourceBuffer`.
+struct Track {
+    id: u32,
+    decoder: Option<Decoder>,
+    version: u32,
+    /// The time decoded up to; earlier fragments are done with.
+    at: f64,
+    /// Before this, a seek makes decoded things be thrown away.
+    from: f64,
+    open: bool,
+    end: f64,
+}
+
+impl Feed {
+    fn duration(&self) -> f64 {
+        match self {
+            Feed::File(_, duration) => *duration,
+            Feed::Stream(source, _) => source.duration(),
+        }
+    }
+
+    fn seek(&mut self, to: f64) {
+        match self {
+            Feed::File(decoder, _) => decoder.seek(to),
+            Feed::Stream(_, tracks) => {
+                for track in tracks {
+                    (track.at, track.from, track.open) = (to, to, false);
+                }
+            }
+        }
+    }
+
+    /// How far playing can go from `time` before more has to arrive.
+    fn ready_until(&self, time: f64) -> Option<f64> {
+        match self {
+            Feed::File(..) => Some(f64::INFINITY),
+            Feed::Stream(source, _) => source.ready_until(time),
+        }
+    }
+
+    fn next(&mut self) -> Piece {
+        match self {
+            Feed::File(decoder, _) => decoder.next(),
+            Feed::Stream(source, tracks) => {
+                for id in source.tracks() {
+                    if !tracks.iter().any(|t| t.id == id) {
+                        let at = tracks.iter().map(|t| t.from).fold(0.0, f64::max);
+                        tracks.push(Track { id, decoder: None, version: 0, at, from: at, open: false, end: 0.0 });
+                    }
+                }
+                // The track that is furthest behind goes next.
+                tracks.sort_by(|a, b| a.at.total_cmp(&b.at));
+                for track in tracks.iter_mut() {
+                    loop {
+                        if !track.open {
+                            let Some(segment) = source.segment(track.id, track.at) else { break };
+                            let data = [&segment.init[..], &segment.bytes[..]].concat();
+                            let loaded = match &mut track.decoder {
+                                Some(decoder) if track.version == segment.version => decoder.reload(data),
+                                _ => {
+                                    track.decoder = Decoder::open(data, true);
+                                    track.decoder.is_some()
+                                }
+                            };
+                            track.version = segment.version;
+                            track.end = segment.end;
+                            track.open = loaded;
+                            if !loaded {
+                                track.at = segment.end;
+                                continue;
+                            }
+                        }
+                        let Some(decoder) = &mut track.decoder else { break };
+                        match decoder.next() {
+                            Piece::Picture(_, pts) | Piece::Sound(_, pts) if pts < track.from - 0.03 => continue,
+                            Piece::Picture(picture, pts) => {
+                                track.at = track.at.max(pts);
+                                return Piece::Picture(picture, pts);
+                            }
+                            Piece::Sound(samples, pts) => {
+                                track.at = track.at.max(pts);
+                                return Piece::Sound(samples, pts);
+                            }
+                            _ => (track.at, track.open) = (track.end, false),
+                        }
+                    }
+                }
+                if source.ended() { Piece::End } else { Piece::Starved }
+            }
+        }
     }
 }
 
@@ -122,17 +235,27 @@ impl Player {
     /// `None` when the bytes are nothing this can play. Starts paused, showing
     /// the first picture. `wake` is called, from another thread, on every change.
     pub fn new(data: Vec<u8>, wake: impl Fn() + Send + 'static) -> Option<Self> {
-        let decoder = Decoder::open(data)?;
+        let decoder = Decoder::open(data, false)?;
         let (width, height, duration) = decoder.info();
         let status = Status { width, height, duration, paused: true, ..Status::default() };
+        Self::start(Feed::File(decoder, duration), status, wake)
+    }
+
+    /// Plays what a page appends to `source`.
+    pub fn stream(source: Source, wake: impl Fn() + Send + 'static) -> Option<Self> {
+        let status = Status { paused: true, ..Status::default() };
+        Self::start(Feed::Stream(source, Vec::new()), status, wake)
+    }
+
+    fn start(feed: Feed, status: Status, wake: impl Fn() + Send + 'static) -> Option<Self> {
         let shared = Arc::new(Mutex::new(Shared { picture: None, status }));
         let (commands, inbox) = channel();
         let seen = shared.clone();
-        // A raw pointer keeps `Decoder` from moving between threads by itself;
-        // it is only ever used on the thread it is handed to.
-        struct Handed(Decoder);
+        // A raw pointer keeps a `Decoder` from moving between threads by
+        // itself; it is only ever used on the thread it is handed to.
+        struct Handed(Feed);
         unsafe impl Send for Handed {}
-        let handed = Handed(decoder);
+        let handed = Handed(feed);
         thread::Builder::new()
             .name("media".to_owned())
             .spawn(move || {
@@ -183,7 +306,7 @@ fn speaker() -> std::sync::mpsc::SyncSender<(u32, Vec<u8>)> {
     sender
 }
 
-fn play(mut decoder: Decoder, inbox: Receiver<Command>, shared: Arc<Mutex<Shared>>, wake: impl Fn()) {
+fn play(mut feed: Feed, inbox: Receiver<Command>, shared: Arc<Mutex<Shared>>, wake: impl Fn()) {
     let speaker = speaker();
     let mut pictures: VecDeque<(Picture, f64)> = VecDeque::new();
     let mut sounds: VecDeque<Vec<u8>> = VecDeque::new();
@@ -195,20 +318,32 @@ fn play(mut decoder: Decoder, inbox: Receiver<Command>, shared: Arc<Mutex<Shared
     // A first picture is owed, also when paused.
     let mut owed = true;
     let mut reported = 0.0;
-    let duration = shared.lock().unwrap_or_else(PoisonError::into_inner).status.duration;
     loop {
-        let clock = base + since.map_or(0.0, |at| at.elapsed().as_secs_f64());
+        let duration = feed.duration();
+        let mut clock = base + since.map_or(0.0, |at| at.elapsed().as_secs_f64());
+        // Time stands still while what comes next has not arrived.
+        let mut waiting = false;
+        if since.is_some() && !finished {
+            let until = feed.ready_until(clock).or_else(|| feed.ready_until(base));
+            let limit = until.unwrap_or(clock.min(base));
+            if clock > limit || until.is_none() {
+                (base, clock, waiting) = (limit.max(base), limit.max(base), true);
+                since = Some(Instant::now());
+            }
+        }
+        let mut starved = false;
 
         // Keep a little decoded ahead.
         let wanted = since.is_some() || owed;
         if wanted && !finished && pictures.len() < 4 && sounds.len() < 64 {
-            match decoder.next() {
+            match feed.next() {
                 Piece::Picture(picture, pts) => pictures.push_back((picture, pts)),
-                Piece::Sound(samples) => sounds.push_back(samples),
+                Piece::Sound(samples, _) => sounds.push_back(samples),
+                Piece::Starved => starved = true,
                 Piece::End => finished = true,
             }
         }
-        if since.is_some() {
+        if since.is_some() && !waiting {
             while let Some(samples) = sounds.pop_front() {
                 let samples = if muted { vec![0; samples.len()] } else { samples };
                 match speaker.try_send((generation, samples)) {
@@ -234,7 +369,7 @@ fn play(mut decoder: Decoder, inbox: Receiver<Command>, shared: Arc<Mutex<Shared
         let ended = finished && pictures.is_empty() && sounds.is_empty() && (duration <= 0.0 || clock >= duration - 0.05);
         if ended && since.is_some() {
             if repeat {
-                decoder.seek(0.0);
+                feed.seek(0.0);
                 (base, finished) = (0.0, false);
                 since = Some(Instant::now());
                 continue;
@@ -243,16 +378,22 @@ fn play(mut decoder: Decoder, inbox: Receiver<Command>, shared: Arc<Mutex<Shared
             since = None;
         }
 
-        let position = if since.is_some() { clock.min(duration.max(0.0)) } else { base };
+        let position = if since.is_some() && duration > 0.0 { clock.min(duration) } else if since.is_some() { clock } else { base };
         let changed = {
             let mut state = shared.lock().unwrap_or_else(PoisonError::into_inner);
             let status = &mut state.status;
             let flags = (since.is_none(), ended);
+            let size = due.as_ref().map(|(p, _)| (p.width, p.height));
+            if let Some((width, height)) = size {
+                (status.width, status.height) = (width, height);
+            }
             let changed = due.is_some()
+                || status.duration != duration
                 || (status.paused, status.ended) != flags
                 || (position - reported).abs() >= 0.25;
             (status.paused, status.ended) = flags;
             status.position = position;
+            status.duration = duration;
             if let Some((picture, _)) = due {
                 state.picture = Some(picture);
             }
@@ -266,7 +407,10 @@ fn play(mut decoder: Decoder, inbox: Receiver<Command>, shared: Arc<Mutex<Shared
         // Sleep until there is work again.
         let busy = since.is_some() || owed;
         let room = !finished && pictures.len() < 4 && sounds.len() < 64;
-        let wait = if busy && room && !(owed && finished) {
+        let wait = if starved {
+            // Appends do not wake the thread; look again shortly.
+            Duration::from_millis(20)
+        } else if busy && room && !(owed && finished) {
             Duration::ZERO
         } else if since.is_some() {
             Duration::from_millis(5)
@@ -285,7 +429,7 @@ fn play(mut decoder: Decoder, inbox: Receiver<Command>, shared: Arc<Mutex<Shared
         match command {
             Command::Play if since.is_none() => {
                 if ended {
-                    decoder.seek(0.0);
+                    feed.seek(0.0);
                     (base, finished) = (0.0, false);
                 }
                 since = Some(Instant::now());
@@ -294,8 +438,8 @@ fn play(mut decoder: Decoder, inbox: Receiver<Command>, shared: Arc<Mutex<Shared
                 (base, since) = (now, None);
             }
             Command::Seek(to) => {
-                let to = to.clamp(0.0, duration.max(0.0));
-                decoder.seek(to);
+                let to = if duration > 0.0 { to.clamp(0.0, duration) } else { to.max(0.0) };
+                feed.seek(to);
                 pictures.clear();
                 sounds.clear();
                 generation += 1;
@@ -321,6 +465,51 @@ mod tests {
             thread::sleep(Duration::from_millis(10));
         }
         player.status()
+    }
+
+    #[test]
+    fn plays_what_is_appended_in_pieces() {
+        let source = Source::default();
+        let player = Player::stream(source.clone(), || {}).expect("a player");
+        player.send(Command::Play);
+        for piece in include_bytes!("../testdata/video.mp4").chunks(700) {
+            assert!(source.append(1, piece));
+        }
+        // Sound has not arrived for long enough: nothing moves past it.
+        let audio = include_bytes!("../testdata/audio.mp4");
+        for piece in audio.chunks(900) {
+            source.append(2, piece);
+        }
+        source.end();
+        let ranges = source.ranges(1);
+        assert_eq!(ranges.len(), 1, "{ranges:?}");
+        assert!(ranges[0].0 < 0.1 && (ranges[0].1 - 2.0).abs() < 0.2, "{ranges:?}");
+        assert!((source.duration() - 2.0).abs() < 0.2);
+        let started = Instant::now();
+        let status = until(&player, |s| s.ended);
+        assert!(status.ended && (status.width, status.height) == (64, 48), "{status:?}");
+        assert!(started.elapsed() >= Duration::from_millis(1700), "played too fast");
+        source.remove(1, 0.0, 10.0);
+        assert!(source.ranges(1).is_empty());
+    }
+
+    #[test]
+    fn decodes_every_fragment() {
+        let source = Source::default();
+        assert!(source.append(1, include_bytes!("../testdata/video.mp4")));
+        assert!(source.append(2, include_bytes!("../testdata/audio.mp4")));
+        source.end();
+        let mut feed = Feed::Stream(source, Vec::new());
+        let (mut pictures, mut bytes) = (0, 0);
+        loop {
+            match feed.next() {
+                Piece::Picture(..) => pictures += 1,
+                Piece::Sound(samples, _) => bytes += samples.len(),
+                _ => break,
+            }
+        }
+        let seconds = bytes as f64 / (48000.0 * 4.0);
+        assert!((seconds - 2.0).abs() < 0.1 && pictures >= 18, "{seconds} s, {pictures} pictures");
     }
 
     #[test]

@@ -771,3 +771,15 @@ fn scripts_added_while_running_are_not_strict() {
         document.body.appendChild(s)");
     assert_eq!(text(&doc, "p"), "object");
 }
+
+#[test]
+fn media_source_takes_what_it_can_play() {
+    let (doc, js) = page("<video></video><p></p>");
+    js.run("t", "const source = new MediaSource(); const v = document.querySelector('video');
+        v.src = URL.createObjectURL(source);
+        document.querySelector('p').textContent = [v.getAttribute('src').startsWith('blob:'), source.readyState,
+            MediaSource.isTypeSupported('video/mp4; codecs=\"avc1.4d401e\"'),
+            MediaSource.isTypeSupported('video/webm; codecs=\"vp9\"'),
+            v.canPlayType('video/mp4; codecs=\"avc1.4d401e\"; width=1920') === ''].join()");
+    assert_eq!(text(&doc, "p"), "true,closed,true,false,true");
+}

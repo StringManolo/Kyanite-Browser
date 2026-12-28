@@ -25,6 +25,7 @@ typedef struct {
     int pending; /* the decoder that may still hold frames, or -1 */
     int draining;
     double video_end, audio_end;
+    int raw; /* keep the file's own times: fragments of a stream */
 } Media;
 
 static int read_bytes(void *opaque, uint8_t *buf, int len) {
@@ -76,44 +77,68 @@ fail:
     return NULL;
 }
 
-/* `data` must outlive the handle. NULL when there is nothing playable. */
-Media *media_open(const uint8_t *data, size_t size) {
+static void detach(Media *m) {
+    avformat_close_input(&m->format);
+    if (m->io) av_freep(&m->io->buffer);
+    avio_context_free(&m->io);
+    av_packet_unref(m->packet);
+    m->pending = -1;
+    m->draining = 0;
+}
+
+/* Reads `data`, which must outlive its use. Decoders already open are kept, so
+ * the next fragment of a stream carries on from the last. */
+static int attach(Media *m, const uint8_t *data, size_t size) {
+    m->data = data;
+    m->size = (int64_t)size;
+    m->at = 0;
+    uint8_t *buffer = av_malloc(32768);
+    if (!buffer) return -1;
+    m->io = avio_alloc_context(buffer, 32768, 0, m, read_bytes, NULL, seek_bytes);
+    if (!m->io) { av_free(buffer); return -1; }
+    m->format = avformat_alloc_context();
+    if (!m->format) return -1;
+    m->format->pb = m->io;
+    if (avformat_open_input(&m->format, NULL, NULL, NULL) < 0) return -1;
+    if (avformat_find_stream_info(m->format, NULL) < 0) return -1;
+    if (!m->video) m->video = open_stream(m, AVMEDIA_TYPE_VIDEO, &m->video_index);
+    else m->video_index = av_find_best_stream(m->format, AVMEDIA_TYPE_VIDEO, -1, -1, NULL, 0);
+    if (!m->audio) m->audio = open_stream(m, AVMEDIA_TYPE_AUDIO, &m->audio_index);
+    else m->audio_index = av_find_best_stream(m->format, AVMEDIA_TYPE_AUDIO, -1, -1, NULL, 0);
+    return m->video || m->audio ? 0 : -1;
+}
+
+/* NULL when there is nothing playable. */
+Media *media_open(const uint8_t *data, size_t size, int raw) {
     av_log_set_level(AV_LOG_QUIET);
     Media *m = av_mallocz(sizeof(Media));
     if (!m) return NULL;
-    m->data = data;
-    m->size = (int64_t)size;
+    m->raw = raw;
     m->pending = -1;
-    uint8_t *buffer = av_malloc(32768);
-    if (!buffer) goto fail;
-    m->io = avio_alloc_context(buffer, 32768, 0, m, read_bytes, NULL, seek_bytes);
-    if (!m->io) { av_free(buffer); goto fail; }
-    m->format = avformat_alloc_context();
-    if (!m->format) goto fail;
-    m->format->pb = m->io;
-    if (avformat_open_input(&m->format, NULL, NULL, NULL) < 0) goto fail;
-    if (avformat_find_stream_info(m->format, NULL) < 0) goto fail;
-    m->video = open_stream(m, AVMEDIA_TYPE_VIDEO, &m->video_index);
-    m->audio = open_stream(m, AVMEDIA_TYPE_AUDIO, &m->audio_index);
     m->packet = av_packet_alloc();
     m->frame = av_frame_alloc();
-    if ((!m->video && !m->audio) || !m->packet || !m->frame) goto fail;
+    if (!m->packet || !m->frame || attach(m, data, size) < 0) goto fail;
     return m;
 fail:
     media_close(m);
     return NULL;
 }
 
+int media_reload(Media *m, const uint8_t *data, size_t size) {
+    detach(m);
+    return attach(m, data, size);
+}
+
 void media_info(const Media *m, int *width, int *height, double *duration) {
     *width = m->video ? m->video->width : 0;
     *height = m->video ? m->video->height : 0;
-    *duration = m->format->duration > 0 ? (double)m->format->duration / AV_TIME_BASE : 0.0;
+    *duration = m->format && m->format->duration > 0 ? (double)m->format->duration / AV_TIME_BASE : 0.0;
 }
 
 static double seconds(Media *m, int index, int64_t pts, double otherwise) {
     AVStream *s = m->format->streams[index];
     if (pts == AV_NOPTS_VALUE) return otherwise;
-    int64_t start = s->start_time == AV_NOPTS_VALUE ? 0 : s->start_time;
+    int64_t start = m->raw || s->start_time == AV_NOPTS_VALUE ? 0 : s->start_time;
     return (pts - start) * av_q2d(s->time_base);
 }
 
@@ -167,6 +192,7 @@ int media_next(Media *m, uint8_t **out, int *len, int *w, int *h, double *pts) {
             }
             m->pending = -1;
         }
+        if (!m->format) return 0;
         if (m->draining) {
             /* Ask each decoder once for what it still holds. */
             if (m->draining == 1) {
@@ -179,7 +205,13 @@ int media_next(Media *m, uint8_t **out, int *len, int *w, int *h, double *pts) {
             }
             return 0;
         }
-        if (av_read_frame(m->format, m->packet) < 0) { m->draining = 1; continue; }
+        if (av_read_frame(m->format, m->packet) < 0) {
+            /* A fragment of a stream ends without ending the decoders, which
+             * would then refuse the next one. */
+            if (m->raw) return 0;
+            m->draining = 1;
+            continue;
+        }
         AVCodecContext *c = NULL;
         if (m->video && m->packet->stream_index == m->video_index) c = m->video;
         if (m->audio && m->packet->stream_index == m->audio_index) c = m->audio;

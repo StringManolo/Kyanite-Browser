@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use blitz_dom::node::{ImageData, RasterImageData, SpecialElementData};
 use blitz_dom::{BaseDocument, NodeId};
-use kyanite_media::{Command, Player, Status};
+use kyanite_media::{Command, Player, Source, Status};
 use url::Url;
 
 /// A file is held in memory whole; more than this is not loaded.
@@ -22,6 +22,8 @@ struct Element {
     waiting: Vec<Command>,
     told: Option<Status>,
     failed: bool,
+    /// `loadedmetadata` is out.
+    announced: bool,
 }
 
 /// What the scripts and the screen have to hear about.
@@ -33,7 +35,7 @@ pub struct News {
 
 /// By page load and element.
 #[derive(Default)]
-pub struct Players(HashMap<(u64, NodeId), Element>);
+pub struct Players(HashMap<(u64, NodeId), Element>, HashMap<(u64, u32), Source>);
 
 /// The address a media element asks for: `src`, or the first MP4 `<source>`.
 pub fn source(doc: &BaseDocument, id: NodeId, base: &Url) -> Option<Url> {
@@ -47,11 +49,25 @@ pub fn source(doc: &BaseDocument, id: NodeId, base: &Url) -> Option<Url> {
             attr(child, "src").filter(|_| playable)
         })
     })?;
-    // `blob:` is what Media Source pages give; not supported yet.
-    base.join(&written).ok().filter(|url| matches!(url.scheme(), "http" | "https" | "data"))
+    // The only `blob:` addresses played are those of a `MediaSource`.
+    base.join(&written).ok().filter(|url| matches!(url.scheme(), "http" | "https" | "data") || stream(url).is_some())
+}
+
+/// The `MediaSource` an address stands for.
+pub fn stream(url: &Url) -> Option<u32> {
+    url.as_str().strip_prefix("blob:kyanite-mse/")?.parse().ok()
 }
 
 impl Players {
+    /// The buffers of one `MediaSource` of a page.
+    pub fn source(&mut self, seq: u64, id: u32) -> Source {
+        self.1.entry((seq, id)).or_default().clone()
+    }
+
+    pub fn forget(&mut self, keep: impl Fn(u64) -> bool) {
+        self.1.retain(|&(seq, _), _| keep(seq));
+    }
+
     /// Forgets, and so silences, the elements `keep` rejects.
     pub fn retain(&mut self, keep: impl Fn(u64, NodeId) -> bool) {
         self.0.retain(|&(seq, id), _| keep(seq, id));
@@ -66,7 +82,7 @@ impl Players {
         let waiting = self.0.remove(&(seq, id)).map(|e| e.waiting).unwrap_or_default();
         self.0.insert(
             (seq, id),
-            Element { src, loading: loading.clone(), player: None, waiting, told: None, failed: false },
+            Element { src, loading: loading.clone(), player: None, waiting, told: None, failed: false, announced: false },
         );
         Some(loading)
     }
@@ -105,7 +121,6 @@ impl Players {
                         for command in element.waiting.drain(..) {
                             player.send(command);
                         }
-                        news.events.push((id, "loadedmetadata", player.status()));
                         element.player = Some(player);
                     }
                     Some(None) => {
@@ -124,6 +139,11 @@ impl Players {
                 news.redraw = true;
             }
             let now = player.status();
+            // A stream knows its size once its first picture is out.
+            if !element.announced && (now.width > 0 || (stream(&element.src).is_none() || now.position > 0.0)) {
+                element.announced = true;
+                news.events.push((id, "loadedmetadata", now));
+            }
             let before = element.told.replace(now);
             let was_paused = before.is_none_or(|s| s.paused);
             if was_paused && !now.paused {

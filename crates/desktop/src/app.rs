@@ -1264,6 +1264,8 @@ impl App {
     fn media(&mut self) {
         let pages = &self.pages;
         self.players.retain(|seq, _| pages.values().any(|p| p.seq == seq));
+        self.players.forget(|seq| pages.values().any(|p| p.seq == seq));
+        let mut again = false;
         let mut redraw = false;
         let tabs: Vec<u64> = self.pages.keys().copied().collect();
         for tab in tabs {
@@ -1272,6 +1274,30 @@ impl App {
             let (Some(doc), Some(url), false) = (&page.doc, &page.url, page.internal) else { continue };
             let asked: Vec<(NodeId, String, f64)> =
                 page.engine.borrow().as_ref().map(Engine::take_media_commands).unwrap_or_default();
+            let streamed = page.engine.borrow().as_ref().map(Engine::take_streamed).unwrap_or_default();
+            let mut done: Vec<(u32, u32, &str, Vec<f64>)> = Vec::new();
+            for call in streamed {
+                let source = self.players.source(page.seq, call.source);
+                let mut answer = None;
+                match call.command.as_str() {
+                    "append" => {
+                        answer = Some(if source.append(call.track, &call.data) { "update" } else { "full" });
+                    }
+                    "remove" => {
+                        source.remove(call.track, call.a, call.b);
+                        answer = Some("update");
+                    }
+                    "abort" => source.abort(call.track),
+                    "offset" => source.set_offset(call.track, call.a),
+                    "duration" => source.set_duration(call.a),
+                    "end" => source.end(),
+                    _ => {}
+                }
+                if let Some(name) = answer {
+                    let ranges = source.ranges(call.track).into_iter().flat_map(|(a, b)| [a, b]).collect();
+                    done.push((call.source, call.track, name, ranges));
+                }
+            }
             let clicked: Vec<NodeId> = page.media_clicks.borrow_mut().drain(..).collect();
             let news = {
                 let Ok(mut doc) = doc.try_borrow_mut() else { continue };
@@ -1281,6 +1307,14 @@ impl App {
                         continue;
                     }
                     if let Some(loading) = self.players.want(page.seq, id, src.clone()) {
+                        if let Some(number) = crate::media::stream(&src) {
+                            let waker = self.waker.clone();
+                            let source = self.players.source(page.seq, number);
+                            let player = Player::stream(source, move || App::send(&waker, MediaNews));
+                            *loading.lock().unwrap_or_else(PoisonError::into_inner) = Some(player);
+                            done.push((number, 0, "sourceopen", Vec::new()));
+                            continue;
+                        }
                         let (net, from, waker) = (net.clone(), url.clone(), self.waker.clone());
                         let proxy = self.inner.proxy.clone();
                         self.runtime.spawn(async move {
@@ -1318,12 +1352,20 @@ impl App {
                 self.players.update(page.seq, &mut doc)
             };
             redraw |= news.redraw;
+            again |= !done.is_empty();
             if let Some(engine) = page.engine.borrow().as_ref() {
+                for (source, track, name, ranges) in done {
+                    engine.stream_event(source, track, name, ranges);
+                }
                 for (id, name, s) in news.events {
                     let state = vec![s.position, s.duration, s.width.into(), s.height.into()];
                     engine.media_event(id, name, s.paused, state);
                 }
             }
+        }
+        // Whoever heard of it may have asked for more.
+        if again {
+            App::send(&self.waker, MediaNews);
         }
         static SAID: std::sync::Once = std::sync::Once::new();
         if kyanite_media::NO_SOUND.load(std::sync::atomic::Ordering::Relaxed) {
@@ -1520,9 +1562,10 @@ impl ApplicationHandler for App {
         self.inner.about_to_wait(event_loop);
         self.tell_scroll();
         self.tell_images();
-        self.media();
         let timer = self.timers();
         self.after_scripts();
+        // After the scripts, to take what they have just asked for.
+        self.media();
         self.fix_tables();
         self.update_scrollbars();
         if let Some(timer) = timer {

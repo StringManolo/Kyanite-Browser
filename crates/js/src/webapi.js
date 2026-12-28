@@ -1130,6 +1130,129 @@
   g.RTCDataChannel = RTCDataChannel;
   g.__rtcEvent = (id, news, data) => peers.get(id)?._news(JSON.parse(news), fromBase64(data));
 
+  // ---- Media Source --------------------------------------------------------
+  // The bytes go to the browser's player, which answers with what it now holds.
+  const MP4 = /^(video|audio)\/mp4$/;
+  // Larger pictures are turned down: they are decoded without the video chip.
+  const playable = (type) => {
+    const [kind, ...parameters] = String(type).toLowerCase().split(";");
+    if (!MP4.test(kind.trim())) return "";
+    const text = parameters.join(";");
+    const size = (name) => Number(new RegExp(name + "\\s*=\\s*(\\d+)").exec(text)?.[1] ?? 0);
+    if (size("width") > 640 || size("height") > 480 || size("framerate") > 30) return "";
+    const list = /codecs\s*=\s*"?([^";]*)/.exec(text)?.[1];
+    if (!list) return "maybe";
+    return list.split(",").every((c) => /^(avc1|mp4a\.40)/.test(c.trim())) ? "probably" : "";
+  };
+  const streams = new Map();
+  const byId = new Map();
+  const nothing = new Uint8Array(0);
+  const timeRanges = (list) => ({
+    length: list.length,
+    start: (i) => list[i][0],
+    end: (i) => list[i][1],
+  });
+  const announce = (target, name) => target.dispatchEvent(new g.Event(name));
+  const wrong = (message) => failure("InvalidStateError", message);
+  let sourceCount = 0, bufferCount = 0;
+
+  class SourceBuffer extends g.EventTarget {
+    constructor(source) {
+      super();
+      this._source = source;
+      this._id = ++bufferCount;
+      this._ranges = [];
+      this._offset = 0;
+      this.updating = false;
+      this.mode = "segments";
+      this.appendWindowStart = 0;
+      this.appendWindowEnd = Infinity;
+    }
+    get buffered() { return timeRanges(this._ranges); }
+    get timestampOffset() { return this._offset; }
+    set timestampOffset(v) {
+      this._offset = Number(v);
+      __mse(this._source._id, this._id, "offset", nothing, this._offset, 0);
+    }
+    _start(command, data, a, b) {
+      if (this.updating) throw wrong("the buffer is updating");
+      if (this._source.readyState === "closed") throw wrong("the source is closed");
+      this._source.readyState = "open";
+      this.updating = true;
+      __mse(this._source._id, this._id, command, data, a, b);
+      announce(this, "updatestart");
+    }
+    appendBuffer(data) {
+      const bytes = ArrayBuffer.isView(data)
+        ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength)
+        : new Uint8Array(data);
+      this._start("append", bytes, 0, 0);
+    }
+    remove(from, to) { this._start("remove", nothing, Number(from), Math.min(Number(to), 1e12)); }
+    abort() {
+      this.updating = false;
+      __mse(this._source._id, this._id, "abort", nothing, 0, 0);
+    }
+    changeType() {}
+  }
+
+  class MediaSource extends g.EventTarget {
+    static isTypeSupported(type) { return playable(type) === "probably"; }
+    constructor() {
+      super();
+      this._id = ++sourceCount;
+      this._duration = NaN;
+      this.readyState = "closed";
+      const list = [];
+      list.addEventListener = list.removeEventListener = () => {};
+      this.sourceBuffers = this.activeSourceBuffers = list;
+      byId.set(this._id, this);
+    }
+    get duration() { return this._duration; }
+    set duration(v) {
+      this._duration = Number(v);
+      __mse(this._id, 0, "duration", nothing, this._duration, 0);
+    }
+    addSourceBuffer(type) {
+      if (this.readyState !== "open") throw wrong("the source is not open");
+      if (!MediaSource.isTypeSupported(type)) throw failure("NotSupportedError", "cannot play " + type);
+      const buffer = new SourceBuffer(this);
+      this.sourceBuffers.push(buffer);
+      return buffer;
+    }
+    removeSourceBuffer(buffer) {
+      const at = this.sourceBuffers.indexOf(buffer);
+      if (at >= 0) this.sourceBuffers.splice(at, 1);
+    }
+    endOfStream() {
+      if (this.readyState !== "open") throw wrong("the source is not open");
+      this.readyState = "ended";
+      __mse(this._id, 0, "end", nothing, 0, 0);
+      setTimeout(() => announce(this, "sourceended"), 0);
+    }
+    setLiveSeekableRange() {}
+    clearLiveSeekableRange() {}
+  }
+  g.MediaSource = MediaSource;
+  g.SourceBuffer = SourceBuffer;
+
+  g.__mseEvent = (id, track, name, ranges) => {
+    const source = byId.get(id);
+    if (!source) return;
+    if (name === "sourceopen") {
+      source.readyState = "open";
+      return announce(source, name);
+    }
+    const buffer = source.sourceBuffers.find((b) => b._id === track);
+    if (!buffer) return;
+    buffer._ranges = [];
+    for (let i = 0; i + 1 < ranges.length; i += 2) buffer._ranges.push([ranges[i], ranges[i + 1]]);
+    buffer.updating = false;
+    if (name === "full") return announce(buffer, "error"), announce(buffer, "updateend");
+    announce(buffer, "update");
+    announce(buffer, "updateend");
+  };
+
   // ---- files -----------------------------------------------------------------
   class Blob {
     constructor(parts = [], options = {}) {
@@ -1175,7 +1298,13 @@
   g.Blob = Blob;
   g.File = File;
   g.FileReader = FileReader;
-  g.URL.createObjectURL = dataUrl;
+  g.URL.createObjectURL = (object) => {
+    if (!(object instanceof g.MediaSource)) return dataUrl(object);
+    const address = "blob:kyanite-mse/" + object._id;
+    streams.set(address, object);
+    return address;
+  };
+  // A revoked stream stays usable by the element that already has it.
   g.URL.revokeObjectURL = () => {};
 
   // ---- small things --------------------------------------------------------
@@ -1279,14 +1408,8 @@
   method(g.Element, "requestFullscreen", () => Promise.reject(failure("NotSupportedError", "No full screen")));
   const media = g.HTMLVideoElement;
   for (const cls of [media, g.HTMLAudioElement]) {
-    // MP4 with H.264 and AAC, whole files; no Media Source yet.
-    method(cls, "canPlayType", (type) => {
-      const [kind, codecs] = String(type).toLowerCase().split(";");
-      if (!/^(video|audio)\/mp4$/.test(kind.trim())) return "";
-      const list = /codecs\s*=\s*"?([^"]*)/.exec(codecs ?? "")?.[1];
-      if (!list) return "maybe";
-      return list.split(",").every((c) => /^(avc1|mp4a\.40)/.test(c.trim())) ? "probably" : "";
-    });
+    // MP4 with H.264 and AAC.
+    method(cls, "canPlayType", (type) => playable(type));
     method(cls, "play", function () {
       this.__state.paused = false;
       __media(this._h, "play", 0);
@@ -1304,6 +1427,24 @@
     property(cls, "currentTime", function () { return this.__state.position; }, function (v) {
       this.__state.position = Number(v);
       __media(this._h, "seek", Number(v));
+      this.__state.seeking = true;
+      setTimeout(() => {
+        this.__state.seeking = false;
+        for (const name of ["seeking", "timeupdate", "seeked"]) this.dispatchEvent(new g.Event(name));
+      }, 0);
+    });
+    property(cls, "seeking", function () { return !!this.__state.seeking; });
+    // Of a stream: what every one of its buffers holds.
+    property(cls, "buffered", function () {
+      const source = streams.get(this.getAttribute("src"));
+      if (!source) return timeRanges([]);
+      let common = null;
+      for (const buffer of source.sourceBuffers) {
+        const held = buffer._ranges;
+        common = common === null ? held : common.flatMap(([a, b]) => held
+          .map(([c, d]) => [Math.max(a, c), Math.min(b, d)]).filter(([from, to]) => to > from));
+      }
+      return timeRanges(common ?? []);
     });
     property(cls, "muted", function () { return this.__state.muted; }, function (v) {
       this.__state.muted = !!v;
