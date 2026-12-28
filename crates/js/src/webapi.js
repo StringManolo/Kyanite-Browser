@@ -1279,11 +1279,42 @@
   method(g.Element, "requestFullscreen", () => Promise.reject(failure("NotSupportedError", "No full screen")));
   const media = g.HTMLVideoElement;
   for (const cls of [media, g.HTMLAudioElement]) {
-    method(cls, "play", () => Promise.reject(failure("NotSupportedError", "Media cannot be played yet")));
-    method(cls, "pause", function () {});
+    // MP4 with H.264 and AAC, whole files; no Media Source yet.
+    method(cls, "canPlayType", (type) => {
+      const [kind, codecs] = String(type).toLowerCase().split(";");
+      if (!/^(video|audio)\/mp4$/.test(kind.trim())) return "";
+      const list = /codecs\s*=\s*"?([^"]*)/.exec(codecs ?? "")?.[1];
+      if (!list) return "maybe";
+      return list.split(",").every((c) => /^(avc1|mp4a\.40)/.test(c.trim())) ? "probably" : "";
+    });
+    method(cls, "play", function () {
+      this.__state.paused = false;
+      __media(this._h, "play", 0);
+      return Promise.resolve();
+    });
+    method(cls, "pause", function () {
+      this.__state.paused = true;
+      __media(this._h, "pause", 0);
+    });
     method(cls, "load", function () {});
-    method(cls, "canPlayType", () => "");
+    property(cls, "__state", function () {
+      return this.__media ??= { position: 0, duration: NaN, width: 0, height: 0, paused: true,
+                                ended: false, muted: this.hasAttribute("muted"), ready: 0 };
+    });
+    property(cls, "currentTime", function () { return this.__state.position; }, function (v) {
+      this.__state.position = Number(v);
+      __media(this._h, "seek", Number(v));
+    });
+    property(cls, "muted", function () { return this.__state.muted; }, function (v) {
+      this.__state.muted = !!v;
+      __media(this._h, "muted", v ? 1 : 0);
+    });
+    for (const name of ["duration", "paused", "ended"])
+      property(cls, name, function () { return this.__state[name]; });
+    property(cls, "readyState", function () { return this.__state.ready; });
   }
+  property(media, "videoWidth", function () { return this.__state.width; });
+  property(media, "videoHeight", function () { return this.__state.height; });
   g.Audio = function Audio(src) {
     const audio = document.createElement("audio");
     if (src) audio.setAttribute("src", src);

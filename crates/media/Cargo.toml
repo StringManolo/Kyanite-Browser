@@ -1,0 +1,9 @@
+[package]
+name = "kyanite-media"
+version = "0.8.0"
+edition = "2024"
+
+[dependencies]
+
+[build-dependencies]
+cc = "1"

@@ -2282,6 +2282,7 @@ dependencies = [
  "blitz-traits",
  "kyanite-core",
  "kyanite-js",
+ "kyanite-media",
  "stylo",
  "tokio",
  "url",
@@ -2331,6 +2332,13 @@ dependencies = [
  "serde_json",
  "url",
  "wasmi",
+]
+
+[[package]]
+name = "kyanite-media"
+version = "0.8.0"
+dependencies = [
+ "cc",
 ]
 
 [[package]]

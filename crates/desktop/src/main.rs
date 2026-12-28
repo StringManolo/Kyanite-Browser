@@ -1,5 +1,6 @@
 //! Kyanite Browser Desktop: an X11 window with tabs and an address bar.
 
+mod media;
 mod app;
 mod chrome;
 mod dialog;

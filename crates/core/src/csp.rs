@@ -16,6 +16,7 @@ pub enum Kind {
     Font,
     Worker,
     Form,
+    Media,
 }
 
 type Directives = BTreeMap<String, Vec<String>>;
@@ -179,6 +180,7 @@ impl Csp {
             Kind::Font => &["font-src", "default-src"],
             Kind::Worker => &["worker-src", "child-src", "script-src", "default-src"],
             Kind::Form => &["form-action"],
+            Kind::Media => &["media-src", "default-src"],
         };
         // `'strict-dynamic'` lets trusted scripts start their workers.
         self.lists(names).all(|sources| {

@@ -1790,6 +1790,15 @@
     navigator.languages = [language, language.split("-")[0]];
     for (const name of disabled) try { delete g[name]; } catch {}
   };
+  g.__mediaEvent = (handle, name, paused, [position, duration, width, height]) => {
+    const element = wrap(handle);
+    const state = element?.__state;
+    if (!state) return;
+    if (name !== "error")
+      Object.assign(state, { position, duration, width, height, paused, ended: name === "ended", ready: 4 });
+    const names = name === "loadedmetadata" ? [name, "durationchange", "loadeddata", "canplay"] : [name];
+    for (const event of names) element.dispatchEvent(new g.Event(event));
+  };
   g.__scrolled = (x, y) => {
     g.scrollX = g.pageXOffset = x;
     g.scrollY = g.pageYOffset = y;

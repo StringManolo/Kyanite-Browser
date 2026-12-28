@@ -55,6 +55,16 @@ The desktop entry expects `kyanite-browser` to be in your `PATH`.
 
 Anything that is not a page is saved to `~/Downloads` (or `XDG_DOWNLOAD_DIR`) without overwriting.
 
+## Video and sound
+
+`<video>` and `<audio>` play MP4 files with H.264 and AAC. There is no Media
+Source yet, so sites that stream through it (YouTube among them) do not play.
+Sound needs a PulseAudio server and `libpulse-simple.so.0`; without them the
+picture plays in silence.
+
+The build compiles a small FFmpeg (LGPL v2.1, `packaging/build-ffmpeg.sh`) into
+the browser. It needs `git`, `make`, `nasm` (x86) and a C compiler.
+
 ## Debugging a site
 
 `KYANITE_DUMP=1` keeps a copy of everything a page is made of in

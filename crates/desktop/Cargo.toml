@@ -4,6 +4,7 @@ version = "0.8.0"
 edition = "2024"
 
 [dependencies]
+kyanite-media = { path = "../media" }
 kyanite-core = { path = "../core" }
 kyanite-js = { path = "../js" }
 # CPU rendering only: there is no GPU under proot.

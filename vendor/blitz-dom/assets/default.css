@@ -937,6 +937,10 @@ details:not([open])>:not(summary:first-of-type) {
 /* media elements */
 video {
     object-fit: contain;
+    /* Kyanite: the size of a video nothing else sizes. */
+    display: inline-block;
+    width: 300px;
+    height: 150px;
 }
 
 video>img:-moz-native-anonymous {

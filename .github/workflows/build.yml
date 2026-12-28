@@ -20,14 +20,14 @@ jobs:
         run: |
           dpkg --add-architecture ${{ matrix.arch }}
           apt-get update
-          apt-get install -y crossbuild-essential-${{ matrix.arch }} pkg-config qemu-user-static \
+          apt-get install -y crossbuild-essential-${{ matrix.arch }} pkg-config git nasm qemu-user-static \
             libfontconfig1-dev:${{ matrix.arch }}
           rustup target add ${{ matrix.target }}
       - name: Native toolchain
         if: ${{ !matrix.qemu }}
         run: |
           apt-get update
-          apt-get install -y build-essential pkg-config libfontconfig1-dev
+          apt-get install -y build-essential pkg-config git nasm libfontconfig1-dev
       - name: Build
         env:
           CARGO_TARGET_ARMV7_UNKNOWN_LINUX_GNUEABIHF_LINKER: arm-linux-gnueabihf-gcc

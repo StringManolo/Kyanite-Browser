@@ -32,6 +32,9 @@ use kyanite_js::{
     scripts,
 };
 use url::Url;
+
+use crate::media::Players;
+use kyanite_media::{Command, Player};
 use winit_core::application::ApplicationHandler;
 use winit_core::event::{ElementState, WindowEvent};
 use winit_core::event_loop::{ActiveEventLoop, ControlFlow};
@@ -130,7 +133,12 @@ struct Page {
     engine: Rc<RefCell<Option<Engine>>>,
     /// One of the browser's own pages, whose links are commands.
     internal: bool,
+    /// Videos with `controls` clicked since the last look.
+    media_clicks: Rc<RefCell<Vec<NodeId>>>,
 }
+
+/// Wakes the loop: a media file arrived or a player moved on.
+struct MediaNews;
 
 struct App {
     inner: BlitzApplication<VelloCpuWindowRenderer>,
@@ -166,6 +174,7 @@ struct App {
     scrollbars: Scrollbars,
     /// The page last told of its scroll position, and that position.
     scrolled: (u64, f64, f64),
+    players: Players,
 }
 
 impl App {
@@ -220,7 +229,7 @@ impl App {
                 drop(mutator);
                 drop(doc);
                 let page =
-                    Page { node, doc_id: None, seq: 0, url: None, csp: Arc::default(), doc: None, engine: Rc::default(), internal: false };
+                    Page { node, doc_id: None, seq: 0, url: None, csp: Arc::default(), doc: None, engine: Rc::default(), internal: false, media_clicks: Rc::default() };
                 self.pages.insert(id, page);
             }
         }
@@ -351,7 +360,7 @@ impl App {
         page.internal = true;
         let document = Rc::new(RefCell::new(document));
         page.doc = Some(document.clone());
-        let wrapper = PageDocument { doc: document, engine: page.engine.clone() };
+        let wrapper = PageDocument { doc: document, engine: page.engine.clone(), media_clicks: page.media_clicks.clone() };
         view.doc.inner_mut().set_sub_document(page.node, Box::new(wrapper));
         if let Some(state) = self.tabs.get_mut(tab) {
             state.title = title.to_owned();
@@ -518,7 +527,7 @@ impl App {
         page.internal = false;
         let document = Rc::new(RefCell::new(document));
         page.doc = Some(document.clone());
-        let wrapper = PageDocument { doc: document, engine: page.engine.clone() };
+        let wrapper = PageDocument { doc: document, engine: page.engine.clone(), media_clicks: page.media_clicks.clone() };
         view.doc.inner_mut().set_sub_document(page.node, Box::new(wrapper));
         if let Some(state) = self.tabs.get_mut(tab) {
             state.title = title;
@@ -1250,6 +1259,82 @@ impl App {
         }
     }
 
+    /// Loads what media elements ask for, draws their pictures and tells
+    /// scripts what happened.
+    fn media(&mut self) {
+        let pages = &self.pages;
+        self.players.retain(|seq, _| pages.values().any(|p| p.seq == seq));
+        let mut redraw = false;
+        let tabs: Vec<u64> = self.pages.keys().copied().collect();
+        for tab in tabs {
+            let net = self.net_of(tab);
+            let Some(page) = self.pages.get(&tab) else { continue };
+            let (Some(doc), Some(url), false) = (&page.doc, &page.url, page.internal) else { continue };
+            let asked: Vec<(NodeId, String, f64)> =
+                page.engine.borrow().as_ref().map(Engine::take_media_commands).unwrap_or_default();
+            let clicked: Vec<NodeId> = page.media_clicks.borrow_mut().drain(..).collect();
+            let news = {
+                let Ok(mut doc) = doc.try_borrow_mut() else { continue };
+                for id in doc.query_selector_all("video, audio").unwrap_or_default() {
+                    let Some(src) = crate::media::source(&doc, id, url) else { continue };
+                    if !page.csp.allows(Kind::Media, &src) {
+                        continue;
+                    }
+                    if let Some(loading) = self.players.want(page.seq, id, src.clone()) {
+                        let (net, from, waker) = (net.clone(), url.clone(), self.waker.clone());
+                        let proxy = self.inner.proxy.clone();
+                        self.runtime.spawn(async move {
+                            let mut address = src;
+                            let client = net.for_resource(&from, &mut address);
+                            let body = Net::bytes(&client, Request::get(address)).await;
+                            let player = body
+                                .ok()
+                                .filter(|(_, bytes)| bytes.len() <= crate::media::MOST)
+                                .and_then(|(_, bytes)| {
+                                    let waker = waker.clone();
+                                    Player::new(bytes.to_vec(), move || App::send(&waker, MediaNews))
+                                });
+                            if player.is_none() {
+                                log::line("media: nothing playable");
+                            }
+                            *loading.lock().unwrap_or_else(PoisonError::into_inner) = Some(player);
+                            App::send(&proxy, MediaNews);
+                        });
+                    }
+                }
+                for (id, name, value) in asked {
+                    let command = match name.as_str() {
+                        "play" => Command::Play,
+                        "pause" => Command::Pause,
+                        "seek" => Command::Seek(value),
+                        "muted" => Command::Muted(value != 0.0),
+                        _ => continue,
+                    };
+                    self.players.command(page.seq, id, command);
+                }
+                for id in clicked {
+                    self.players.toggle(page.seq, id);
+                }
+                self.players.update(page.seq, &mut doc)
+            };
+            redraw |= news.redraw;
+            if let Some(engine) = page.engine.borrow().as_ref() {
+                for (id, name, s) in news.events {
+                    let state = vec![s.position, s.duration, s.width.into(), s.height.into()];
+                    engine.media_event(id, name, s.paused, state);
+                }
+            }
+        }
+        static SAID: std::sync::Once = std::sync::Once::new();
+        if kyanite_media::NO_SOUND.load(std::sync::atomic::Ordering::Relaxed) {
+            SAID.call_once(|| log::line("media: no sound, PulseAudio (libpulse-simple.so.0) not reachable"));
+        }
+        if redraw && let Some(view) = self.view() {
+            view.poll();
+            view.request_redraw();
+        }
+    }
+
     /// Scripts hear of scrolling however it happened: wheel, keys or bar.
     fn tell_scroll(&mut self) {
         let Some(tab) = self.tabs.active().map(|t| t.id) else { return };
@@ -1435,6 +1520,7 @@ impl ApplicationHandler for App {
         self.inner.about_to_wait(event_loop);
         self.tell_scroll();
         self.tell_images();
+        self.media();
         let timer = self.timers();
         self.after_scripts();
         self.fix_tables();
@@ -1506,6 +1592,7 @@ pub fn run(start: String) -> Result<(), Box<dyn std::error::Error>> {
         notice: None,
         scrollbars: Scrollbars::default(),
         scrolled: (0, 0.0, 0.0),
+        players: Players::default(),
     };
     let result = event_loop.run_app(Box::new(app));
     log::line(&format!("event loop ended: {result:?}"));
