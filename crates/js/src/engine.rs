@@ -22,7 +22,20 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use crate::modules::{self, Fetch, ImportMap, Modules, Sources};
 use crate::worker::{self, FromWorker, ToWorker, Worker};
 
-const MEMORY_LIMIT: usize = 192 * 1024 * 1024;
+/// The most one page's scripts may hold: a quarter of the device's memory,
+/// within bounds. YouTube alone needs well over 100 MB, and QuickJS collects
+/// its cycles only after growing by half, so a tight limit is hit with garbage
+/// still in it.
+fn memory_limit() -> usize {
+    const MB: usize = 1024 * 1024;
+    let total = std::fs::read_to_string("/proc/meminfo").ok().and_then(|info| {
+        let line = info.lines().find_map(|l| l.strip_prefix("MemTotal:"))?;
+        line.split_whitespace().next()?.parse::<u64>().ok()
+    });
+    // Kilobytes; unknown counts as 3 GB.
+    let quarter = total.unwrap_or(3 << 20) / 4 / 1024;
+    quarter.clamp(384, 1024) as usize * MB
+}
 /// Longest a single turn (script, event or timer) may run. Large bundles are
 /// slow to start on a phone.
 const TURN: Duration = Duration::from_secs(10);
@@ -369,7 +382,7 @@ impl Engine {
         stop: Arc<AtomicBool>,
     ) -> rquickjs::Result<Self> {
         let runtime = Runtime::new()?;
-        runtime.set_memory_limit(MEMORY_LIMIT);
+        runtime.set_memory_limit(memory_limit());
         runtime.set_max_stack_size(2 * 1024 * 1024);
         let deadline = Rc::new(Cell::new(Instant::now() + TURN));
         let limit = deadline.clone();
