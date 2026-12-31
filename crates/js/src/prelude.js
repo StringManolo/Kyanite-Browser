@@ -506,6 +506,14 @@
       }
       const link = this.closest("a[href]");
       if (link) __navigate(link.getAttribute("href"));
+      // A scripted click on a submit or reset button does what the button does.
+      const button = this.closest("button, input");
+      if (!button || button.disabled) return;
+      const kind = (button.getAttribute("type") || (button.localName === "button" ? "submit" : "")).toLowerCase();
+      const form = button.closest("form");
+      if (!form) return;
+      if (kind === "submit" || kind === "image") form.requestSubmit(button);
+      else if (kind === "reset") form.reset();
     }
   }
   Object.assign(Element.prototype, queries);
@@ -773,8 +781,10 @@
     for (const el of this.elements) if (el.localName === "input" || el.localName === "textarea")
       el.value = el.getAttribute("value") ?? "";
   };
-  Form.prototype.submit = Form.prototype.requestSubmit = function () {
-    if (!this.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }))) return;
+  Form.prototype.submit = Form.prototype.requestSubmit = function (submitter) {
+    const event = new Event("submit", { bubbles: true, cancelable: true });
+    Object.defineProperty(event, "submitter", { value: submitter ?? null });
+    if (!this.dispatchEvent(event)) return;
     const method = (this.getAttribute("method") || "get").toLowerCase();
     if (method !== "get" && method !== "post") return;
     const data = new URLSearchParams();

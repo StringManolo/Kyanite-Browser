@@ -9,6 +9,19 @@ codegen-units = 1
 # Symbols stay, so a crash log names the functions.
 strip = "debuginfo"
 
+# The WebAssembly interpreter is a hot loop: optimising it for size made Argon2id take far longer.
+[profile.release.package.wasmi]
+opt-level = 3
+
+[profile.release.package.wasmi_collections]
+opt-level = 3
+
+[profile.release.package.wasmi_core]
+opt-level = 3
+
+[profile.release.package.wasmi_ir]
+opt-level = 3
+
 [patch.crates-io]
 # Emoji and flags from the colour emoji font first. See vendor/README.md.
 parley = { path = "vendor/parley" }

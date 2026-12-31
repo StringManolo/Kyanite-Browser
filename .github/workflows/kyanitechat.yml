@@ -1,0 +1,30 @@
+name: Kyanite Chat compatibility
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  report:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/checkout@v4
+        with: { repository: StringManolo/KyaniteChat, path: kyanitechat, persist-credentials: false }
+      - name: Libraries
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q libfontconfig1-dev pkg-config nasm xvfb imagemagick libxkbcommon-x11-0 libx11-xcb1 libxcursor1 libxi6
+          pip install -q websockets==13.1 playwright==1.55.0 --break-system-packages
+          python3 -m playwright install --with-deps chromium
+      - name: Build
+        run: cargo build --release -p kyanite-browser
+      - name: Run Kyanite Chat in Chromium (control) and Kyanite Browser
+        run: |
+          python3 tests/kyanitechat/run.py --app kyanitechat --browser target/release/kyanite-browser \
+            --chromium "$(python3 -c 'from playwright.sync_api import sync_playwright; p = sync_playwright().start(); print(p.chromium.executable_path); p.stop()')"
+          cat report/report.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: kyanitechat-report, path: report }

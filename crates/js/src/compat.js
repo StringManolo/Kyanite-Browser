@@ -268,7 +268,8 @@
   add(g.performance, { navigation: { type: 0, redirectCount: 0 } });
   const define = (name, value) => { if (!(name in g)) g[name] = value; };
   getter(g, "origin", () => location.origin);
-  getter(g, "isSecureContext", () => location.protocol === "https:");
+  getter(g, "isSecureContext", () => location.protocol === "https:"
+    || /^(localhost|127(\.\d+){3}|\[::1\])$/.test(location.hostname));
   getter(g, "outerWidth", () => g.innerWidth);
   getter(g, "outerHeight", () => g.innerHeight);
   define("screenX", 0); define("screenY", 0); define("screenLeft", 0); define("screenTop", 0);
