@@ -2325,6 +2325,7 @@ dependencies = [
  "blitz-dom",
  "blitz-html",
  "blitz-traits",
+ "flate2",
  "kyanite-core",
  "p256 0.13.2",
  "ring",

@@ -1,6 +1,7 @@
 //! JavaScript for Kyanite: QuickJS bound to a Blitz document.
 
 mod base64;
+mod compress;
 mod crypto;
 mod engine;
 mod modules;

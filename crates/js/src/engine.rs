@@ -904,6 +904,7 @@ impl Engine {
             })?,
         )?;
         globals.set("__crypto", Function::new(ctx.clone(), crate::crypto::native)?)?;
+        globals.set("__compress", Function::new(ctx.clone(), crate::compress::native)?)?;
         native!("__utf8Encode", utf8_encode);
         native!("__utf8Decode", |bytes: TypedArray<'_, u8>| {
             // SAFETY: copied at once, no script runs while the slice lives.

@@ -44,6 +44,8 @@
     'Blob.arrayBuffer and slice': function () { return new Blob(['abcdef']).slice(1, 3).arrayBuffer().then(function (a) { return a.byteLength === 2; }); },
     'URL.createObjectURL': function () { return /^(blob|data):/.test(URL.createObjectURL(new Blob(['xyz']))); },
     'CompressionStream': function () { return new Response(new Blob(['aaaa']).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer().then(function (b) { return b.byteLength > 0; }); },
+    'DecompressionStream round trip': function () { var text = new Array(200).join('kyanite '); return new Response(new Blob([text]).stream().pipeThrough(new CompressionStream('deflate-raw')).pipeThrough(new DecompressionStream('deflate-raw'))).text().then(function (t) { return t === text; }); },
+    'file input forgets its files': function () { var t = new DataTransfer(); t.items.add(new File(['a'], 'a')); var i = document.createElement('input'); i.type = 'file'; i.files = t.files; i.value = ''; return i.files.length === 0; },
     'AbortSignal.timeout': function () { return !!AbortSignal.timeout(10); },
     'serviceWorker': function () { return 'serviceWorker' in navigator; },
     'clipboard.writeText': function () { return navigator.clipboard.writeText('x').then(function () { return true; }); },

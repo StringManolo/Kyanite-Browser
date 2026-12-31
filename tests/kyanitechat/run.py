@@ -119,7 +119,7 @@ def section(name, events, crashed):
 def main():
     prepare()
     threading.Thread(target=lambda: asyncio.run(tracker()), daemon=True).start(); time.sleep(1)
-    report = ['# Kyanite Chat on Kyanite Browser\n', f"Run {time.strftime('%Y-%m-%d %H:%M UTC', time.gmtime())}. Two instances, a local tracker, Fast level. " + ("" if args.full_kdf else "The app derives keys with 1 MiB instead of 64 so the run finishes; the real cost is in the table of APIs.") + "\n"]
+    report = ['# Kyanite Chat on Kyanite Browser\n', f"Run {time.strftime('%Y-%m-%d %H:%M UTC', time.gmtime())}. Two instances, a local tracker, Fast level. Files are handed to the app by script: choosing one with the mouse is not tested. " + ("" if args.full_kdf else "The app derives keys with 1 MiB instead of 64 so the run finishes; the real cost is in the table of APIs.") + "\n"]
     if args.chromium:     # the control: if a step fails here too, the fault is in the test or the app
         c = lambda url, home: [args.chromium, '--headless=new', '--no-sandbox', '--disable-gpu', f'--user-data-dir={home}/p', '--remote-debugging-port=0',
                                '--disable-features=WebRtcHideLocalIpsWithMdns', '--allow-loopback-in-peer-connection', url]

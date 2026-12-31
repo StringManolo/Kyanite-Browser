@@ -421,6 +421,43 @@
   g.ReadableStream = ReadableStream;
   g.WritableStream = WritableStream;
   g.TransformStream = TransformStream;
+  if (g.Blob && !g.Blob.prototype.stream) Object.defineProperty(g.Blob.prototype, "stream", {
+    writable: true, configurable: true,
+    value() {
+      const blob = this;
+      return new ReadableStream({
+        async start(c) {
+          const bytes = new Uint8Array(await blob.arrayBuffer());
+          if (bytes.length) c.enqueue(bytes);
+          c.close();
+        },
+      });
+    },
+  });
+  // The whole input is gathered and converted at the end; readers see the same bytes.
+  const squeeze = __compress;
+  const codec = (decompress) => class extends TransformStream {
+    constructor(format) {
+      if (!["gzip", "deflate", "deflate-raw"].includes(format)) throw new TypeError("Unsupported compression format: " + format);
+      const parts = [];
+      super({
+        transform(chunk) {
+          if (!ArrayBuffer.isView(chunk) && !(chunk instanceof ArrayBuffer)) throw new TypeError("Chunks must be bytes");
+          parts.push(ArrayBuffer.isView(chunk)
+            ? new Uint8Array(chunk.buffer, chunk.byteOffset, chunk.byteLength).slice()
+            : new Uint8Array(chunk.slice(0)));
+        },
+        flush(controller) {
+          const all = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+          let at = 0;
+          for (const p of parts) { all.set(p, at); at += p.length; }
+          controller.enqueue(squeeze(format, all, decompress));
+        },
+      });
+    }
+  };
+  g.CompressionStream = codec(false);
+  g.DecompressionStream = codec(true);
   g.TextEncoderStream = class extends TransformStream {
     constructor() {
       const encoder = new TextEncoder();

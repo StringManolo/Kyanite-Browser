@@ -1397,7 +1397,44 @@
   }
   property(g.HTMLInputElement, "valueAsNumber", function () { return this.value === "" ? NaN : Number(this.value); },
            function (v) { this.value = v; });
-  property(g.HTMLInputElement, "files", function () { return this.type === "file" ? [] : null; });
+  // Files can be given to an input by script, through a DataTransfer.
+  class FileList extends Array {
+    item(i) { return this[i] ?? null; }
+  }
+  const given = new WeakMap();
+  property(g.HTMLInputElement, "files",
+    function () { return this.type !== "file" ? null : given.get(this) ?? new FileList(); },
+    function (list) { if (this.type === "file" && list instanceof FileList) given.set(this, list); });
+  // As in browsers, emptying the value of a file input forgets the files.
+  let owner = g.HTMLInputElement.prototype, value;
+  while (owner && !(value = Object.getOwnPropertyDescriptor(owner, "value"))) owner = Object.getPrototypeOf(owner);
+  if (value?.set) property(g.HTMLInputElement, "value", value.get, function (v) {
+    if (this.type === "file" && v === "") given.delete(this);
+    value.set.call(this, v);
+  });
+  g.FileList = FileList;
+  g.DataTransfer = class DataTransfer {
+    constructor() {
+      const data = new Map(), files = new FileList();
+      const items = [];
+      items.add = (thing, type) => {
+        if (thing instanceof g.File) { files.push(thing); items.push({ kind: "file", type: thing.type, getAsFile: () => thing }); }
+        else { data.set(String(type), String(thing)); items.push({ kind: "string", type: String(type), getAsFile: () => null }); }
+        return items[items.length - 1];
+      };
+      items.clear = () => { items.length = 0; files.length = 0; data.clear(); };
+      items.remove = (i) => {
+        const [gone] = items.splice(i, 1);
+        if (gone?.kind === "file") files.splice(files.indexOf(gone.getAsFile()), 1);
+        else if (gone) data.delete(gone.type);
+      };
+      Object.assign(this, { items, files, dropEffect: "none", effectAllowed: "all" });
+      this.setData = (type, text) => void data.set(String(type), String(text));
+      this.getData = (type) => data.get(String(type)) ?? "";
+      this.clearData = (type) => void (type === undefined ? data.clear() : data.delete(String(type)));
+      Object.defineProperty(this, "types", { get: () => [...data.keys(), ...(files.length ? ["Files"] : [])] });
+    }
+  };
 
   for (const part of ["protocol", "host", "hostname", "port", "pathname", "search", "hash", "origin"])
     property(g.HTMLAnchorElement, part, function () {
