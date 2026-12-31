@@ -174,6 +174,8 @@ struct App {
     scrollbars: Scrollbars,
     /// The page last told of its scroll position, and that position.
     scrolled: (u64, f64, f64),
+    /// The window changed size and pages have yet to hear of it.
+    resized: bool,
     players: Players,
 }
 
@@ -1509,6 +1511,7 @@ impl ApplicationHandler for App {
                 self.net.jar().save();
                 std::process::exit(0);
             }
+            WindowEvent::SurfaceResized(_) => self.resized = true,
             WindowEvent::Destroyed => log::line("window destroyed"),
             WindowEvent::ModifiersChanged(modifiers) => self.modifiers = modifiers.state(),
             WindowEvent::KeyboardInput { event: key, .. }
@@ -1561,6 +1564,13 @@ impl ApplicationHandler for App {
         self.inner.about_to_wait(event_loop);
         self.tell_scroll();
         self.tell_images();
+        if std::mem::take(&mut self.resized) {
+            for page in self.pages.values() {
+                if let Some(engine) = page.engine.borrow().as_ref() {
+                    engine.resized();
+                }
+            }
+        }
         let timer = self.timers();
         self.after_scripts();
         // After the scripts, to take what they have just asked for.
@@ -1634,6 +1644,7 @@ pub fn run(start: String) -> Result<(), Box<dyn std::error::Error>> {
         notice: None,
         scrollbars: Scrollbars::default(),
         scrolled: (0, 0.0, 0.0),
+        resized: false,
         players: Players::default(),
     };
     let result = event_loop.run_app(Box::new(app));

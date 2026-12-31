@@ -1809,6 +1809,10 @@
     const names = name === "loadedmetadata" ? [name, "durationchange", "loadeddata", "canplay"] : [name];
     for (const event of names) element.dispatchEvent(new g.Event(event));
   };
+  g.__resized = () => {
+    lookAgain();
+    g.dispatchEvent(new g.Event("resize"));
+  };
   g.__scrolled = (x, y) => {
     g.scrollX = g.pageXOffset = x;
     g.scrollY = g.pageYOffset = y;

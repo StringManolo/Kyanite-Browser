@@ -38,7 +38,11 @@ fn memory_limit() -> usize {
 }
 /// Longest a single turn (script, event or timer) may run. Large bundles are
 /// slow to start on a phone.
-const TURN: Duration = Duration::from_secs(10);
+// Long enough for a phone interpreting a large page's start-up.
+#[cfg(not(test))]
+const TURN: Duration = Duration::from_secs(30);
+#[cfg(test)]
+const TURN: Duration = Duration::from_secs(3);
 const PRELUDE: &str = include_str!("prelude.js");
 const WEBAPI: &str = include_str!("webapi.js");
 const COMPAT: &str = include_str!("compat.js");
@@ -1030,6 +1034,11 @@ impl Engine {
             // A job that throws stops the queue, so go on after it, and say
             // what it threw.
             for _ in 0..50 {
+                // Out of time: what is queued waits for the next turn. Run
+                // now, each job would be cut off as it started, and lost.
+                if Instant::now() >= self.deadline.get() {
+                    break;
+                }
                 let Err(job) = ctx.drain_jobs() else { break };
                 let thrown = job.into_value(&ctx).map(|value| ctx.throw(value));
                 match thrown.and_then(|error| Err::<(), _>(error)).catch(&ctx) {
@@ -1274,6 +1283,11 @@ impl Engine {
     /// The viewport is now scrolled to here.
     pub fn scrolled(&self, x: f64, y: f64) {
         self.call::<_, ()>("__scrolled", (x, y));
+    }
+
+    /// The window changed size.
+    pub fn resized(&self) {
+        self.call::<_, ()>("__resized", ());
     }
 
     pub fn loaded(&self) {

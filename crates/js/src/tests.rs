@@ -802,3 +802,21 @@ fn a_job_that_throws_does_not_hold_back_the_next() {
         Promise.resolve().then(() => document.querySelector('p').textContent = 'ran')");
     assert_eq!(text(&doc, "p"), "ran");
 }
+
+#[test]
+fn an_overrunning_job_does_not_take_the_queued_ones_with_it() {
+    let (doc, js) = page("<p></p>");
+    js.run("t", "Promise.resolve().then(() => { for (;;) {} });
+        Promise.resolve().then(() => document.querySelector('p').textContent += 'a');
+        Promise.resolve().then(() => document.querySelector('p').textContent += 'b')");
+    js.run("t", "");
+    assert_eq!(text(&doc, "p"), "ab");
+}
+
+#[test]
+fn scripts_hear_of_a_new_window_size() {
+    let (doc, js) = page("<p></p>");
+    js.run("t", "addEventListener('resize', () => document.querySelector('p').textContent = 'resized')");
+    js.resized();
+    assert_eq!(text(&doc, "p"), "resized");
+}

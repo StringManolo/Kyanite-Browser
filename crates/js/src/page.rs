@@ -89,6 +89,25 @@ impl EventHandler for Scripting {
         });
         if prevented {
             state.prevent_default();
+        } else if name == "keydown" && (key == "Enter" || key == " ") {
+            // A focused button is pressed from the keyboard. One inside a form
+            // is left alone: the engine sends forms itself.
+            let doc = doc.inner();
+            let attr = |id: NodeId, name: &str| {
+                let element = doc.get_node(id)?.element_data()?;
+                element.attrs().iter().find(|a| &*a.name.local == name).map(|a| a.value.to_string())
+            };
+            let tag = |id: NodeId| doc.get_node(id)?.element_data().map(|e| e.name.local.to_string());
+            let pressed = chain.first().is_some_and(|&id| {
+                (tag(id).as_deref() == Some("button") || attr(id, "role").as_deref() == Some("button"))
+                    && !chain.iter().any(|&up| tag(up).as_deref() == Some("form"))
+            });
+            drop(doc);
+            if pressed && let Ok(engine) = self.0.try_borrow()
+                && let Some(engine) = engine.as_ref()
+            {
+                engine.dispatch(chain, "click", "", true);
+            }
         } else if name == "click" {
             let doc = doc.inner();
             let video = chain.iter().copied().find(|&id| {
