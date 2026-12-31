@@ -42,7 +42,8 @@ pub struct Output {
 }
 
 impl Output {
-    pub fn open() -> Option<Self> {
+    /// The error says what was missing, for the log.
+    pub fn open() -> Result<Self, String> {
         const NOW: c_int = 2;
         const PLAYBACK: c_int = 1;
         const S16LE: c_int = 3;
@@ -50,11 +51,11 @@ impl Output {
         unsafe {
             let library = dlopen(c"libpulse-simple.so.0".as_ptr(), NOW);
             if library.is_null() {
-                return None;
+                return Err("libpulse-simple.so.0 is not installed".to_owned());
             }
             let symbol = |name: &CStr| {
                 let found = dlsym(library, name.as_ptr());
-                (!found.is_null()).then_some(found)
+                (!found.is_null()).then_some(found).ok_or_else(|| format!("libpulse-simple lacks {name:?}"))
             };
             let new: New = std::mem::transmute::<*mut c_void, New>(symbol(c"pa_simple_new")?);
             let write = std::mem::transmute::<*mut c_void, Write>(symbol(c"pa_simple_write")?);
@@ -74,7 +75,11 @@ impl Output {
                 std::ptr::null(), c"Kyanite".as_ptr(), PLAYBACK, std::ptr::null(), c"media".as_ptr(),
                 &spec, std::ptr::null(), &buffering, &mut error,
             );
-            (!stream.is_null()).then(|| Self { stream, write, flush, free })
+            if stream.is_null() {
+                let server = std::env::var("PULSE_SERVER").unwrap_or_else(|_| "not set".to_owned());
+                return Err(format!("no PulseAudio server (error {error}, PULSE_SERVER {server})"));
+            }
+            Ok(Self { stream, write, flush, free })
         }
     }
 

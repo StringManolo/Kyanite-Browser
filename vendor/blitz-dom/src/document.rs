@@ -259,6 +259,9 @@ pub(crate) struct ResizeObserverEntry {
 }
 
 pub struct BaseDocument {
+    /// Kyanite: changed since the last resolve, so positions and styles read
+    /// now would be those of before.
+    pub(crate) layout_dirty: bool,
     /// ID of the document
     id: usize,
 
@@ -598,6 +601,7 @@ impl BaseDocument {
             ime_composition: None,
             active_node_id: None,
             mousedown_node_id: None,
+            layout_dirty: true,
             has_active_animations: false,
             subdoc_is_animating: false,
             has_canvas: false,
@@ -897,6 +901,7 @@ impl BaseDocument {
     }
 
     pub fn mutate<'doc>(&'doc mut self) -> DocumentMutator<'doc> {
+        self.layout_dirty = true;
         DocumentMutator::new(self)
     }
 

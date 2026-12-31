@@ -452,20 +452,7 @@ impl Engine {
         let h = self.host.clone();
         native!("__computed", move |node: u32, name: String| -> Option<String> {
             h.node(node, |d, _, id| {
-                // Asking for the style of something new styles the page first,
-                // unless it is inside a hidden box and has none to get.
-                let unstyled = d.get_node(id).is_some_and(|n| {
-                    n.flags.is_in_document()
-                        && n.primary_styles().is_none()
-                        && !std::iter::successors(n.parent, |&up| d.get_node(up)?.parent).any(|up| {
-                            d.get_node(up)
-                                .and_then(|a| a.primary_styles())
-                                .is_some_and(|s| s.get_box().display.is_none())
-                        })
-                });
-                if unstyled {
-                    d.resolve_at_frame_time();
-                }
+                d.flush_layout();
                 d.get_node(id).and_then(|n| n.computed_style_value(&name))
             })
         });
@@ -567,6 +554,7 @@ impl Engine {
         let h = self.host.clone();
         native!("__rect", move |node: u32| -> Vec<f64> {
             h.node(node, |d, _, id| {
+                d.flush_layout();
                 let rect = d.get_client_bounding_rect(id);
                 rect.map(|r| vec![r.x, r.y, r.width, r.height]).unwrap_or_default()
             })
@@ -1038,8 +1026,15 @@ impl Engine {
                 }
             };
             // The interrupt handler also covers promise jobs.
-            if let Err(error) = ctx.drain_jobs() {
-                crate::log(&format!("[js error] {label}: {error}"));
+            // A job that throws stops the queue, so go on after it, and say
+            // what it threw.
+            for _ in 0..50 {
+                let Err(job) = ctx.drain_jobs() else { break };
+                let thrown = job.into_value(&ctx).map(|value| ctx.throw(value));
+                match thrown.and_then(|error| Err::<(), _>(error)).catch(&ctx) {
+                    Err(thrown) => crate::log(&format!("[js error] {label}, in a promise job: {thrown}")),
+                    Ok(()) => crate::log(&format!("[js error] {label}: {job}")),
+                }
             }
             if let Ok(Some(after)) = ctx.globals().get::<_, Option<Function>>("__afterTurn")
                 && let Err(error) = after.call::<_, ()>(()).catch(&ctx)

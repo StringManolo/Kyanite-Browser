@@ -63,6 +63,14 @@ impl BaseDocument {
     /// time of the current frame (as set by [`set_frame_time`](Self::set_frame_time)), so that
     /// style and layout queries made between frames see the same animation state as the
     /// frame's paint.
+    /// Kyanite: brings styles and layout up to date before a script reads
+    /// them, as browsers do.
+    pub fn flush_layout(&mut self) {
+        if self.layout_dirty {
+            self.resolve_at_frame_time();
+        }
+    }
+
     pub fn resolve_at_frame_time(&mut self) {
         let current_time_for_animations = self.animation_time();
         if self.root_node().first_element_child().is_none() {
@@ -70,6 +78,8 @@ impl BaseDocument {
             tracing::warn!("No DOM - not resolving");
             return;
         }
+
+        self.layout_dirty = false;
 
         // Process messages that have been sent to our message channel (e.g. loaded resource)
         self.handle_messages();

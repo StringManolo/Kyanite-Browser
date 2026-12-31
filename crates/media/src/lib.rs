@@ -6,12 +6,11 @@ mod source;
 
 pub use source::Source;
 
-/// Set when sound had to be thrown away for want of a PulseAudio server.
-pub static NO_SOUND: AtomicBool = AtomicBool::new(false);
+/// Why sound last had to be thrown away, if it had to.
+pub static NO_SOUND: Mutex<Option<String>> = Mutex::new(None);
 
 use std::collections::VecDeque;
 use std::ffi::{c_int, c_void};
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{channel, sync_channel, Receiver, RecvTimeoutError, Sender, TrySendError};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
@@ -284,8 +283,11 @@ impl Player {
 fn speaker() -> std::sync::mpsc::SyncSender<(u32, Vec<u8>)> {
     let (sender, receiver) = sync_channel::<(u32, Vec<u8>)>(32);
     let _ = thread::Builder::new().name("sound".to_owned()).spawn(move || {
-        let Some(output) = pulse::Output::open() else {
-            NO_SOUND.store(true, Ordering::Relaxed);
+        let opened = pulse::Output::open();
+        if let Err(why) = &opened {
+            *NO_SOUND.lock().unwrap_or_else(PoisonError::into_inner) = Some(why.clone());
+        }
+        let Ok(output) = opened else {
             // No server: swallow the sound at the speed it would have played.
             for (_, samples) in receiver {
                 thread::sleep(Duration::from_secs_f64(samples.len() as f64 / (48000.0 * 4.0)));

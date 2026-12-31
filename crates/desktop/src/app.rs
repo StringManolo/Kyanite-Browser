@@ -1367,9 +1367,8 @@ impl App {
         if again {
             App::send(&self.waker, MediaNews);
         }
-        static SAID: std::sync::Once = std::sync::Once::new();
-        if kyanite_media::NO_SOUND.load(std::sync::atomic::Ordering::Relaxed) {
-            SAID.call_once(|| log::line("media: no sound, PulseAudio (libpulse-simple.so.0) not reachable"));
+        if let Some(why) = kyanite_media::NO_SOUND.lock().unwrap_or_else(PoisonError::into_inner).take() {
+            log::line(&format!("media: no sound, {why}"));
         }
         if redraw && let Some(view) = self.view() {
             view.poll();

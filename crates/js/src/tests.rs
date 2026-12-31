@@ -783,3 +783,22 @@ fn media_source_takes_what_it_can_play() {
             v.canPlayType('video/mp4; codecs=\"avc1.4d401e\"; width=1920') === ''].join()");
     assert_eq!(text(&doc, "p"), "true,closed,true,false,true");
 }
+
+#[test]
+fn positions_read_after_a_change_are_the_new_ones() {
+    let (doc, js) = page("<div style='position:fixed;left:10px;top:30px;width:5px;height:5px'></div><p></p>");
+    doc.borrow_mut().resolve_frame(Default::default());
+    js.run("t", "const d = document.querySelector('div'); d.getBoundingClientRect();
+        d.style.top = '0px'; const a = d.getBoundingClientRect().top;
+        d.style.width = '50px'; const b = d.offsetWidth; const c = getComputedStyle(d).width;
+        document.querySelector('p').textContent = [a, b, c].join()");
+    assert_eq!(text(&doc, "p"), "0,50,50px");
+}
+
+#[test]
+fn a_job_that_throws_does_not_hold_back_the_next() {
+    let (doc, js) = page("<p></p>");
+    js.run("t", "queueMicrotask(() => { throw new Error('one') });
+        Promise.resolve().then(() => document.querySelector('p').textContent = 'ran')");
+    assert_eq!(text(&doc, "p"), "ran");
+}
