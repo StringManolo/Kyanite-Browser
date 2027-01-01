@@ -92,6 +92,11 @@ jobs:
 
   android:
     runs-on: ubuntu-latest
+    env:
+      KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -104,16 +109,40 @@ jobs:
           cargo install cargo-ndk --locked
           export ANDROID_NDK_HOME="$ANDROID_NDK_ROOT"
           cargo +1.97 ndk -t arm64-v8a --platform 29 -o android/app/src/main/jniLibs build --release -p kyanite-browser --lib
-      - name: APK
-        run: gradle -p android assembleDebug
+      - name: APK (signed when the repository has a key, debug otherwise)
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+            ANDROID_KEYSTORE="$RUNNER_TEMP/release.keystore" gradle -p android assembleRelease
+            apk=android/app/build/outputs/apk/release/app-release.apk
+            suffix=
+          else
+            gradle -p android assembleDebug
+            apk=android/app/build/outputs/apk/debug/app-debug.apk
+            suffix=-debug
+          fi
+          mkdir dist
+          cp "$apk" "dist/KyaniteBrowser-$(echo "$GITHUB_REF_NAME" | tr / -)-android-arm64$suffix.apk"
       - uses: actions/upload-artifact@v4
         with:
           name: kyanite-browser-android
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: dist/*.apk
+      - uses: actions/upload-artifact@v4
+        if: startsWith(github.ref, 'refs/tags/')
+        with:
+          name: release-android
+          path: dist/*.apk
+
+  performance:
+    if: github.event_name != 'pull_request' && (github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/'))
+    needs: [linux, windows]
+    permissions:
+      contents: write
+    uses: ./.github/workflows/performance.yml
 
   release:
     if: startsWith(github.ref, 'refs/tags/')
-    needs: [linux, windows]
+    needs: [linux, windows, android]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -130,9 +159,12 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           cd dist
-          sha256sum *.tar.gz *.zip > SHA256SUMS
+          sha256sum *.tar.gz *.zip *.apk > SHA256SUMS
+          link="[Performance and errors report](https://github.com/$GH_REPO/blob/performance-report/REPORT.md)"
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" *.tar.gz *.zip SHA256SUMS --clobber
+            gh release upload "$TAG" *.tar.gz *.zip *.apk SHA256SUMS --clobber
+            body="$(gh release view "$TAG" --json body --jq .body)"
+            case "$body" in *performance-report*) ;; *) gh release edit "$TAG" --notes "$body"$'\n\n'"$link" ;; esac
           else
-            gh release create "$TAG" *.tar.gz *.zip SHA256SUMS --verify-tag --title "$TAG" --generate-notes
+            gh release create "$TAG" *.tar.gz *.zip *.apk SHA256SUMS --verify-tag --title "$TAG" --notes "$link" --generate-notes
           fi

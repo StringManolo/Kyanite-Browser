@@ -4,6 +4,7 @@ version = "0.8.0"
 edition = "2024"
 
 [dependencies]
+kyanite-perf = { path = "../perf" }
 
 [build-dependencies]
 cc = "1"

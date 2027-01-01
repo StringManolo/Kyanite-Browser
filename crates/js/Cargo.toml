@@ -4,6 +4,7 @@ version = "0.8.0"
 edition = "2024"
 
 [dependencies]
+kyanite-perf = { path = "../perf" }
 # For the `Content-Security-Policy` of pages.
 kyanite-core = { path = "../core" }
 rquickjs = { version = "0.15", features = ["loader"] }

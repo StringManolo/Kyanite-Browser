@@ -176,6 +176,7 @@ struct App {
     scrolled: (u64, f64, f64),
     /// The window changed size and pages have yet to hear of it.
     resized: bool,
+    told_videos: std::collections::HashSet<(u64, String)>,
     #[cfg(target_os = "android")]
     keyboard_shown: bool,
     players: Players,
@@ -318,6 +319,7 @@ impl App {
             log::line(&format!("loading {}", request.url));
         }
         let client = net.for_page(from.as_ref(), &mut request);
+        kyanite_perf::event("nav", request.url.as_str(), "");
         let (proxy, url) = (self.inner.proxy.clone(), request.url.clone());
         self.runtime.spawn(async move {
             let result = Net::navigate(client, request, net.hsts()).await;
@@ -469,6 +471,8 @@ impl App {
         if !private {
             log::line(&format!("parsing {} bytes from {url}", html.len()));
         }
+        let mut parse = kyanite_perf::span("parse", url.as_str());
+        parse.number("bytes", html.len());
         let mut document = HtmlDocument::from_markup(
             html,
             DocumentConfig {
@@ -482,6 +486,7 @@ impl App {
             },
         )
         .into_inner();
+        drop(parse);
         if font_size != "16" {
             document.add_user_agent_stylesheet(UserAgentStylesheet::parse(&format!(":root{{font-size:{font_size}px}}")));
         }
@@ -543,9 +548,12 @@ impl App {
         if !private {
             log::line("document shown");
         }
+        kyanite_perf::event("shown", url.as_str(), "");
 
         // Also off with KYANITE_NO_JS=1.
         if !found.is_empty() && run_scripts {
+            // Until js.done, a benchmark must not take silence for the end.
+            kyanite_perf::event("js.begin", url.as_str(), "");
             let (net, proxy) = (net.clone(), self.inner.proxy.clone());
             self.runtime.spawn(async move {
                 // All at once, then run in document order.
@@ -638,6 +646,8 @@ impl App {
             if !private {
                 dump::save("script", &address, script.code.as_bytes());
             }
+            let mut span = kyanite_perf::span("js.script", &address);
+            span.number("bytes", script.code.len());
             if script.module {
                 engine.run_module(&address, &script.code);
             } else {
@@ -645,6 +655,7 @@ impl App {
             }
         }
         engine.loaded();
+        kyanite_perf::event("js.done", url.as_str(), "");
         // What the scripts left, to compare with what arrived.
         if !private && let Some(page) = self.pages.get(&ready.tab).and_then(|p| p.doc.as_ref()) {
             let document = page.borrow();
@@ -1380,6 +1391,23 @@ impl App {
         }
     }
 
+    /// Writes each video's place in the window, in physical pixels, once.
+    fn tell_videos(&mut self) {
+        let Some(view) = self.inner.windows.values_mut().next() else { return };
+        let scale = view.window.scale_factor();
+        let Some(page) = self.tabs.active().and_then(|t| self.pages.get(&t.id)) else { return };
+        let (Some(doc), Some(outer)) = (&page.doc, view.doc.inner().get_client_bounding_rect(page.node)) else { return };
+        let Ok(doc) = doc.try_borrow() else { return };
+        for id in doc.query_selector_all("video").unwrap_or_default() {
+            let Some(r) = doc.get_client_bounding_rect(id) else { continue };
+            if r.width < 50.0 || r.height < 50.0 || !self.told_videos.insert((page.seq, format!("{id:?}"))) {
+                continue;
+            }
+            let (x, y) = ((outer.x + r.x + r.width / 2.0) * scale, (outer.y + r.y + r.height / 2.0) * scale);
+            kyanite_perf::event("video.at", "", &format!("\"x\":{x:.0},\"y\":{y:.0}"));
+        }
+    }
+
     /// Scripts hear of scrolling however it happened: wheel, keys or bar.
     fn tell_scroll(&mut self) {
         let Some(tab) = self.tabs.active().map(|t| t.id) else { return };
@@ -1591,7 +1619,10 @@ impl ApplicationHandler for App {
         if first {
             log::line("drawing the first frame");
         }
-        self.inner.window_event(event_loop, id, event);
+        {
+            let _span = matches!(event, WindowEvent::RedrawRequested).then(|| kyanite_perf::span("frame", ""));
+            self.inner.window_event(event_loop, id, event);
+        }
         if first {
             self.drawn = true;
             log::line("first frame drawn");
@@ -1644,6 +1675,9 @@ impl ApplicationHandler for App {
         self.media();
         self.fix_tables();
         self.update_scrollbars();
+        if kyanite_perf::on() {
+            self.tell_videos();
+        }
         #[cfg(target_os = "android")]
         self.show_keyboard();
         if let Some(timer) = timer {
@@ -1727,6 +1761,7 @@ pub fn run(start: String) -> Result<(), Box<dyn std::error::Error>> {
         #[cfg(target_os = "android")]
         keyboard_shown: false,
         players: Players::default(),
+        told_videos: Default::default(),
     };
     let result = event_loop.run_app(Box::new(app));
     log::line(&format!("event loop ended: {result:?}"));

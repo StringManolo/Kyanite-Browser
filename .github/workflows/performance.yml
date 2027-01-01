@@ -1,0 +1,128 @@
+# Called by build.yml, whose binaries it measures.
+name: performance
+on:
+  workflow_call:
+
+jobs:
+  linux:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Pinned: Playwright supports these.
+          - { arch: amd64, runner: ubuntu-24.04, target: x86_64-unknown-linux-gnu, platform: linux }
+          - { arch: arm64, runner: ubuntu-24.04-arm, target: aarch64-unknown-linux-gnu, platform: linux-arm64 }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: "kyanite-browser-${{ matrix.arch }}", path: bin }
+      - name: Display, sound and the other browsers
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb xdotool imagemagick pulseaudio pulseaudio-utils libfontconfig1-dev fonts-dejavu
+          python3 -m venv /tmp/venv
+          /tmp/venv/bin/pip install playwright
+          /tmp/venv/bin/playwright install --with-deps chromium firefox
+          pulseaudio --start --exit-idle-time=-1
+          pactl load-module module-null-sink sink_name=ci
+          pactl set-default-sink ci
+          # The browser runs with its own HOME, so without the cookie.
+          pactl load-module module-native-protocol-unix socket=/tmp/pulse.sock auth-anonymous=1
+          echo "PULSE_SERVER=unix:/tmp/pulse.sock" >> "$GITHUB_ENV"
+      - name: Measure
+        run: |
+          mkdir out
+          bin="$PWD/bin/target/${{ matrix.target }}/release/kyanite-browser"
+          chmod +x "$bin"
+          for engine in kyanite chromium firefox; do
+            xvfb-run -a -s "-screen 0 1280x900x24" /tmp/venv/bin/python bench/bench.py \
+              --engine $engine --platform ${{ matrix.platform }} --binary "$bin" --out out/${{ matrix.platform }}-$engine.json || true
+          done
+          cargo run --release -p kyanite-core --example codecs > out/codecs-${{ matrix.platform }}.txt || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "perf-${{ matrix.platform }}", path: out }
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: kyanite-browser-windows, path: bin }
+      - name: Measure
+        shell: bash
+        run: |
+          mkdir out
+          python bench/bench.py --engine kyanite --platform windows --binary "$PWD/bin/kyanite-browser.exe" --out out/windows-kyanite.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: perf-windows, path: out }
+
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: "8.10.2" }
+      - name: APK for the x86_64 emulator
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y nasm libclang-dev
+          rustup toolchain install 1.97 --profile minimal -t x86_64-linux-android
+          cargo install cargo-ndk --locked
+          export ANDROID_NDK_HOME="$ANDROID_NDK_ROOT"
+          cargo +1.97 ndk -t x86_64 --platform 29 -o android/app/src/main/jniLibs build --release -p kyanite-browser --lib
+          gradle -p android assembleDebug
+      - name: Allow the emulator to use KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          profile: pixel_5
+          script: |
+            mkdir -p out
+            adb install android/app/build/outputs/apk/debug/app-debug.apk
+            python3 bench/bench.py --engine kyanite --platform android --runs 1 --out out/android-kyanite.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: perf-android, path: out }
+
+  report:
+    needs: [linux, windows, android]
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { pattern: "perf-*", path: results, merge-multiple: true }
+      - name: Write and publish the report
+        run: |
+          if git fetch --depth 1 origin performance-report; then
+            git worktree add branch FETCH_HEAD
+          else
+            git worktree add --detach branch
+            git -C branch checkout --orphan performance-report
+            git -C branch rm -rfq .
+          fi
+          cp branch/results.json /tmp/previous.json 2>/dev/null || true
+          python3 bench/report.py results branch /tmp/previous.json
+          mkdir -p branch/history
+          cp branch/REPORT.md "branch/history/$(date -u +%Y-%m-%d)-${GITHUB_SHA::7}.md"
+          head -c 900000 branch/REPORT.md >> "$GITHUB_STEP_SUMMARY"
+          cd branch
+          git add -A
+          git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com \
+            commit -m "Performance report for ${GITHUB_SHA::7}"
+          git push origin HEAD:performance-report

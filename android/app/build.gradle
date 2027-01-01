@@ -11,4 +11,17 @@ android {
         versionCode 1
         versionName "0.8.0"
     }
+    // A release is signed only when the workflow has the key.
+    def keystore = System.getenv("ANDROID_KEYSTORE")
+    if (keystore) {
+        signingConfigs {
+            release {
+                storeFile file(keystore)
+                storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("ANDROID_KEY_ALIAS")
+                keyPassword System.getenv("ANDROID_KEY_PASSWORD")
+            }
+        }
+        buildTypes { release { signingConfig signingConfigs.release } }
+    }
 }

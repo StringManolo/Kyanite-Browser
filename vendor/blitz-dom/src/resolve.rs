@@ -113,7 +113,10 @@ impl BaseDocument {
         self.flush_pending_device_changes();
 
         // we need to resolve stylist first since it will need to drive our layout bits
-        self.resolve_stylist(current_time_for_animations);
+        {
+            let _span = kyanite_perf::span("style", "");
+            self.resolve_stylist(current_time_for_animations);
+        }
         timer.record_time("style");
 
         // Non-incremental mode is "every node is damaged every frame": mark the
@@ -129,12 +132,18 @@ impl BaseDocument {
         timer.record_time("damage");
 
         // Fix up tree for layout (insert anonymous blocks as necessary, etc)
-        self.resolve_layout_children();
+        {
+            let _span = kyanite_perf::span("construct", "");
+            self.resolve_layout_children();
+        }
         #[cfg(debug_assertions)]
         self.assert_layout_parents_consistent();
         timer.record_time("construct");
 
-        self.resolve_deferred_tasks();
+        {
+            let _span = kyanite_perf::span("text", "");
+            self.resolve_deferred_tasks();
+        }
         // Flush background/mask images from style to dedicated storage on the
         // nodes whose style changed (queued by the style traversal and by
         // pseudo-element box construction), fetching any not-yet-loaded images.
@@ -142,7 +151,10 @@ impl BaseDocument {
         timer.record_time("pconstruct");
 
         // Next we resolve layout with the data resolved by stlist
-        self.resolve_layout();
+        {
+            let _span = kyanite_perf::span("layout", "");
+            self.resolve_layout();
+        }
         self.clamp_viewport_scroll();
         self.clamp_scroll_animation();
         self.queue_scrollend_events();

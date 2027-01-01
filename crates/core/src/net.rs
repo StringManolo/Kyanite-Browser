@@ -139,6 +139,7 @@ impl Net {
         if !matches!(request.url.scheme(), "http" | "https") {
             return Err(format!("scheme not allowed: {}", request.url.scheme()));
         }
+        let address = request.url.to_string();
         let mut builder = client.request(request.method, request.url).headers(request.headers);
         if let Some(content_type) = &request.content_type {
             builder = builder.header(CONTENT_TYPE, content_type);
@@ -158,7 +159,20 @@ impl Net {
             }
             Body::Empty => builder,
         };
-        builder.send().await.map_err(|e| e.to_string())
+        let mut span = kyanite_perf::span("net.headers", &address);
+        let response = builder.send().await.map_err(|e| e.to_string());
+        match &response {
+            Ok(response) => {
+                span.number("status", response.status().as_u16());
+                span.text("version", &format!("{:?}", response.version()));
+                // reqwest removes these headers when it decompresses.
+                if let Some(size) = response.content_length() {
+                    span.number("length", size);
+                }
+            }
+            Err(error) => span.text("error", error),
+        }
+        response
     }
 
     /// A sub-resource (style, image, font, script): the whole body in memory.
@@ -190,7 +204,12 @@ impl Net {
         }
         let url = response.url().clone();
         let mime = response.headers().get(CONTENT_TYPE).and_then(|v| v.to_str().ok()).unwrap_or_default().to_owned();
-        Ok((url, mime, response.bytes().await.map_err(|e| e.to_string())?))
+        let mut span = kyanite_perf::span("net.body", url.as_str());
+        let body = response.bytes().await.map_err(|e| e.to_string())?;
+        span.number("bytes", body.len());
+        span.text("type", &mime);
+        drop(span);
+        Ok((url, mime, body))
     }
 
     pub async fn bytes(client: &reqwest::Client, request: Request) -> Result<(Url, Bytes), String> {
@@ -277,7 +296,10 @@ impl Net {
 
         if !attachment {
             if matches!(mime.as_str(), "" | "text/html" | "application/xhtml+xml") {
+                let mut span = kyanite_perf::span("net.body", url.as_str());
                 let html = response.text().await.map_err(|e| e.to_string())?;
+                span.number("bytes", html.len());
+                span.text("type", "text/html");
                 return Ok(Fetched::Page { url, html, csp });
             }
             if mime.starts_with("image/") {

@@ -8,6 +8,7 @@ name = "kyanite_android"
 crate-type = ["cdylib"]
 
 [dependencies]
+kyanite-perf = { path = "../perf" }
 kyanite-media = { path = "../media" }
 kyanite-core = { path = "../core" }
 kyanite-js = { path = "../js" }

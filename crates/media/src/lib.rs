@@ -340,9 +340,20 @@ fn play(mut feed: Feed, inbox: Receiver<Command>, shared: Arc<Mutex<Shared>>, wa
         // Keep a little decoded ahead.
         let wanted = since.is_some() || owed;
         if wanted && !finished && pictures.len() < 4 && sounds.len() < 64 {
+            let mut span = kyanite_perf::span("media.decode", "");
             match feed.next() {
-                Piece::Picture(picture, pts) => pictures.push_back((picture, pts)),
-                Piece::Sound(samples, _) => sounds.push_back(samples),
+                Piece::Picture(picture, pts) => {
+                    span.text("type", "video");
+                    pictures.push_back((picture, pts));
+                }
+                Piece::Sound(samples, _) => {
+                    span.text("type", "audio");
+                    if kyanite_perf::on() {
+                        let peak = samples.chunks_exact(2).map(|s| i16::from_le_bytes([s[0], s[1]]).unsigned_abs()).max();
+                        span.number("peak", peak.unwrap_or(0));
+                    }
+                    sounds.push_back(samples);
+                }
                 Piece::Starved => starved = true,
                 Piece::End => finished = true,
             }

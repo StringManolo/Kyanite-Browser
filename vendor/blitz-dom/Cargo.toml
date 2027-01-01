@@ -240,3 +240,6 @@ optional = true
 [target.'cfg(any(target_vendor = "apple"))'.dependencies.objc2]
 version = "0.6"
 features = ["disable-encoding-assertions"]
+
+[dependencies.kyanite-perf]
+path = "../../crates/perf"

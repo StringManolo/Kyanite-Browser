@@ -134,6 +134,16 @@ look before sharing them, and delete them afterwards.
 Native backtrace: `kpkg add gdb`, then
 `gdb -batch -ex run -ex bt --args kyanite-browser github.com`
 
+## Performance and errors
+
+[The latest report](https://github.com/stringmanolo/kyanite-browser/blob/performance-report/REPORT.md)
+compares load times with Chromium and Firefox, breaks down where the time goes and lists each site's errors.
+CI writes it after every push to `master` and every tag; the file appears after the first run.
+The benchmark is in [`bench/`](bench/). To time one run by hand: `KYANITE_PERF=perf.jsonl kyanite-browser <url>`.
+
+The Android APK of a release is signed if the repository has the secrets `ANDROID_KEYSTORE_BASE64`,
+`ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`; otherwise it is a debug build.
+
 ## Pending
 
 Bookmarks, Android and terminal.

@@ -1021,6 +1021,7 @@ impl Engine {
         label: &str,
         f: impl for<'js> FnOnce(&Ctx<'js>) -> rquickjs::Result<T>,
     ) -> T {
+        let _span = kyanite_perf::span("js.turn", label);
         self.deadline.set(Instant::now() + TURN);
         context.with(|ctx| {
             let value = match f(&ctx).catch(&ctx) {

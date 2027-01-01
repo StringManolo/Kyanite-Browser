@@ -1,0 +1,10 @@
+[
+  {"id": "example", "url": "https://example.com"},
+  {"id": "github", "url": "https://github.com/stringmanolo/kyanite-browser"},
+  {"id": "duckduckgo", "url": "https://duckduckgo.com"},
+  {"id": "google", "url": "https://www.google.com"},
+  {"id": "stringmanolo", "url": "https://stringmanolo.qzz.io"},
+  {"id": "kyanitechat", "url": "https://stringmanolo.github.io/KyaniteChat"},
+  {"id": "w3schools-video", "url": "https://www.w3schools.com/html/html5_video.asp", "video": true},
+  {"id": "youtube", "url": "https://youtube.com/watch?v=Q340lUPsjqk", "video": true, "plain": true}
+]

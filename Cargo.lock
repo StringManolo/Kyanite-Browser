@@ -335,6 +335,7 @@ dependencies = [
  "image",
  "keyboard-types",
  "kurbo",
+ "kyanite-perf",
  "linebender_resource_handle",
  "markup5ever",
  "objc2",
@@ -2381,6 +2382,7 @@ dependencies = [
  "kyanite-core",
  "kyanite-js",
  "kyanite-media",
+ "kyanite-perf",
  "parley",
  "stylo",
  "tokio",
@@ -2397,11 +2399,14 @@ version = "0.8.0"
 dependencies = [
  "blitz-dom",
  "blitz-traits",
+ "brotli",
  "cookie",
  "cookie_store",
  "data-url",
+ "flate2",
  "futures-util",
  "image",
+ "kyanite-perf",
  "libc",
  "percent-encoding",
  "psl",
@@ -2428,6 +2433,7 @@ dependencies = [
  "blitz-traits",
  "flate2",
  "kyanite-core",
+ "kyanite-perf",
  "p256 0.13.2",
  "ring",
  "rquickjs",
@@ -2441,8 +2447,13 @@ name = "kyanite-media"
 version = "0.8.0"
 dependencies = [
  "cc",
+ "kyanite-perf",
  "windows-sys 0.61.2",
 ]
+
+[[package]]
+name = "kyanite-perf"
+version = "0.8.0"
 
 [[package]]
 name = "lazy_static"

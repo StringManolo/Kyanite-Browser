@@ -93,9 +93,25 @@ public class MainActivity extends NativeActivity {
     @Override protected void onCreate(Bundle saved) {
         // Before the native side starts a new log: keep the last run's, crashes included.
         export();
+        start(getIntent());
         super.onCreate(saved);
         input = new Typing(this, MainActivity::key);
         addContentView(input, new android.view.ViewGroup.LayoutParams(1, 1));
+    }
+
+    /** An address to open and, in debug builds, the timing log of the benchmarks. */
+    private void start(android.content.Intent intent) {
+        try {
+            String url = intent.getStringExtra("url");
+            if (url != null) Os.setenv("KYANITE_START", url, true);
+            boolean debuggable = (getApplicationInfo().flags
+                & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0;
+            if (debuggable && intent.getBooleanExtra("perf", false)) {
+                Os.setenv("KYANITE_PERF", new File(getFilesDir(), "perf.jsonl").getPath(), true);
+            }
+        } catch (ErrnoException error) {
+            android.util.Log.w("Kyanite", "cannot read the start options", error);
+        }
     }
 
     @Override protected void onPause() {

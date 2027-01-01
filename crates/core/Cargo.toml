@@ -5,6 +5,7 @@ edition = "2024"
 
 # No windows or toolkit: shared by Desktop, Android and Terminal.
 [dependencies]
+kyanite-perf = { path = "../perf" }
 blitz-dom = { version = "=0.3.0-beta.8", default-features = false, features = ["svg", "woff", "system-fonts", "floats"] }
 blitz-traits = "=0.3.0-beta.8"
 # Without these features PNG/JPEG/GIF/WebP images are not decoded.
@@ -33,3 +34,7 @@ cookie_store = { version = "0.22", features = ["serde_json"] }
 # For `SameSite`, which cookie_store keeps but does not re-export.
 cookie = "0.18"
 psl = "2.1.284"
+
+[dev-dependencies]
+flate2 = "1"
+brotli = "9"

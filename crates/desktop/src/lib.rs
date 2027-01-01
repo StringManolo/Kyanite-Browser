@@ -25,7 +25,7 @@ fn android_main(activity: android_activity::AndroidApp) {
     kyanite_core::log::init();
     kyanite_core::log::line(&format!("kyanite-browser {} android", env!("CARGO_PKG_VERSION")));
     kyanite_js::set_log(kyanite_core::log::line);
-    if let Err(error) = app::run(String::new()) {
+    if let Err(error) = app::run(std::env::var("KYANITE_START").unwrap_or_default()) {
         kyanite_core::log::line(&format!("could not start: {error}"));
     }
 }

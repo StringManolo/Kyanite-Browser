@@ -132,6 +132,7 @@ impl Players {
             }
             let Some(player) = &element.player else { continue };
             if let Some(picture) = player.take_picture()
+                .inspect(|_| kyanite_perf::event("media.frame", "", ""))
                 && let Some(data) = doc.get_node_mut(id).and_then(|n| n.element_data_mut())
             {
                 let image = RasterImageData::new(picture.width, picture.height, Arc::new(picture.rgba));
