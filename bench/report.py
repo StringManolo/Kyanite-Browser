@@ -64,7 +64,9 @@ def report(data, previous):
             theirs = {b: data.get(f"{host}/{b}", {}).get(site, {}) for b in OTHERS}
             rows.append([site, ms(r.get("first_content_ms")), ms(r.get("complete_ms")),
                          *[ms(theirs[b].get("complete_ms")) for b in OTHERS],
-                         *[compare(r.get("complete_ms"), theirs[b].get("complete_ms"), b.title()) for b in OTHERS],
+                         # A page still busy at the limit has no load time to compare with.
+                         *[compare(r.get("complete_ms"), theirs[b].get("complete_ms"), b.title())
+                           if r.get("settled") and theirs[b].get("settled") else "not comparable" for b in OTHERS],
                          "CRASH" if r.get("crashes") or r.get("crashed") or r.get("failed") else
                          "ok" if r.get("settled") else "still busy at the limit"])
         out.append(table(["site", "Kyanite first content", "Kyanite complete", "Chromium", "Firefox",
@@ -111,6 +113,9 @@ def report(data, previous):
                     table(["step", "total", "times"], [[k, ms(v), r["counts"][k]] for k, v in r["totals_ms"].items()]),
                     table(["slowest", "took", "started at", "what"],
                           [[s["kind"], ms(s["ms"]), ms(s["at"]), s["name"][:110]] for s in r["slowest"]]),
+                    table(["DOM call (separate, slower run)", "times", "took"],
+                          [[c["call"], c["count"], ms(c["ms"])] for c in r.get("dom_calls", [])]),
+                    "missing APIs the scripts mention: " + (", ".join(r.get("missing_apis", [])) or "none"), "",
                     "</details>", ""]
 
         media = []

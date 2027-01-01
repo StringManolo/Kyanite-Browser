@@ -47,7 +47,57 @@ const PRELUDE: &str = include_str!("prelude.js");
 const WEBAPI: &str = include_str!("webapi.js");
 const COMPAT: &str = include_str!("compat.js");
 const INTL: &str = include_str!("intl.js");
+/// document.evaluate, on the xpath library (MIT, see xpath.LICENSE), which is
+/// only compiled when a page first asks for it.
+const XPATH: &str = include_str!("xpath.js");
 
+/// Times every native call, for `KYANITE_PERF_DOM`. It slows scripts down.
+const DOM_TIMING: &str = r#"{
+  const now = globalThis.__perfNow, stats = new Map();
+  for (const name of Object.getOwnPropertyNames(globalThis)) {
+    const call = globalThis[name];
+    if (!name.startsWith("__") || name === "__perfNow" || name === "__htmlDda" || typeof call !== "function") continue;
+    globalThis[name] = function (...args) {
+      const start = now();
+      try { return call.apply(this, args); } finally {
+        let s = stats.get(name);
+        if (!s) stats.set(name, s = [0, 0]);
+        s[0]++; s[1] += now() - start;
+      }
+    };
+  }
+  globalThis.__domStats = () => {
+    const out = JSON.stringify(Object.fromEntries(stats));
+    stats.clear();
+    return out;
+  };
+}"#;
+
+/// Common web APIs: what a script mentions, and the expression that must exist.
+const WANTED: &[(&str, &str)] = &[
+    (".evaluate(", "document.evaluate"), ("createTreeWalker", "document.createTreeWalker"),
+    ("createRange", "document.createRange"), ("execCommand", "document.execCommand"),
+    ("elementFromPoint", "document.elementFromPoint"), ("startViewTransition", "document.startViewTransition"),
+    ("importNode", "document.importNode"), ("adoptedStyleSheets", "document.adoptedStyleSheets"),
+    (".animate(", "document.createElement('div').animate"), (".getAnimations", "document.createElement('div').getAnimations"),
+    ("attachShadow", "document.createElement('div').attachShadow"), ("showModal", "document.createElement('dialog').showModal"),
+    ("showPopover", "document.createElement('div').showPopover"), ("checkVisibility", "document.createElement('div').checkVisibility"),
+    ("ResizeObserver", "globalThis.ResizeObserver"), ("IntersectionObserver", "globalThis.IntersectionObserver"),
+    ("PerformanceObserver", "globalThis.PerformanceObserver"), ("ReportingObserver", "globalThis.ReportingObserver"),
+    ("requestIdleCallback", "globalThis.requestIdleCallback"), ("structuredClone", "globalThis.structuredClone"),
+    ("indexedDB", "globalThis.indexedDB"), ("caches.", "globalThis.caches"),
+    ("serviceWorker", "navigator.serviceWorker"), ("sendBeacon", "navigator.sendBeacon"),
+    ("mediaDevices", "navigator.mediaDevices"), ("permissions", "navigator.permissions"),
+    ("userActivation", "navigator.userActivation"), ("mediaCapabilities", "navigator.mediaCapabilities"),
+    ("mediaSession", "navigator.mediaSession"), ("Notification", "globalThis.Notification"),
+    ("BroadcastChannel", "globalThis.BroadcastChannel"), ("SharedWorker", "globalThis.SharedWorker"),
+    ("OffscreenCanvas", "globalThis.OffscreenCanvas"), ("createImageBitmap", "globalThis.createImageBitmap"),
+    ("WebGLRenderingContext", "globalThis.WebGLRenderingContext"), ("CompressionStream", "globalThis.CompressionStream"),
+    ("TextDecoderStream", "globalThis.TextDecoderStream"), ("DOMParser", "globalThis.DOMParser"),
+    ("XMLSerializer", "globalThis.XMLSerializer"), ("getSelection", "globalThis.getSelection"),
+    ("visualViewport", "globalThis.visualViewport"), ("FontFace", "globalThis.FontFace"),
+    ("EventSource", "globalThis.EventSource"), ("reportError", "globalThis.reportError"),
+];
 /// Without `'unsafe-eval'`, text does not turn into code.
 const NO_EVAL: &str = r#"(() => {
   const refused = () => { throw new EvalError("blocked by the page's Content-Security-Policy"); };
@@ -442,6 +492,7 @@ impl Engine {
             };
         }
         native!("__htmlDda", html_dda);
+        native!("__xpathSource", || XPATH);
         let streamed = self.streamed.clone();
         native!("__mse", move |source: u32, track: u32, command: String, data: rquickjs::TypedArray<'_, u8>, a: f64, b: f64| {
             // SAFETY: copied at once, before any script can touch the buffer.
@@ -1000,6 +1051,11 @@ impl Engine {
             actions.borrow_mut().push(Action::Socket { id, command: SocketCommand::Close { code, reason } });
         });
         globals.set("__href", url.as_str())?;
+        if std::env::var_os("KYANITE_PERF_DOM").is_some() && kyanite_perf::on() {
+            let started = Instant::now();
+            native!("__perfNow", move || started.elapsed().as_secs_f64() * 1000.0);
+            ctx.eval::<(), _>(DOM_TIMING)?;
+        }
         ctx.eval::<(), _>(PRELUDE)?;
         ctx.eval::<(), _>(WEBAPI)?;
         ctx.eval::<(), _>(COMPAT)?;
@@ -1024,7 +1080,15 @@ impl Engine {
         let _span = kyanite_perf::span("js.turn", label);
         self.deadline.set(Instant::now() + TURN);
         context.with(|ctx| {
-            let value = match f(&ctx).catch(&ctx) {
+            let result = f(&ctx).catch(&ctx);
+            // Only there with KYANITE_PERF_DOM.
+            if kyanite_perf::on()
+                && let Ok(stats) = ctx.eval::<String, _>("globalThis.__domStats ? __domStats() : ''")
+                && stats.len() > 2
+            {
+                kyanite_perf::event("js.dom", label, &format!("\"calls\":{stats}"));
+            }
+            let value = match result {
                 Ok(value) => value,
                 Err(error) => {
                     crate::log(&format!("[js error] {label}: {error}"));
@@ -1166,8 +1230,29 @@ impl Engine {
     pub fn run_element(&self, element: Option<NodeId>, label: &str, code: &str) {
         let handle = element.map(|id| self.host.with(|_, n| n.of(id)));
         self.current.set(handle);
+        if kyanite_perf::on() {
+            self.report_missing(label, code);
+        }
         self.run(label, code);
         self.current.set(None);
+    }
+
+    fn eval_missing(&self, api: &str) -> bool {
+        self.deadline.set(Instant::now() + TURN);
+        self.context.with(|ctx| {
+            let probe = format!("try {{ typeof ({api}) === 'undefined' }} catch {{ true }}");
+            ctx.eval::<bool, _>(probe).unwrap_or(false)
+        })
+    }
+
+    /// Notes the web APIs a script mentions that this browser does not have.
+    fn report_missing(&self, label: &str, code: &str) {
+        for (mention, api) in WANTED {
+            if code.contains(mention) && self.eval_missing(api) {
+                kyanite_perf::event("api.missing", api, "");
+                crate::log(&format!("[missing api] {api} (mentioned by {label})"));
+            }
+        }
     }
 
     pub fn run(&self, label: &str, code: &str) {

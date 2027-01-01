@@ -28,6 +28,9 @@ import time
 import micro
 
 QUIET, LIMIT, PLAY = 4.0, 45.0, 10.0
+# The same identity as Kyanite's, so that sites send everyone the same page.
+USER_AGENT = "Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0"
+CONSENT = re.compile("^(reject all|rechazar todo)$", re.I)
 PORT = 8765
 ACTIVITY = ("nav", "net.headers", "net.body", "parse", "shown", "js.script")
 ERROR = re.compile(r"\[js error\]|PANIC|panicked|crash:|overflowed|stopped:|media: |could not|BLOCKED|HTTP [45]\d\d", re.I)
@@ -84,17 +87,20 @@ class Kyanite:
         self.dir = pathlib.Path(tempfile.mkdtemp())
         self.process = None
 
-    def start(self, url, perf=True):
+    def start(self, url, perf=True, dom=False):
         self.stop()
         if self.platform == "android":
             run("adb", "shell", "run-as", PACKAGE, "rm", "-f", "files/perf.jsonl")
             extras = ["--ez", "perf", "true"] if perf else []
+            extras += ["--ez", "perfdom", "true"] if dom else []
             run("adb", "shell", "am", "start", "-n", f"{PACKAGE}/.MainActivity", "--es", "url", f"'{url}'", *extras)
             return
         env = dict(os.environ, HOME=str(self.dir), USERPROFILE=str(self.dir), KYANITE_LOG=str(self.dir / "log.txt"))
         (self.dir / "perf.jsonl").unlink(missing_ok=True)
         if perf:
             env["KYANITE_PERF"] = str(self.dir / "perf.jsonl")
+        if dom:
+            env["KYANITE_PERF_DOM"] = "1"
         self.process = subprocess.Popen([self.binary, url], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                                         start_new_session=True)
 
@@ -158,6 +164,7 @@ class Kyanite:
                     break
         result = self.measure(events)
         result["crashed"] = crashed
+        result["missing_apis"] = sorted({e["n"] for e in events if e["k"] == "api.missing"})
         result["settled"] = time.time() - began < LIMIT and not crashed
         if site.get("video") and not crashed:
             result["media"] = self.play()
@@ -167,8 +174,28 @@ class Kyanite:
         self.stop()
         return result
 
+    def dom_calls(self, site):
+        """One more load that times every DOM call. Kept apart: timing slows it."""
+        self.start(site["url"], dom=True)
+        time.sleep(20)
+        totals = {}
+        for e in self.events():
+            for name, (count, ms) in e.get("calls", {}).items():
+                total = totals.setdefault(name, [0, 0.0])
+                total[0] += count
+                total[1] += ms
+        self.stop()
+        top = sorted(totals.items(), key=lambda kv: -kv[1][1])[:20]
+        return [{"call": name, "count": count, "ms": round(ms, 1)} for name, (count, ms) in top]
+
     def play(self):
+        walls = [e for e in self.events() if e["k"] == "consent.at"]
+        if walls:
+            click(self.platform, int(walls[-1]["x"]), int(walls[-1]["y"]))
+            time.sleep(4)
+        # The latest position of the first video: the page may have shifted.
         videos = [e for e in self.events() if e["k"] == "video.at"]
+        videos = [e for e in videos if e["n"] == videos[0]["n"]][::-1]
         if not videos:
             return {"found": False}
         before = len(self.events())
@@ -181,8 +208,8 @@ class Kyanite:
         return {"found": True, "frames": frames, "fps": round(frames / PLAY, 1),
                 "decoded_sound_peak": max((e.get("peak", 0) for e in decoded), default=0),
                 "heard_peak": heard,
-                "video_ok": frames > 10, "audio_ok": (heard if heard is not None else
-                                                      max((e.get("peak", 0) for e in decoded), default=0)) > 100}
+                "video_ok": frames > 10, "audio_ok": heard > 100 if heard is not None else
+                            frames > 10 and max((e.get("peak", 0) for e in decoded), default=0) > 100}
 
     def measure(self, events):
         start = next((e["t"] for e in events if e["k"] == "nav"), 0)
@@ -238,7 +265,7 @@ class Playwright:
         self.browser = getattr(self.playwright, engine).launch(**options)
 
     def load(self, site):
-        context = self.browser.new_context(viewport={"width": 1000, "height": 700})
+        context = self.browser.new_context(viewport={"width": 1000, "height": 700}, user_agent=USER_AGENT)
         page = context.new_page()
         errors, console, last, requests = [], [], [time.time()], []
         page.on("pageerror", lambda e: errors.append(f"[js error] {e}"[:250]))
@@ -286,6 +313,11 @@ class Playwright:
 
     def play(self, page):
         video = page.locator("video").first
+        try:
+            page.get_by_role("button", name=CONSENT).first.click(timeout=3000)
+            page.wait_for_timeout(3000)
+        except Exception:
+            pass  # no cookie wall here
         try:
             video.scroll_into_view_if_needed(timeout=5000)
             if video.evaluate("v => v.paused"):
@@ -362,6 +394,8 @@ def main():
         print(f"{args.engine} {args.platform} {site['id']}", flush=True)
         try:
             results[site["id"]] = median([browser.load(site) for _ in range(args.runs)])
+            if args.engine == "kyanite" and not site.get("micro"):
+                results[site["id"]]["dom_calls"] = browser.dom_calls(site)
             if site.get("plain") and args.engine == "kyanite":
                 results[site["id"]]["without_debug"] = plain_check(browser, site, platform)
         except Exception as error:  # keep the other sites

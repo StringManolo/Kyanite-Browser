@@ -820,3 +820,31 @@ fn scripts_hear_of_a_new_window_size() {
     js.resized();
     assert_eq!(text(&doc, "p"), "resized");
 }
+
+#[test]
+#[ignore = "a timing, run by hand"]
+fn dom_timing() {
+    let (_doc, js) = page("<p>x</p>");
+    for (name, code) in [
+        ("create", "for(let i=0;i<2000;i++)document.createElement('div')"),
+        ("create+text", "for(let i=0;i<2000;i++)document.createElement('div').textContent=i"),
+        ("body getter", "for(let i=0;i<2000;i++)document.body"),
+        ("append detached", "const p=document.createElement('div');for(let i=0;i<2000;i++)p.appendChild(document.createElement('div'))"),
+        ("append body", "for(let i=0;i<2000;i++)document.body.appendChild(document.createElement('div'))"),
+        ("append body again", "for(let i=0;i<2000;i++)document.body.appendChild(document.createElement('div'))"),
+        ("query 2000 x10", "document.body.innerHTML='<p class=a><span>x</span></p>'.repeat(2000);for(let i=0;i<10;i++)document.querySelectorAll('.a > span').length"),
+    ] {
+        let start = std::time::Instant::now();
+        js.run("t", code);
+        eprintln!("TIME {name}: {:?}", start.elapsed());
+    }
+}
+
+#[test]
+fn xpath_finds_nodes() {
+    let (doc, js) = page("<div id=d><p class=a>one</p><p>two</p></div><b></b>");
+    js.run("t", "const r = document.evaluate('//div[@id=\\'d\\']/p', document, null, XPathResult.ORDERED_NODE_SNAPSHOT_TYPE);
+        const first = document.evaluate('string(//p[contains(@class, \\'a\\')])', document, null, 2).stringValue;
+        document.querySelector('b').textContent = r.snapshotLength + first + r.snapshotItem(1).textContent;");
+    assert_eq!(text(&doc, "b"), "2onetwo");
+}

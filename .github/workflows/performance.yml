@@ -21,7 +21,7 @@ jobs:
       - name: Display, sound and the other browsers
         run: |
           sudo apt-get update
-          sudo apt-get install -y xvfb xdotool imagemagick pulseaudio pulseaudio-utils libfontconfig1-dev fonts-dejavu
+          sudo apt-get install -y xvfb xdotool imagemagick libxkbcommon-x11-0 pulseaudio pulseaudio-utils libfontconfig1-dev fonts-dejavu
           python3 -m venv /tmp/venv
           /tmp/venv/bin/pip install playwright
           /tmp/venv/bin/playwright install --with-deps chromium firefox

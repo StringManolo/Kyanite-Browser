@@ -350,7 +350,8 @@
     get attributes() {
       // An array that also answers like a NamedNodeMap.
       const list = this.getAttributeNames().map((name) =>
-        ({ name, localName: name, nodeName: name, value: this.getAttribute(name), specified: true, ownerElement: this }));
+        ({ name, localName: name, nodeName: name, value: this.getAttribute(name), specified: true, ownerElement: this,
+          nodeType: 2, namespaceURI: null, prefix: null, nodeValue: this.getAttribute(name) }));
       const find = (name) => list.find((a) => a.name === String(name).toLowerCase() || a.name === String(name)) ?? null;
       return Object.defineProperties(list, {
         item: { value: (i) => list[i] ?? null },
@@ -1171,8 +1172,8 @@
     fragmentEvents(before, states.get(to) ?? null);
   };
   g.navigator = {
-    userAgent: "Mozilla/5.0 (X11; Linux) KyaniteBrowser/0.4",
-    appName: "Netscape", appVersion: "5.0 (X11)", platform: "Linux", vendor: "", product: "Gecko",
+    userAgent: "Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0",
+    appName: "Netscape", appVersion: "5.0 (X11)", platform: "Linux x86_64", oscpu: "Linux x86_64", vendor: "", product: "Gecko",
     language: "en-US", languages: ["en-US", "en"], onLine: true, cookieEnabled: true,
     hardwareConcurrency: 2, maxTouchPoints: 0, doNotTrack: null,
     clipboard: { writeText: () => Promise.resolve(), readText: () => Promise.resolve("") },
@@ -1794,8 +1795,35 @@
       set(value) { Object.defineProperty(g, id, { value, writable: true, configurable: true, enumerable: true }); },
     });
   }
+  let xpathLibrary;
+  document.evaluate = (expression, context, _resolver, type = 0) => {
+    if (!xpathLibrary) new Function("exports", __xpathSource())(xpathLibrary = {});
+    const parsed = xpathLibrary.parse(String(expression));
+    const options = { node: context ?? document, isHtml: true, allowAnyNamespaceForNoPrefix: true };
+    let nodes = [], value;
+    if (type === 1) value = parsed.evaluateNumber(options);
+    else if (type === 2) value = parsed.evaluateString(options);
+    else if (type === 3) value = parsed.evaluateBoolean(options);
+    else try { nodes = parsed.select(options); } catch { value = parsed.evaluateString(options); }
+    let next = 0;
+    return {
+      resultType: type || (value === undefined ? 4 : 2),
+      numberValue: Number(value), stringValue: String(value ?? ""), booleanValue: Boolean(value),
+      singleNodeValue: nodes[0] ?? null, snapshotLength: nodes.length, invalidIteratorState: false,
+      snapshotItem: (i) => nodes[i] ?? null, iterateNext: () => nodes[next++] ?? null,
+    };
+  };
+  g.XPathResult = { ANY_TYPE: 0, NUMBER_TYPE: 1, STRING_TYPE: 2, BOOLEAN_TYPE: 3,
+    UNORDERED_NODE_ITERATOR_TYPE: 4, ORDERED_NODE_ITERATOR_TYPE: 5, UNORDERED_NODE_SNAPSHOT_TYPE: 6,
+    ORDERED_NODE_SNAPSHOT_TYPE: 7, ANY_UNORDERED_NODE_TYPE: 8, FIRST_ORDERED_NODE_TYPE: 9 };
+
   g.__configure = (userAgent, language, disabled) => {
     navigator.userAgent = userAgent;
+    // The other names must tell the same story as the user agent.
+    const [os, appVersion, platform] = /Windows/.test(userAgent) ? ["Windows NT 10.0; Win64; x64", "5.0 (Windows)", "Win32"]
+      : /Android/.test(userAgent) ? ["Linux aarch64", "5.0 (Android 14)", "Linux aarch64"]
+      : ["Linux x86_64", "5.0 (X11)", "Linux x86_64"];
+    Object.assign(navigator, { oscpu: os, appVersion, platform });
     navigator.language = language;
     navigator.languages = [language, language.split("-")[0]];
     for (const name of disabled) try { delete g[name]; } catch {}

@@ -28,7 +28,13 @@ pub const DEFAULTS: &[(&str, &str)] = &[
     ("developer.disabled_apis", ""),
 ];
 
-pub const USER_AGENT: &str = "Mozilla/5.0 (X11; Linux) KyaniteBrowser/0.8";
+// Sites are told this is Firefox, so that they send the page Firefox gets.
+#[cfg(target_os = "windows")]
+pub const USER_AGENT: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:162.0) Gecko/20100101 Firefox/162.0";
+#[cfg(target_os = "android")]
+pub const USER_AGENT: &str = "Mozilla/5.0 (Android 14; Mobile; rv:162.0) Gecko/162.0 Firefox/162.0";
+#[cfg(not(any(target_os = "windows", target_os = "android")))]
+pub const USER_AGENT: &str = "Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0";
 
 /// `%s` is replaced by what was typed.
 pub const ENGINES: &[(&str, &str)] = &[

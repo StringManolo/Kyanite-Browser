@@ -661,8 +661,13 @@ impl DocumentMutator<'_> {
             self.mutations_occurred |= node_is_in_document;
             let parent = &mut self.doc.nodes[parent_id];
             parent.insert_damage(ALL_DAMAGE);
-            let index = parent.index_of_child(node_id).unwrap_or(0);
-            parent.children.retain(|id| *id != node_id);
+            let parent = &self.doc.nodes[parent_id];
+            let found = parent.index_of_child(node_id);
+            let index = found.unwrap_or(0);
+            let parent = &mut self.doc.nodes[parent_id];
+            if let Some(found) = found {
+                parent.children.remove(found);
+            }
             if node_is_in_document {
                 self.restyle_for_child_list_change(parent_id, Range::from(index..index));
                 devtools!(
@@ -696,8 +701,12 @@ impl DocumentMutator<'_> {
             let parent = &mut self.doc.nodes[parent_id];
             parent.insert_damage(ALL_DAMAGE);
             let parent_is_in_doc = parent.flags.is_in_document();
-            let index = parent.index_of_child(node_id).unwrap_or(0);
-            parent.children.retain(|id| *id != node_id);
+            let found = parent.index_of_child(node_id);
+            let index = found.unwrap_or(0);
+            let parent = &mut self.doc.nodes[parent_id];
+            if let Some(found) = found {
+                parent.children.remove(found);
+            }
 
             if parent_is_in_doc {
                 self.restyle_for_child_list_change(parent_id, Range::from(index..index));
@@ -939,8 +948,11 @@ impl DocumentMutator<'_> {
 
             let old_parent = &mut self.doc.nodes[old_parent_id];
             old_parent.insert_damage(ALL_DAMAGE);
-            let index = old_parent.index_of_child(child_id).unwrap_or(0);
-            old_parent.children.retain(|id| *id != child_id);
+            let found = self.doc.nodes[old_parent_id].index_of_child(child_id);
+            let index = found.unwrap_or(0);
+            if let Some(found) = found {
+                self.doc.nodes[old_parent_id].children.remove(found);
+            }
 
             if child_was_in_doc {
                 self.restyle_for_child_list_change(old_parent_id, Range::from(index..index));

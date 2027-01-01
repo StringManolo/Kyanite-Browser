@@ -99,6 +99,8 @@ pub struct Node {
     pub parent: Option<NodeId>,
     // What are our children?
     pub children: ThinVec<NodeId>,
+    /// Where this node was last found among its parent's children. Only a hint.
+    index_hint: std::sync::atomic::AtomicUsize,
     /// Our parent in the layout hierachy: a separate list that includes anonymous collections of inline elements
     pub layout_parent: Cell<Option<NodeId>>,
     /// A separate child list that includes anonymous collections of inline elements
@@ -469,6 +471,7 @@ impl Node {
             id,
             parent: None,
             children: ThinVec::new(),
+            index_hint: std::sync::atomic::AtomicUsize::new(usize::MAX),
             layout_parent: Cell::new(None),
             oof_containing_block: Cell::new(None),
             layout_children: RefCell::new(None),
@@ -1096,15 +1099,33 @@ impl Node {
 
     // Get the index of the current node in the parents child list
     pub fn index_of_child(&self, child_id: NodeId) -> Option<usize> {
-        self.children.iter().position(|id| *id == child_id)
+        match self.tree().get(child_id) {
+            Some(child) => child.position_in(&self.children),
+            None => self.children.iter().position(|id| *id == child_id),
+        }
+    }
+
+    /// This node's place in `siblings`. The search starts where it was last
+    /// time and widens from there, so that walking a list of siblings is not
+    /// quadratic. Without a hint it starts at the end, where appends land.
+    fn position_in(&self, siblings: &[NodeId]) -> Option<usize> {
+        use std::sync::atomic::Ordering::Relaxed;
+        let last = siblings.len().checked_sub(1)?;
+        let start = self.index_hint.load(Relaxed).min(last);
+        let found = (0..=start.max(last - start)).find_map(|step| {
+            let after = start + step;
+            if after <= last && siblings[after] == self.id {
+                return Some(after);
+            }
+            start.checked_sub(step).filter(|&before| siblings[before] == self.id)
+        })?;
+        self.index_hint.store(found, Relaxed);
+        Some(found)
     }
 
     // Get the index of the current node in the parents child list
     pub fn child_index(&self) -> Option<usize> {
-        self.tree()[self.parent?]
-            .children
-            .iter()
-            .position(|id| *id == self.id)
+        self.position_in(&self.tree()[self.parent?].children)
     }
 
     // Get the nth node in the parents child list

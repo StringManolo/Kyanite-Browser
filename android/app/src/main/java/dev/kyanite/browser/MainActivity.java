@@ -108,6 +108,7 @@ public class MainActivity extends NativeActivity {
                 & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0;
             if (debuggable && intent.getBooleanExtra("perf", false)) {
                 Os.setenv("KYANITE_PERF", new File(getFilesDir(), "perf.jsonl").getPath(), true);
+                if (intent.getBooleanExtra("perfdom", false)) Os.setenv("KYANITE_PERF_DOM", "1", true);
             }
         } catch (ErrnoException error) {
             android.util.Log.w("Kyanite", "cannot read the start options", error);

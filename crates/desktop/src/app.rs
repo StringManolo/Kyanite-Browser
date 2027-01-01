@@ -1400,11 +1400,28 @@ impl App {
         let Ok(doc) = doc.try_borrow() else { return };
         for id in doc.query_selector_all("video").unwrap_or_default() {
             let Some(r) = doc.get_client_bounding_rect(id) else { continue };
-            if r.width < 50.0 || r.height < 50.0 || !self.told_videos.insert((page.seq, format!("{id:?}"))) {
+            if r.width < 50.0 || r.height < 50.0 {
                 continue;
             }
             let (x, y) = ((outer.x + r.x + r.width / 2.0) * scale, (outer.y + r.y + r.height / 2.0) * scale);
-            kyanite_perf::event("video.at", "", &format!("\"x\":{x:.0},\"y\":{y:.0}"));
+            // Again whenever it has moved: pages shift as adverts arrive.
+            let fields = format!("\"x\":{x:.0},\"y\":{y:.0}");
+            if self.told_videos.insert((page.seq, fields.clone())) {
+                kyanite_perf::event("video.at", &format!("{id:?}"), &fields);
+            }
+        }
+        // The cookie walls that keep a video from playing.
+        for id in doc.query_selector_all("button").unwrap_or_default() {
+            let text = doc.get_node(id).map(|n| n.text_content()).unwrap_or_default();
+            if !["reject all", "rechazar todo"].contains(&text.trim().to_lowercase().as_str()) {
+                continue;
+            }
+            let Some(r) = doc.get_client_bounding_rect(id).filter(|r| r.width > 0.0) else { continue };
+            let (x, y) = ((outer.x + r.x + r.width / 2.0) * scale, (outer.y + r.y + r.height / 2.0) * scale);
+            let fields = format!("\"x\":{x:.0},\"y\":{y:.0}");
+            if self.told_videos.insert((page.seq, fields.clone())) {
+                kyanite_perf::event("consent.at", "", &fields);
+            }
         }
     }
 
