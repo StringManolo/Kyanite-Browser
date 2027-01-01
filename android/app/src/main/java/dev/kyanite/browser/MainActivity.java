@@ -8,6 +8,8 @@ import android.graphics.Bitmap;
 import android.net.Uri;
 import android.os.Bundle;
 import android.provider.MediaStore;
+import android.system.ErrnoException;
+import android.system.Os;
 import android.text.InputType;
 import android.view.KeyEvent;
 import android.view.View;
@@ -27,7 +29,15 @@ import java.util.function.IntConsumer;
 
 /** What NativeActivity cannot do: the on-screen keyboard, dialogs and shared files. */
 public class MainActivity extends NativeActivity {
-    static { System.loadLibrary("kyanite_android"); }
+    static {
+        // The native threads get 2 MiB by default, no more than scripts alone may use.
+        try {
+            Os.setenv("RUST_MIN_STACK", "16777216", true);
+        } catch (ErrnoException error) {
+            android.util.Log.w("Kyanite", "cannot raise the stack size", error);
+        }
+        System.loadLibrary("kyanite_android");
+    }
 
     /** A typed code point; 8 is backspace and 13 is Enter. */
     static native void key(int code);
@@ -93,6 +103,14 @@ public class MainActivity extends NativeActivity {
         if (dialog != null) events.add(new int[] {CANCEL, 0, 0});
         export();
         super.onPause();
+    }
+
+    /** Called from native code: the status bar's height, in CSS pixels. */
+    public int topInset() {
+        int id = getResources().getIdentifier("status_bar_height", "dimen", "android");
+        if (id == 0) return 24;
+        return (int) Math.ceil(getResources().getDimensionPixelSize(id)
+            / getResources().getDisplayMetrics().density);
     }
 
     /** Called from native code. */

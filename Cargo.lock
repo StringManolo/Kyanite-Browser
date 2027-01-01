@@ -2381,6 +2381,7 @@ dependencies = [
  "kyanite-core",
  "kyanite-js",
  "kyanite-media",
+ "parley",
  "stylo",
  "tokio",
  "url",

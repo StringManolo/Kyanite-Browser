@@ -31,6 +31,11 @@ pub fn java<T>(call: impl FnOnce(&mut JNIEnv, &JObject) -> jni::errors::Result<T
     result.map_err(|e: jni::errors::Error| kyanite_core::log::line(&format!("java: {e}"))).ok()
 }
 
+/// The surface reaches under the status bar, and winit reports no safe area.
+pub fn top_inset() -> i32 {
+    java(|env, activity| env.call_method(activity, "topInset", "()I", &[])?.i()).unwrap_or(24)
+}
+
 pub fn keyboard(show: bool) {
     java(|env, activity| {
         env.call_method(activity, "keyboard", "(Z)V", &[u8::from(show).into()]).map(JValueOwned::v)?

@@ -9,6 +9,17 @@ use crate::i18n::Lang;
 /// Fake origin of the toolbar document.
 pub const BASE: &str = "http://kyanite.invalid/";
 
+/// The toolbar's arrows and menu sign, from DejaVu Sans: Windows and Android
+/// do not find them in their own fonts.
+pub fn fonts() -> parley::FontContext {
+    use parley::fontique::{Blob, FontInfoOverride};
+    let mut context = parley::FontContext::default();
+    let symbols: &[u8] = include_bytes!("../assets/symbols.ttf");
+    let name = FontInfoOverride { family_name: Some("Kyanite Symbols"), ..Default::default() };
+    context.collection.register_fonts(Blob::new(std::sync::Arc::new(symbols)), Some(name));
+    context
+}
+
 pub const SHELL: &str = r#"<!doctype html><meta charset="utf-8"><style>
 html,body{margin:0;padding:0;height:100%;overflow:hidden;font-family:sans-serif;font-size:14px}
 body{display:flex;flex-direction:column;background:#1b2733}
@@ -19,7 +30,7 @@ a{color:#dbe4ee;text-decoration:none}
 .tab .name{flex:1;min-width:0;padding:5px 8px;white-space:nowrap;overflow:hidden}
 .tab .x,.new{padding:5px 9px}
 .tools{display:flex;gap:4px;padding:4px;background:#3b5069;align-items:center}
-.btn{padding:4px 10px;background:#263545;border-radius:5px}
+.btn{font-family:"Kyanite Symbols",sans-serif;padding:4px 10px;background:#263545;border-radius:5px}
 .off{color:#73859a}
 .notice{padding:4px 8px;background:#2f6b4f;color:#fff}
 form{display:flex;flex:1;margin:0}

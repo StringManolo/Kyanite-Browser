@@ -1672,9 +1672,19 @@ pub fn run(start: String) -> Result<(), Box<dyn std::error::Error>> {
     let waker = proxy.clone();
     let navigator = Arc::new(Navigator(proxy.clone()));
 
-    let chrome_document = HtmlDocument::from_markup(
+    #[cfg(not(target_os = "android"))]
+    let shell = chrome::SHELL.to_owned();
+    // Keep the tabs below the status bar.
+    #[cfg(target_os = "android")]
+    let shell = format!(
+        "{}<style>body{{box-sizing:border-box;padding-top:{}px}}</style>",
         chrome::SHELL,
+        crate::android::top_inset()
+    );
+    let chrome_document = HtmlDocument::from_markup(
+        &shell,
         DocumentConfig {
+            font_ctx: Some(chrome::fonts()),
             base_url: Some(chrome::BASE.into()),
             navigation_provider: Some(navigator.clone()),
             html_parser_provider: Some(Arc::new(HtmlProvider)),

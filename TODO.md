@@ -9,7 +9,7 @@
 
 - Compile to x86_64
 
-- Make Android version of the browser
+- Make Android version of the browser (Add a new default UI for Android. Add desktop mode that swaps to the 1:1 PC UI)
 - Make Windows version of the browser
 - Make terminal version of the browser
 
