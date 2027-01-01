@@ -414,6 +414,11 @@ where
         builder = builder.clang_arg("-fvisibility=default");
     }
 
+    // NDK headers refuse a target without an API level; 29 is the app's minimum.
+    if env::var("CARGO_CFG_TARGET_OS").unwrap() == "android" {
+        builder = builder.clang_arg(format!("--target={target}29"));
+    }
+
     let bindings = builder.generate().expect("Unable to generate bindings");
 
     let bindings_file = out_dir.join("bindings.rs");
