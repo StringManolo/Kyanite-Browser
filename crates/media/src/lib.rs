@@ -1,6 +1,7 @@
 //! Plays a media file held in memory: a thread decodes it, sends the sound to
 //! PulseAudio and offers each picture when its time comes.
 
+#[cfg_attr(windows, path = "waveout.rs")]
 mod pulse;
 mod source;
 

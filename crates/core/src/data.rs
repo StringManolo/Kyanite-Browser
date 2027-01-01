@@ -1,7 +1,6 @@
 //! What the browser remembers, as JSON files in `~/.kyanite-browser/`.
 
 use std::io::Write;
-use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -10,8 +9,13 @@ use serde::{Deserialize, Serialize};
 
 const MAX_VISITS: usize = 2000;
 
+/// The user's folder: `HOME`, or `USERPROFILE` on Windows.
+pub fn home() -> PathBuf {
+    std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE")).unwrap_or_else(|| ".".into()).into()
+}
+
 pub fn directory() -> PathBuf {
-    PathBuf::from(std::env::var_os("HOME").unwrap_or_else(|| ".".into())).join(".kyanite-browser")
+    home().join(".kyanite-browser")
 }
 
 /// A missing or damaged file gives the empty value.
@@ -19,13 +23,32 @@ pub fn read<T: DeserializeOwned + Default>(path: &Path) -> T {
     std::fs::read(path).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
 }
 
+/// Creates a folder only its owner can enter. On Windows the profile's
+/// permissions are inherited.
+pub fn private_directory(dir: &Path) -> std::io::Result<()> {
+    let mut builder = std::fs::DirBuilder::new();
+    builder.recursive(true);
+    #[cfg(unix)]
+    std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
+    builder.create(dir)
+}
+
+/// Makes a file that is about to be created readable by its owner only.
+pub fn private(_options: &mut std::fs::OpenOptions) {
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(_options, 0o600);
+}
+
 /// Replaces the file whole, readable only by its owner.
 pub fn write_bytes(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     if let Some(dir) = path.parent() {
-        std::fs::DirBuilder::new().recursive(true).mode(0o700).create(dir)?;
+        private_directory(dir)?;
     }
     let new = path.with_extension("new");
-    let mut file = std::fs::OpenOptions::new().write(true).create(true).truncate(true).mode(0o600).open(&new)?;
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create(true).truncate(true);
+    private(&mut options);
+    let mut file = options.open(&new)?;
     file.write_all(bytes)?;
     std::fs::rename(new, path)
 }
@@ -48,7 +71,10 @@ pub fn local_time(seconds: u64) -> String {
     // SAFETY: localtime_r only writes into `parts`.
     let parts = unsafe {
         let mut parts: libc::tm = std::mem::zeroed();
+        #[cfg(unix)]
         libc::localtime_r(&time, &mut parts);
+        #[cfg(windows)]
+        libc::localtime_s(&mut parts, &time);
         parts
     };
     format!(

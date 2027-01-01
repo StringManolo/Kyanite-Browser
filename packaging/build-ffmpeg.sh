@@ -6,6 +6,7 @@ set -e
 prefix=$(mkdir -p "$1" && cd "$1" && pwd)
 cross=""
 [ -n "$2" ] && cross="--enable-cross-compile --cross-prefix=$2 --arch=$3 --target-os=linux"
+case "$2" in *mingw32-) cross="--enable-cross-compile --cross-prefix=$2 --arch=$3 --target-os=mingw32" ;; esac
 [ -n "$FFMPEG_SRC" ] || { FFMPEG_SRC=$(mktemp -d)/ffmpeg; git clone -q --depth 1 -b n7.1.2 https://github.com/FFmpeg/FFmpeg "$FFMPEG_SRC"; }
 work=$(mktemp -d)
 cd "$work"

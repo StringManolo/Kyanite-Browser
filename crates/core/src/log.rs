@@ -3,7 +3,6 @@
 
 use std::fs::{File, OpenOptions};
 use std::io::{BufRead, BufReader, Write};
-use std::os::unix::process::ExitStatusExt;
 use std::path::PathBuf;
 use std::process::{Command, ExitStatus, Stdio};
 use std::sync::OnceLock;
@@ -14,7 +13,7 @@ pub fn path() -> PathBuf {
     if let Some(path) = std::env::var_os("KYANITE_LOG") {
         return path.into();
     }
-    PathBuf::from(std::env::var_os("HOME").unwrap_or_else(|| ".".into())).join(".kyanite-browser.log")
+    crate::data::home().join(".kyanite-browser.log")
 }
 
 /// Set in the process that does the work; its parent writes the log.
@@ -53,11 +52,22 @@ pub fn supervise() -> Option<i32> {
     if !status.success() {
         keep(format!("kyanite-browser stopped: {}\n", ending(status)).as_bytes());
     }
-    Some(status.code().unwrap_or_else(|| 128 + status.signal().unwrap_or(0)))
+    Some(status.code().unwrap_or_else(|| 128 + signal_of(status).unwrap_or(0)))
+}
+
+#[cfg(unix)]
+fn signal_of(status: ExitStatus) -> Option<i32> {
+    std::os::unix::process::ExitStatusExt::signal(&status)
+}
+
+/// Windows reports crashes as exit codes.
+#[cfg(not(unix))]
+fn signal_of(_status: ExitStatus) -> Option<i32> {
+    None
 }
 
 fn ending(status: ExitStatus) -> String {
-    let Some(signal) = status.signal() else {
+    let Some(signal) = signal_of(status) else {
         return format!("exit code {}", status.code().unwrap_or(-1));
     };
     let name = match signal {
@@ -81,6 +91,7 @@ pub fn init() {
             .ok();
         let _ = FILE.set(file);
     }
+    #[cfg(all(unix, target_env = "gnu"))]
     crash::watch();
     std::panic::set_hook(Box::new(|panic| {
         // The message first: walking the stack can itself abort on some
@@ -98,6 +109,7 @@ pub fn line(text: &str) {
 }
 
 /// Writes where the process was when something made it abort.
+#[cfg(all(unix, target_env = "gnu"))]
 #[allow(unsafe_code)]
 mod crash {
     extern "C" fn report(signal: libc::c_int) {

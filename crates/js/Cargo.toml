@@ -22,3 +22,7 @@ wasmi = { version = "2", default-features = false, features = ["std", "stable", 
 
 [dev-dependencies]
 blitz-html = { version = "=0.3.0-beta.8", default-features = false }
+
+# rquickjs ships no bindings for Windows.
+[target.'cfg(windows)'.dependencies]
+rquickjs = { version = "0.15", features = ["loader", "bindgen"] }

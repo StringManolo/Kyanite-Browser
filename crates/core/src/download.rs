@@ -11,7 +11,7 @@ pub fn directory() -> PathBuf {
     if let Some(dir) = std::env::var_os("XDG_DOWNLOAD_DIR") {
         return dir.into();
     }
-    PathBuf::from(std::env::var_os("HOME").unwrap_or_else(|| ".".into())).join("Downloads")
+    crate::data::home().join("Downloads")
 }
 
 /// The file name from `Content-Disposition`, else from the URL.

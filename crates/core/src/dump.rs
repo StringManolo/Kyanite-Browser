@@ -4,9 +4,8 @@
 //!
 //! The copies may hold private data, so nothing is kept unless asked for.
 
-use std::fs::{DirBuilder, OpenOptions};
+use std::fs::{OpenOptions};
 use std::io::Write;
-use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
 use std::path::PathBuf;
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -20,13 +19,13 @@ fn folder() -> Option<&'static PathBuf> {
         .get_or_init(|| {
             let asked = std::env::var_os("KYANITE_DUMP").filter(|v| !v.is_empty() && v != "0")?;
             let base = if asked == "1" {
-                PathBuf::from(std::env::var_os("HOME").unwrap_or_else(|| ".".into())).join(".kyanite-browser-dump")
+                crate::data::home().join(".kyanite-browser-dump")
             } else {
                 asked.into()
             };
             let now = std::time::UNIX_EPOCH.elapsed().map_or(0, |d| d.as_secs());
             let folder = base.join(format!("{now}-{}", std::process::id()));
-            if let Err(error) = DirBuilder::new().recursive(true).mode(0o700).create(&folder) {
+            if let Err(error) = crate::data::private_directory(&folder) {
                 log::line(&format!("cannot dump to {}: {error}", folder.display()));
                 return None;
             }
@@ -65,7 +64,8 @@ pub fn save(kind: &str, address: &str, data: &[u8]) {
     static COUNT: AtomicUsize = AtomicUsize::new(1);
     let file = name(COUNT.fetch_add(1, Ordering::Relaxed), address, kind);
     let mut options = OpenOptions::new();
-    options.write(true).create(true).mode(0o600);
+    options.write(true).create(true);
+    crate::data::private(&mut options);
     let written = options
         .clone()
         .truncate(true)

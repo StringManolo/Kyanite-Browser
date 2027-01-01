@@ -7,12 +7,16 @@ use blitz_html::HtmlDocument;
 use blitz_traits::shell::{ColorScheme, Viewport};
 use kyanite_core::escape;
 use kyanite_js::DialogKind;
+#[cfg(unix)]
 use x11rb::connection::Connection;
+#[cfg(unix)]
 use x11rb::protocol::Event;
+#[cfg(unix)]
 use x11rb::protocol::xproto::{
     AtomEnum, ConnectionExt as _, CreateGCAux, CreateWindowAux, EventMask, ImageFormat, InputFocus, PropMode,
     WindowClass,
 };
+#[cfg(unix)]
 use x11rb::wrapper::ConnectionExt as _;
 
 use crate::i18n::Lang;
@@ -81,6 +85,7 @@ pub fn ask(kind: DialogKind, site: &str, message: &str, value: &str, lang: Lang)
     }
 }
 
+#[cfg(unix)]
 fn run(
     kind: DialogKind,
     site: &str,
@@ -178,3 +183,9 @@ fn run(
     connection.flush()?;
     Ok(answer)
 }
+
+#[cfg(windows)]
+#[path = "dialog_windows.rs"]
+mod windows;
+#[cfg(windows)]
+use windows::run;

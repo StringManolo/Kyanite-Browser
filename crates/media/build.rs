@@ -20,6 +20,7 @@ fn main() {
                 let (cross, arch) = match target.split('-').next().unwrap() {
                     "aarch64" => ("aarch64-linux-gnu-", "aarch64"),
                     "armv7" => ("arm-linux-gnueabihf-", "arm"),
+                    "x86_64" if target.contains("windows") => ("x86_64-w64-mingw32-", "x86_64"),
                     arch => panic!("no FFmpeg cross build for {arch}; set FFMPEG_PREFIX"),
                 };
                 script.args([cross, arch]);
@@ -33,6 +34,10 @@ fn main() {
     for lib in ["avformat", "avcodec", "swscale", "swresample", "avutil"] {
         println!("cargo:rustc-link-lib=static={lib}");
     }
-    println!("cargo:rustc-link-lib=m");
-    println!("cargo:rustc-link-lib=dl");
+    if env::var("CARGO_CFG_TARGET_OS").unwrap() == "windows" {
+        println!("cargo:rustc-link-lib=bcrypt");
+    } else {
+        println!("cargo:rustc-link-lib=m");
+        println!("cargo:rustc-link-lib=dl");
+    }
 }
