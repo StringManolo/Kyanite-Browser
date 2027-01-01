@@ -43,6 +43,18 @@ struct Clients {
     anonymous: reqwest::Client,
 }
 
+#[cfg(target_os = "android")]
+fn android_roots() -> Vec<reqwest::Certificate> {
+    ["/apex/com.android.conscrypt/cacerts", "/system/etc/security/cacerts"]
+        .iter()
+        .find_map(|folder| std::fs::read_dir(folder).ok())
+        .into_iter()
+        .flatten()
+        .filter_map(|entry| std::fs::read(entry.ok()?.path()).ok())
+        .filter_map(|pem| reqwest::Certificate::from_pem(&pem).ok())
+        .collect()
+}
+
 fn clients(config: &Config, jar: Arc<Jar>) -> Result<Clients, String> {
     let builder = || -> Result<reqwest::ClientBuilder, String> {
         let mut headers = reqwest::header::HeaderMap::new();
@@ -56,6 +68,11 @@ fn clients(config: &Config, jar: Arc<Jar>) -> Result<Clients, String> {
             .default_headers(headers)
             .connect_timeout(Duration::from_secs(20))
             .read_timeout(Duration::from_secs(60));
+        // The system's verifier needs Java glue; trust the device's roots directly.
+        #[cfg(target_os = "android")]
+        {
+            builder = builder.tls_certs_only(android_roots());
+        }
         let proxy = config.developer("developer.proxy");
         if !proxy.is_empty() {
             builder = builder.proxy(reqwest::Proxy::all(proxy).map_err(|e| format!("proxy: {e}"))?);

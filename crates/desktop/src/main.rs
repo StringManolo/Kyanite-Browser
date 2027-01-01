@@ -1,5 +1,10 @@
 //! Kyanite Browser Desktop: an X11 window with tabs and an address bar.
 
+// Android starts in lib.rs instead.
+#![cfg_attr(target_os = "android", allow(dead_code))]
+
+#[cfg(target_os = "android")]
+mod android;
 mod media;
 mod app;
 mod chrome;

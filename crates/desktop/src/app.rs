@@ -176,6 +176,8 @@ struct App {
     scrolled: (u64, f64, f64),
     /// The window changed size and pages have yet to hear of it.
     resized: bool,
+    #[cfg(target_os = "android")]
+    keyboard_shown: bool,
     players: Players,
 }
 
@@ -1471,6 +1473,8 @@ impl App {
                 }
             }
             Key::Character(c) if ctrl && c.eq_ignore_ascii_case("r") => self.step("reload"),
+            // The system's back button or gesture.
+            Key::Named(NamedKey::BrowserBack) => self.step("back"),
             Key::Named(NamedKey::F5) => self.step("reload"),
             Key::Named(NamedKey::ArrowLeft) if alt => self.step("back"),
             Key::Named(NamedKey::ArrowRight) if alt => self.step("forward"),
@@ -1480,11 +1484,64 @@ impl App {
     }
 }
 
+#[cfg(target_os = "android")]
+impl App {
+    /// The on-screen keyboard follows the focus: up while a text field has it.
+    fn show_keyboard(&mut self) {
+        fn in_field(document: &blitz_dom::BaseDocument) -> bool {
+            let Some(node) = document.get_focussed_node_id().and_then(|id| document.get_node(id)) else {
+                return false;
+            };
+            if let Some(inner) = node.element_data().and_then(|e| e.sub_doc_data()) {
+                return in_field(&inner.inner());
+            }
+            node.element_data().is_some_and(|e| e.text_input_data().is_some())
+        }
+        let wanted = self.view().is_some_and(|view| in_field(&view.doc.inner()));
+        if wanted != self.keyboard_shown {
+            self.keyboard_shown = wanted;
+            crate::android::keyboard(wanted);
+        }
+    }
+
+    /// A character from the on-screen keyboard, as a key press and release.
+    fn typed(&mut self, code: u32) {
+        use blitz_traits::events::{BlitzKeyEvent, KeyState, UiEvent, UiEventData};
+        use keyboard_types::{Code, Key, Location, Modifiers, NamedKey};
+        let (key, physical, text) = match code {
+            8 => (Key::Named(NamedKey::Backspace), Code::Backspace, None),
+            13 => (Key::Named(NamedKey::Enter), Code::Enter, None),
+            _ => {
+                let Some(c) = char::from_u32(code) else { return };
+                (Key::Character(c.to_string()), Code::Unidentified, Some(c.to_string().into()))
+            }
+        };
+        let Some(view) = self.view() else { return };
+        for state in [KeyState::Pressed, KeyState::Released] {
+            let event = BlitzKeyEvent {
+                key: key.clone(),
+                code: physical,
+                modifiers: Modifiers::empty(),
+                location: Location::Standard,
+                is_auto_repeating: false,
+                is_composing: false,
+                state,
+                text: text.clone(),
+            };
+            let data = if state == KeyState::Pressed { UiEventData::KeyDown(event) } else { UiEventData::KeyUp(event) };
+            view.doc.handle_ui_event(UiEvent::new(data, Default::default()));
+        }
+        view.window.request_redraw();
+    }
+}
+
 impl ApplicationHandler for App {
     fn can_create_surfaces(&mut self, event_loop: &dyn ActiveEventLoop) {
         log::line("creating the window");
         self.inner.can_create_surfaces(event_loop);
         log::line("window created");
+        #[cfg(target_os = "android")]
+        let _ = crate::android::PROXY.set(self.waker.clone());
         if let Some(view) = self.view() {
             view.window.set_window_icon(crate::window_icon());
         }
@@ -1521,6 +1578,11 @@ impl ApplicationHandler for App {
             }
             _ => {}
         }
+        // A tap on a field whose keyboard was dismissed brings it back.
+        #[cfg(target_os = "android")]
+        if matches!(event, WindowEvent::PointerButton { state: ElementState::Released, .. }) {
+            self.keyboard_shown = false;
+        }
         if self.scrollbar_event(&event) {
             return;
         }
@@ -1541,6 +1603,11 @@ impl ApplicationHandler for App {
             match event {
                 BlitzShellEvent::Navigate(options) => self.navigate(*options),
                 BlitzShellEvent::Embedder(data) => {
+                    #[cfg(target_os = "android")]
+                    if let Some(typed) = data.downcast_ref::<crate::android::Typed>() {
+                        self.typed(typed.0);
+                        continue;
+                    }
                     if let Some(loaded) = data.downcast_ref::<Loaded>() {
                         self.finish(loaded);
                     } else if let Some(ready) = data.downcast_ref::<ScriptsReady>() {
@@ -1577,6 +1644,8 @@ impl ApplicationHandler for App {
         self.media();
         self.fix_tables();
         self.update_scrollbars();
+        #[cfg(target_os = "android")]
+        self.show_keyboard();
         if let Some(timer) = timer {
             let next = match event_loop.control_flow() {
                 ControlFlow::WaitUntil(other) => other.min(timer),
@@ -1645,6 +1714,8 @@ pub fn run(start: String) -> Result<(), Box<dyn std::error::Error>> {
         scrollbars: Scrollbars::default(),
         scrolled: (0, 0.0, 0.0),
         resized: false,
+        #[cfg(target_os = "android")]
+        keyboard_shown: false,
         players: Players::default(),
     };
     let result = event_loop.run_app(Box::new(app));

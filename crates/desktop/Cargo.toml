@@ -3,6 +3,10 @@ name = "kyanite-browser"
 version = "0.8.0"
 edition = "2024"
 
+[lib]
+name = "kyanite_android"
+crate-type = ["cdylib"]
+
 [dependencies]
 kyanite-media = { path = "../media" }
 kyanite-core = { path = "../core" }
@@ -19,9 +23,17 @@ stylo = "0.26"
 blitz-html = { version = "=0.3.0-beta.8", default-features = false }
 blitz-traits = "=0.3.0-beta.8"
 url = "2"
-x11rb = "0.14"
 anyrender = "0.16"
 winit-core = "=0.31.0-beta.5"
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_UI_WindowsAndMessaging", "Win32_System_LibraryLoader", "Win32_UI_Input_KeyboardAndMouse"] }
+
+[target.'cfg(all(unix, not(target_os = "android")))'.dependencies]
+x11rb = "0.14"
+
+[target.'cfg(target_os = "android")'.dependencies]
+android-activity = { version = "0.6", features = ["native-activity"] }
+winit = { version = "=0.31.0-beta.5", default-features = false, features = ["android-native-activity"] }
+jni = "0.21"
+keyboard-types = "0.8"

@@ -16,7 +16,12 @@ fn main() {
             let mut script = Command::new("../../packaging/build-ffmpeg.sh");
             script.arg(&prefix);
             let (host, target) = (env::var("HOST").unwrap(), env::var("TARGET").unwrap());
-            if host != target {
+            if host != target && target.contains("android") {
+                let ndk = env::var("ANDROID_NDK_HOME").expect("set ANDROID_NDK_HOME");
+                let arch = target.split('-').next().unwrap();
+                let cross = format!("{ndk}/toolchains/llvm/prebuilt/linux-x86_64/bin/{arch}-linux-android");
+                script.args([cross.as_str(), arch]);
+            } else if host != target {
                 let (cross, arch) = match target.split('-').next().unwrap() {
                     "aarch64" => ("aarch64-linux-gnu-", "aarch64"),
                     "armv7" => ("arm-linux-gnueabihf-", "arm"),

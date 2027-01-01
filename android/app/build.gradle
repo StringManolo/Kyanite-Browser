@@ -1,0 +1,14 @@
+plugins { id "com.android.application" version "8.7.3" }
+
+android {
+    namespace "dev.kyanite.browser"
+    compileSdk 34
+    defaultConfig {
+        applicationId "dev.kyanite.browser"
+        minSdk 29
+        // 34, not 35: Android 15 would draw the page under the system bars.
+        targetSdk 34
+        versionCode 1
+        versionName "0.8.0"
+    }
+}

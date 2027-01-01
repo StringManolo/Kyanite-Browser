@@ -2,6 +2,7 @@
 //! PulseAudio and offers each picture when its time comes.
 
 #[cfg_attr(windows, path = "waveout.rs")]
+#[cfg_attr(target_os = "android", path = "aaudio.rs")]
 mod pulse;
 mod source;
 

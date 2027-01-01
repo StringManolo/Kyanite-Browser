@@ -7,16 +7,16 @@ use blitz_html::HtmlDocument;
 use blitz_traits::shell::{ColorScheme, Viewport};
 use kyanite_core::escape;
 use kyanite_js::DialogKind;
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "android")))]
 use x11rb::connection::Connection;
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "android")))]
 use x11rb::protocol::Event;
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "android")))]
 use x11rb::protocol::xproto::{
     AtomEnum, ConnectionExt as _, CreateGCAux, CreateWindowAux, EventMask, ImageFormat, InputFocus, PropMode,
     WindowClass,
 };
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "android")))]
 use x11rb::wrapper::ConnectionExt as _;
 
 use crate::i18n::Lang;
@@ -85,7 +85,7 @@ pub fn ask(kind: DialogKind, site: &str, message: &str, value: &str, lang: Lang)
     }
 }
 
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "android")))]
 fn run(
     kind: DialogKind,
     site: &str,
@@ -189,3 +189,8 @@ fn run(
 mod windows;
 #[cfg(windows)]
 use windows::run;
+#[cfg(target_os = "android")]
+#[path = "dialog_android.rs"]
+mod android;
+#[cfg(target_os = "android")]
+use android::run;
