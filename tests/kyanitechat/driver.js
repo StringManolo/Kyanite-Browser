@@ -12,6 +12,16 @@
   }
   window.confirm = function () { return true; };
   window.alert = function (m) { __kytest({ kind: 'info', text: 'alert: ' + m }); };
+  var level = /level=(\w+)/.exec(location.search)[1], blobs = [], url = URL.createObjectURL;
+  URL.createObjectURL = function (b) { if (b && b.arrayBuffer) blobs.push(b); return url.call(URL, b); };
+  var bytes = { A: 65, B: 66 }, other = role === 'A' ? 'B' : 'A';
+  async function intact() {
+    for (var i = 0; i < blobs.length; i++) {
+      var data = new Uint8Array(await blobs[i].arrayBuffer());
+      if (data.length === 65536 && data.every(function (x) { return x === bytes[other]; })) return true;
+    }
+    return false;
+  }
   async function run() {
     await until(function () { return window.__probed; }, 600);
     await step('app boots (rooms are drawn)', function () { return until(function () { return $('#tabs') && $('#tabs').children.length; }, 240); });
@@ -19,7 +29,7 @@
     var f = '#newChatForm ';
     if (role === 'A') {
       await step('create invitation', async function () {
-        type($(f + '[name=level]'), 'fast'); $(f + '[data-genpw]').click();
+        type($(f + '[name=level]'), level); $(f + '[data-genpw]').click();
         var link = await until(function () { return $(f + '[data-invite]').value; }, 60);
         if (link) await fetch('/__kv', { method: 'PUT', body: link });
         return link;
@@ -43,7 +53,7 @@
     type($('#input'), 'hello from ' + role);
     await submit('send a message', '#composer', '#send', function () { return $('#chatArea').textContent.indexOf('hello from ' + role) >= 0; });
     await step('receive the other message', function () { return until(function () { return $('#chatArea').textContent.indexOf('hello from ' + (role === 'A' ? 'B' : 'A')) >= 0; }, 60); });
-    var file = new File([new Uint8Array(65536).fill(65)], 'from-' + role + '.txt', { type: 'text/plain' });
+    var file = new File([new Uint8Array(65536).fill(bytes[role])], 'from-' + role + '.txt', { type: 'text/plain' });
     await step('send a file', function () {
       var i = $('#filePicker');
       try { var t = new DataTransfer(); t.items.add(file); i.files = t.files; }
@@ -51,6 +61,8 @@
       i.dispatchEvent(new Event('change', { bubbles: true })); return true;
     });
     await step('receive the other file', function () { return until(function () { return $('#chatArea').textContent.indexOf('from-' + (role === 'A' ? 'B' : 'A') + '.txt') >= 0; }, 90); });
+    await step('the other file is intact', function () { return until(intact, 60); });
+    if (level === 'balanced') await step('the route is a relay', function () { return until(function () { return $('#statusBar').textContent.indexOf('relay') >= 0; }, 30); });
     __kytest({ kind: 'flow-done' });
   }
   window.addEventListener('load', function () { setTimeout(function () { run().catch(function () { __kytest({ kind: 'flow-done' }); }); }, 1500); });

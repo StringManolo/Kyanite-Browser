@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """Runs Kyanite Chat in a browser (two instances) and writes a report of what fails.
    run.py --app <KyaniteChat folder> --browser <path to kyanite-browser> [--chromium <path>]"""
-import argparse, asyncio, collections, functools, http.server, json, os, pathlib, shutil, subprocess, sys, threading, time
+import argparse, asyncio, collections, functools, http.client, http.server, json, os, pathlib, shutil, socket, subprocess, sys, threading, time
 import websockets
 
 HERE = pathlib.Path(__file__).parent
 ap = argparse.ArgumentParser(); ap.add_argument('--app', required=True); ap.add_argument('--browser'); ap.add_argument('--chromium')
 ap.add_argument('--out', default='report'); ap.add_argument('--seconds', type=int, default=900)
+ap.add_argument('--level', default='fast', choices=['fast', 'balanced', 'onion'], help='balanced goes through a local TURN server (needs coturn)')
+ap.add_argument('--onion', help='path to kyanite-onion, for --level onion; Tor is replaced by a local SOCKS')
 ap.add_argument('--full-kdf', action='store_true', help='keep 64 MiB Argon2id in the app (very slow in an interpreter)'); args = ap.parse_args()
 OUT = pathlib.Path(args.out).resolve(); OUT.mkdir(parents=True, exist_ok=True)
 
@@ -26,7 +28,54 @@ def prepare():
     (app / 'index.html').write_text(html)
     js = (app / 'app.js').read_text(); assert 'appId: APP_ID,' in js
     (app / 'app.js').write_text(js.replace('appId: APP_ID,', "appId: APP_ID, relayUrls: ['ws://127.0.0.1:8777'], relayRedundancy: 1,", 1))
+    if args.level == 'balanced':     # the public relay of the app becomes the local one
+        code = (app / 'app.js').read_text(); start = code.index('const TURN_SERVERS = ['); end = code.index('\n];\n', start) + 4
+        relay = f"const TURN_SERVERS = [{{ urls:['turn:{address()}:3479?transport=tcp'], username:'kyanite', credential:'test' }}];\n"
+        (app / 'app.js').write_text(code[:start] + relay + code[end:])
     return app
+
+# A relay refuses the loopback: use the address of the network.
+def address():
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+        s.connect(('192.0.2.1', 9)); return s.getsockname()[0]
+
+def turn_server():
+    ip = address()
+    return subprocess.Popen(['turnserver', '-n', '--listening-ip', ip, '--relay-ip', ip, '--listening-port', '3479', '--lt-cred-mech',
+        '--user', 'kyanite:test', '--realm', 'kyanite', '--no-tls', '--no-dtls', '--no-cli', '--allow-loopback-peers', '--log-file', str(OUT / 'turn.log'), '--simple-log'],
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+tokens = {}   # role -> token of its kyanite-onion
+onions = {}   # X-Token -> local port of that device's kyanite-onion
+
+def onion_services(app):
+    """Two real kyanite-onion, and a SOCKS that leads each onion name to its peer port."""
+    names = {chr(ord('a') + i) * 56 + '.onion': 8811 + i for i in range(2)}
+    listener = socket.create_server(('127.0.0.1', 8830))
+    def pipe(a, b):
+        try:
+            while data := a.recv(65536): b.sendall(data)
+        except OSError: pass
+        for s in (a, b):
+            try: s.shutdown(socket.SHUT_RDWR)
+            except OSError: pass
+    def serve(c):
+        f = c.makefile('rb')
+        f.read(3); c.sendall(b'\x05\x00')
+        head = f.read(5); name = f.read(head[4]).decode(); f.read(2)
+        try: peer = socket.create_connection(('127.0.0.1', names[name]))
+        except (OSError, KeyError): c.sendall(b'\x05\x04\x00\x01' + bytes(6)); return c.close()
+        c.sendall(b'\x05\x00\x00\x01' + bytes(6))
+        threading.Thread(target=pipe, args=(c, peer), daemon=True).start(); pipe(peer, c)
+    def accept():
+        while True: threading.Thread(target=serve, args=(listener.accept()[0],), daemon=True).start()
+    threading.Thread(target=accept, daemon=True).start()
+    started, tokens = [], {}
+    for i, (role, name) in enumerate(zip('AB', names)):
+        p = subprocess.Popen([args.onion, '--app', str(app), '--data', str(OUT / f'onion-{role}'), '--port', str(8801 + i),
+            '--peer-port', str(8811 + i), '--socks', '127.0.0.1:8830', '--onion', name], stdout=subprocess.PIPE, text=True)
+        tokens[role] = p.stdout.readline().strip().split('#onion=')[1]; onions[tokens[role]] = 8801 + i; started.append(p)
+    return started, tokens
 
 async def tracker():
     rooms = {}
@@ -52,12 +101,22 @@ def server(app, port, events):
         def reply(self, code, body=b''):
             self.send_response(code); self.send_header('Content-Length', str(len(body))); self.end_headers(); self.wfile.write(body)
         def body(self): return self.rfile.read(int(self.headers.get('Content-Length') or 0))
+        def onion(self, data=None):   # the API of this device's kyanite-onion
+            to = onions[self.headers['X-Token']]
+            c = http.client.HTTPConnection('127.0.0.1', to, timeout=60)
+            c.request(self.command, self.path, body=data, headers={'X-Token': self.headers['X-Token']})
+            r = c.getresponse(); answer = r.read(); self.send_response(r.status)
+            for h in ('Content-Type', 'Content-Length', 'X-From'):
+                if r.getheader(h): self.send_header(h, r.getheader(h))
+            self.end_headers(); self.wfile.write(answer)
         def do_POST(self):
+            if self.path.startswith('/api/'): return self.onion(self.body())
             try: events.append(json.loads(self.body()))
             except Exception: pass
             self.reply(204)
         def do_PUT(self): link[0] = self.body(); self.reply(204)
         def do_GET(self):
+            if self.path.startswith('/api/'): return self.onion()
             if self.path == '/__kv': return self.reply(200, link[0]) if link[0] else self.reply(204)
             super().do_GET()
         def send_error(self, code, *a, **k):
@@ -71,7 +130,7 @@ def run(name, command, x11):
     for i, role in enumerate('AB'):
         port = 8700 + i + (10 if x11 else 0); servers.append(server(app, port, events[role]))
         home = OUT / f'home-{name}-{role}'; shutil.rmtree(home, ignore_errors=True); home.mkdir()
-        env = dict(os.environ, HOME=str(home), RUST_BACKTRACE='1'); url = f'http://127.0.0.1:{port}/?role={role}'
+        env = dict(os.environ, HOME=str(home), RUST_BACKTRACE='1'); url = f'http://127.0.0.1:{port}/?role={role}&level={args.level}' + (f'#onion={tokens[role]}' if tokens else '')
         if x11:
             display = f':{90 + i}'; env['DISPLAY'] = display
             procs.append(('x', role, subprocess.Popen(['Xvfb', display, '-screen', '0', '1280x900x24'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))); time.sleep(2)
@@ -119,13 +178,19 @@ def section(name, events, crashed):
 def main():
     prepare()
     threading.Thread(target=lambda: asyncio.run(tracker()), daemon=True).start(); time.sleep(1)
-    report = ['# Kyanite Chat on Kyanite Browser\n', f"Run {time.strftime('%Y-%m-%d %H:%M UTC', time.gmtime())}. Two instances, a local tracker, Fast level. Files are handed to the app by script: choosing one with the mouse is not tested. " + ("" if args.full_kdf else "The app derives keys with 1 MiB instead of 64 so the run finishes; the real cost is in the table of APIs.") + "\n"]
+    relay = turn_server() if args.level == 'balanced' else None
+    services = []
+    if args.level == 'onion':
+        services, found = onion_services(OUT / "app"); tokens.update(found)
+    report = ['# Kyanite Chat on Kyanite Browser\n', f"Run {time.strftime('%Y-%m-%d %H:%M UTC', time.gmtime())}. Two instances, a local tracker, {args.level} level. Files are handed to the app by script: choosing one with the mouse is not tested. " + ("" if args.full_kdf else "The app derives keys with 1 MiB instead of 64 so the run finishes; the real cost is in the table of APIs.") + "\n"]
     if args.chromium:     # the control: if a step fails here too, the fault is in the test or the app
         c = lambda url, home: [args.chromium, '--headless=new', '--no-sandbox', '--disable-gpu', f'--user-data-dir={home}/p', '--remote-debugging-port=0',
                                '--disable-features=WebRtcHideLocalIpsWithMdns', '--allow-loopback-in-peer-connection', url]
         report.append(section('Control: Chromium', *run('chromium', c, False)))
     if args.browser:
         report.append(section('Kyanite Browser', *run('kyanite', lambda url, home: [args.browser, url], True)))
+    if relay: relay.terminate()
+    for s in services: s.terminate()
     (OUT / 'report.md').write_text(''.join(report))
     shutil.rmtree(OUT / 'app'); [shutil.rmtree(h, ignore_errors=True) for h in OUT.glob('home-*')]
     print((OUT / 'report.md').read_text())

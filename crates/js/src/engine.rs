@@ -182,6 +182,8 @@ pub struct Cookies {
 #[derive(Debug, PartialEq)]
 pub enum Action {
     Navigate(Url),
+    /// `navigator.clipboard.writeText`; the host decides whether to obey.
+    Copy(String),
     /// `form.submit()` of a POST form.
     Submit {
         url: Url,
@@ -854,6 +856,8 @@ impl Engine {
                 actions.borrow_mut().push(Action::Submit { url, body });
             }
         });
+        let actions = self.actions.clone();
+        native!("__copy", move |text: String| actions.borrow_mut().push(Action::Copy(text)));
         let (dialogs, deadline) = (self.dialogs.clone(), self.deadline.clone());
         native!("__dialog", move |kind: u8, message: String, value: String| -> Option<String> {
             let kind = match kind {

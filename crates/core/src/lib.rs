@@ -16,6 +16,7 @@ pub mod site;
 pub mod socket;
 pub mod storage;
 pub mod tabs;
+pub mod turn;
 
 use url::Url;
 

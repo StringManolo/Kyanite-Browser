@@ -8,6 +8,8 @@ mod android;
 mod media;
 mod app;
 mod chrome;
+#[cfg(all(unix, not(target_os = "android")))]
+mod clipboard;
 mod dialog;
 mod i18n;
 mod pages;
@@ -36,5 +38,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     ));
     // Script messages and errors also go to the log file.
     kyanite_js::set_log(kyanite_core::log::line);
-    app::run(std::env::args().nth(1).unwrap_or_default())
+    let mut start = String::new();
+    let mut app_mode = false;
+    // Chromium's spelling, so that a launcher needs no changes; other flags of it are ignored.
+    for argument in std::env::args().skip(1) {
+        if let Some(url) = argument.strip_prefix("--app=") {
+            (start, app_mode) = (url.to_owned(), true);
+        } else if let Some(proxy) = argument.strip_prefix("--proxy-server=") {
+            kyanite_core::config::force_proxy(proxy.to_owned());
+        } else if !argument.starts_with("--") {
+            start = argument;
+        }
+    }
+    app::run(start, app_mode)
 }

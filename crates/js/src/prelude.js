@@ -1177,7 +1177,11 @@
     appName: "Netscape", appVersion: "5.0 (X11)", platform: "Linux x86_64", oscpu: "Linux x86_64", vendor: "", product: "Gecko",
     language: "en-US", languages: ["en-US", "en"], onLine: true, cookieEnabled: true,
     hardwareConcurrency: 2, maxTouchPoints: 0, doNotTrack: null,
-    clipboard: { writeText: () => Promise.resolve(), readText: () => Promise.resolve("") },
+    // Writing goes to the system's clipboard. Reading is refused: a page could take passwords from it.
+    clipboard: {
+      writeText: (text) => { __copy(String(text)); return Promise.resolve(); },
+      readText: () => Promise.reject(new DOMException("Reading the clipboard is not allowed; paste with Ctrl+V", "NotAllowedError")),
+    },
     sendBeacon: () => false,
   };
 

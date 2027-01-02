@@ -28,6 +28,13 @@ pub const DEFAULTS: &[(&str, &str)] = &[
     ("developer.disabled_apis", ""),
 ];
 
+/// Set by `--proxy-server`; never saved.
+static PROXY: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+
+pub fn force_proxy(proxy: String) {
+    let _ = PROXY.set(proxy);
+}
+
 // Sites are told this is Firefox, so that they send the page Firefox gets.
 #[cfg(target_os = "windows")]
 pub const USER_AGENT: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:162.0) Gecko/20100101 Firefox/162.0";
@@ -113,6 +120,13 @@ impl Config {
         } else {
             DEFAULTS.iter().find(|d| d.0 == key).map(|d| d.1).unwrap_or("")
         }
+    }
+
+    /// The proxy in use: the one of the command line, else the one of the
+    /// developer settings.
+    pub fn proxy(&self) -> Option<String> {
+        let proxy = PROXY.get().map(String::as_str).unwrap_or_else(|| self.developer("developer.proxy"));
+        (!proxy.is_empty()).then(|| proxy.to_owned())
     }
 
     /// False if the key is unknown or the value does not fit it.

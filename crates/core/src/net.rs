@@ -73,9 +73,12 @@ fn clients(config: &Config, jar: Arc<Jar>) -> Result<Clients, String> {
         {
             builder = builder.tls_certs_only(android_roots());
         }
-        let proxy = config.developer("developer.proxy");
-        if !proxy.is_empty() {
-            builder = builder.proxy(reqwest::Proxy::all(proxy).map_err(|e| format!("proxy: {e}"))?);
+        if let Some(proxy) = config.proxy() {
+            // "socks5h": names are resolved by the proxy, never here, where they would tell what is visited.
+            let proxy = proxy.strip_prefix("socks5://").map(|rest| format!("socks5h://{rest}")).unwrap_or(proxy);
+            let local = reqwest::NoProxy::from_string("localhost,127.0.0.1,::1");
+            let proxy = reqwest::Proxy::all(proxy).map_err(|e| format!("proxy: {e}"))?;
+            builder = builder.proxy(proxy.no_proxy(local));
         }
         Ok(builder)
     };
@@ -104,6 +107,9 @@ impl Net {
             Ok(built) => built,
             // A bad proxy or user agent must not keep the browser from opening.
             Err(error) => {
+                if config.proxy().is_some() {
+                    return Err(error);
+                }
                 log::line(&format!("network settings ignored: {error}"));
                 clients(&Config::default(), jar.clone())?
             }

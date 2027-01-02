@@ -37,6 +37,15 @@ pub(crate) fn handle_key_or_input_event(
             return;
         }
 
+        // The other paste key of X11 and Windows.
+        if event.state.is_pressed()
+            && event.key == Key::Named(NamedKey::Insert)
+            && event.modifiers.contains(Modifiers::SHIFT)
+        {
+            let _ = doc.shell_provider.request_clipboard_text();
+            return;
+        }
+
         if event.state.is_pressed()
             && event.modifiers.contains(ACTION_MOD)
             && let Key::Character(key) = &event.key

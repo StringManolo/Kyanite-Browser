@@ -130,6 +130,20 @@ public class MainActivity extends NativeActivity {
             / getResources().getDisplayMetrics().density);
     }
 
+    /** Called from native code; null when the clipboard holds no text. */
+    public String clipboard() {
+        android.content.ClipData clip = getSystemService(android.content.ClipboardManager.class).getPrimaryClip();
+        if (clip == null || clip.getItemCount() == 0) return null;
+        CharSequence text = clip.getItemAt(0).coerceToText(this);
+        return text == null ? null : text.toString();
+    }
+
+    /** Called from native code. */
+    public void setClipboard(String text) {
+        getSystemService(android.content.ClipboardManager.class)
+            .setPrimaryClip(android.content.ClipData.newPlainText("Kyanite", text));
+    }
+
     /** Called from native code. */
     public void keyboard(boolean show) {
         runOnUiThread(() -> {

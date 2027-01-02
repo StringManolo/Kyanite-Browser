@@ -1,5 +1,6 @@
 //! WebRTC data channels for scripts. Each `RTCPeerConnection` is one task with
-//! its own UDP socket; `str0m` does ICE, DTLS and SCTP. No audio, video or TURN.
+//! its own UDP socket; `str0m` does ICE, DTLS and SCTP. No audio or video; TURN
+//! over TCP only (see `turn`).
 //!
 //! Orders and news are JSON objects, with message bytes beside them.
 
@@ -16,6 +17,8 @@ use str0m::net::{Protocol, Receive};
 use str0m::{Candidate, Event, IceConnectionState, Input, Output, Rtc};
 use tokio::net::UdpSocket;
 use tokio::sync::mpsc::UnboundedReceiver;
+
+use crate::turn::{self, Relay};
 
 /// An order of the page.
 pub struct Order {
@@ -39,17 +42,21 @@ impl Order {
 const REMOTE_CHANNELS: u64 = 1_000_000;
 /// How long STUN servers get to answer.
 const STUN_WAIT: Duration = Duration::from_millis(1500);
+/// How long a TURN server has to give a relay, through Tor if need be.
+const TURN_WAIT: Duration = Duration::from_secs(30);
 /// How long a connection may take once both descriptions are known.
 const CONNECT_WAIT: Duration = Duration::from_secs(30);
 
 /// Runs a connection until the page closes it or drops the sender of `orders`.
-pub async fn run(mut orders: UnboundedReceiver<Order>, emit: impl Fn(Value, Vec<u8>)) {
+///
+/// With a `proxy` nothing may leave past it, and UDP would: only the relay is
+/// used, as under `iceTransportPolicy: "relay"`. Without a relay such a
+/// connection fails instead of showing the device's address.
+pub async fn run(mut orders: UnboundedReceiver<Order>, proxy: Option<String>, emit: impl Fn(Value, Vec<u8>)) {
     let Some(first) = orders.recv().await else { return };
-    let servers: Vec<String> = first.command["iceServers"]
-        .as_array()
-        .map(|list| list.iter().filter_map(|v| v.as_str().map(str::to_owned)).collect())
-        .unwrap_or_default();
-    let mut peer = match Peer::new(&servers).await {
+    let servers: Vec<IceServer> = serde_json::from_value(first.command["iceServers"].clone()).unwrap_or_default();
+    let relay_only = proxy.is_some() || first.command["policy"] == "relay";
+    let mut peer = match Peer::new(&servers, relay_only, proxy.as_deref(), &emit).await {
         Ok(peer) => peer,
         Err(error) => {
             emit(json!({"ev": "failed", "message": error}), Vec::new());
@@ -59,6 +66,12 @@ pub async fn run(mut orders: UnboundedReceiver<Order>, emit: impl Fn(Value, Vec<
     let mut buffer = vec![0; 65536];
     loop {
         peer.flush(&emit);
+        // Renewed by sending, and ICE keeps sending.
+        for address in std::mem::take(&mut peer.unpermitted) {
+            if let Some(relay) = peer.relay.as_mut() {
+                relay.permit(address).await;
+            }
+        }
         let Some(timeout) = peer.drain(&emit).await else { break };
         tokio::select! {
             order = orders.recv() => match order {
@@ -69,7 +82,7 @@ pub async fn run(mut orders: UnboundedReceiver<Order>, emit: impl Fn(Value, Vec<
                 }
                 None => break,
             },
-            received = peer.socket.recv_from(&mut buffer) => {
+            received = receive(peer.socket.as_ref(), &mut buffer) => {
                 // An error here is an ICMP "unreachable" for a candidate that did not work.
                 if let Ok((length, source)) = received
                     && let Ok(packet) = Receive::new(Protocol::Udp, source, peer.local, &buffer[..length])
@@ -77,6 +90,17 @@ pub async fn run(mut orders: UnboundedReceiver<Order>, emit: impl Fn(Value, Vec<
                     peer.input(Input::Receive(Instant::now(), packet), &emit);
                 }
             }
+            message = relayed(peer.relay.as_mut()) => match message {
+                Some(message) => {
+                    if let Some(relay) = peer.relay.as_mut()
+                        && let Some((source, data)) = relay.datagram(&message)
+                        && let Ok(packet) = Receive::new(Protocol::Udp, source, relay.address, &data)
+                    {
+                        peer.input(Input::Receive(Instant::now(), packet), &emit);
+                    }
+                }
+                None => peer.relay = None,
+            },
             () = tokio::time::sleep_until(timeout.into()) => {
                 peer.input(Input::Timeout(Instant::now()), &emit);
                 if peer.too_late() {
@@ -89,6 +113,55 @@ pub async fn run(mut orders: UnboundedReceiver<Order>, emit: impl Fn(Value, Vec<
     peer.shut(&emit).await;
 }
 
+#[derive(serde::Deserialize, Default)]
+struct IceServer {
+    url: String,
+    #[serde(default)]
+    username: String,
+    #[serde(default)]
+    credential: String,
+}
+
+/// Waits forever without a socket or a relay, to sit in `select!`.
+async fn receive(socket: Option<&UdpSocket>, buffer: &mut [u8]) -> std::io::Result<(usize, SocketAddr)> {
+    match socket {
+        Some(socket) => socket.recv_from(buffer).await,
+        None => std::future::pending().await,
+    }
+}
+
+async fn relayed(relay: Option<&mut Relay>) -> Option<Vec<u8>> {
+    match relay {
+        Some(relay) => relay.receive().await,
+        None => std::future::pending().await,
+    }
+}
+
+/// The addresses of the candidates a description carries.
+fn addresses_in(sdp: &str) -> Vec<SocketAddr> {
+    sdp.lines()
+        .filter_map(|line| line.trim().strip_prefix("a="))
+        .filter(|line| line.starts_with("candidate:"))
+        .filter_map(|line| Candidate::from_sdp_string(line).ok())
+        .map(|candidate| candidate.addr())
+        .collect()
+}
+
+/// A relay from the first server that gives one.
+async fn allocate(servers: &[IceServer], proxy: Option<&str>, emit: &impl Fn(Value, Vec<u8>)) -> Option<Relay> {
+    for server in servers.iter().take(8) {
+        let Some((host, port)) = turn::server(&server.url) else { continue };
+        let asked = Relay::allocate(&host, port, &server.username, &server.credential, proxy);
+        let error = match tokio::time::timeout(TURN_WAIT, asked).await {
+            Ok(Ok(relay)) => return Some(relay),
+            Ok(Err(error)) => error,
+            Err(_) => "no answer".to_owned(),
+        };
+        emit(json!({"ev": "log", "message": format!("TURN {host}:{port}: {error}")}), Vec::new());
+    }
+    None
+}
+
 #[derive(Default)]
 struct Outbox {
     id: Option<ChannelId>,
@@ -97,7 +170,13 @@ struct Outbox {
 
 struct Peer {
     rtc: Rtc,
-    socket: UdpSocket,
+    /// None when only the relay may be used.
+    socket: Option<UdpSocket>,
+    relay: Option<Relay>,
+    /// Addresses of the other side the relay has yet to be told of.
+    unpermitted: Vec<SocketAddr>,
+    /// Whether packets last went through the relay.
+    through_relay: bool,
     /// The address of the host candidate.
     local: SocketAddr,
     /// What the other side sees, when a STUN server told.
@@ -217,24 +296,42 @@ fn config_of(command: &Value) -> ChannelConfig {
 }
 
 impl Peer {
-    async fn new(servers: &[String]) -> Result<Self, String> {
-        let socket = UdpSocket::bind("0.0.0.0:0").await.map_err(|e| e.to_string())?;
-        let port = socket.local_addr().map_err(|e| e.to_string())?.port();
-        let local = SocketAddr::new(local_ip().await, port);
-        let public = public_address(&socket, servers).await;
+    async fn new(
+        servers: &[IceServer],
+        relay_only: bool,
+        proxy: Option<&str>,
+        emit: &impl Fn(Value, Vec<u8>),
+    ) -> Result<Self, String> {
         let certificate = certificate().map_err(|e| e.to_string())?;
         let mut rtc = Rtc::builder()
             .set_crypto_provider(Arc::new(str0m_rust_crypto::default_provider()))
             .set_dtls_cert(certificate)
             .build(Instant::now());
         let mut candidates = Vec::new();
-        let host = Candidate::host(local, "udp").map_err(|e| e.to_string())?;
-        if let Some(added) = rtc.add_local_candidate(host) {
-            candidates.push(added.to_sdp_string());
+        let (mut socket, mut public) = (None, None);
+        let mut local = SocketAddr::new(Ipv4Addr::UNSPECIFIED.into(), 0);
+        if !relay_only {
+            let bound = UdpSocket::bind("0.0.0.0:0").await.map_err(|e| e.to_string())?;
+            let port = bound.local_addr().map_err(|e| e.to_string())?.port();
+            local = SocketAddr::new(local_ip().await, port);
+            let stun: Vec<String> = servers.iter().map(|s| s.url.clone()).collect();
+            public = public_address(&bound, &stun).await;
+            socket = Some(bound);
+            let host = Candidate::host(local, "udp").map_err(|e| e.to_string())?;
+            if let Some(added) = rtc.add_local_candidate(host) {
+                candidates.push(added.to_sdp_string());
+            }
+            if let Some(public) = public
+                && public != local
+                && let Ok(candidate) = Candidate::server_reflexive(public, local, "udp")
+                && let Some(added) = rtc.add_local_candidate(candidate)
+            {
+                candidates.push(added.to_sdp_string());
+            }
         }
-        if let Some(public) = public
-            && public != local
-            && let Ok(candidate) = Candidate::server_reflexive(public, local, "udp")
+        let relay = allocate(servers, proxy, emit).await;
+        if let Some(relay) = &relay
+            && let Ok(candidate) = Candidate::relayed(relay.address, relay.address, "udp")
             && let Some(added) = rtc.add_local_candidate(candidate)
         {
             candidates.push(added.to_sdp_string());
@@ -242,6 +339,9 @@ impl Peer {
         Ok(Self {
             rtc,
             socket,
+            relay,
+            through_relay: false,
+            unpermitted: Vec::new(),
             local,
             public,
             candidates,
@@ -257,6 +357,18 @@ impl Peer {
             sent: 0,
             received: 0,
         })
+    }
+
+    /// Sends a packet the way its source address says.
+    async fn transmit(&mut self, source: SocketAddr, destination: SocketAddr, data: &[u8]) {
+        self.through_relay = self.relay.as_ref().is_some_and(|r| r.address == source);
+        match (&mut self.relay, &self.socket) {
+            (Some(relay), _) if self.through_relay => relay.send(destination, data).await,
+            (_, Some(socket)) => {
+                let _ = socket.send_to(data, destination).await;
+            }
+            _ => {}
+        }
     }
 
     fn too_late(&self) -> bool {
@@ -310,6 +422,7 @@ impl Peer {
                 emit(self.description(&command["token"], "offer", &sdp), Vec::new());
             }
             "answer" => {
+                self.unpermitted.extend(addresses_in(command["sdp"].as_str().unwrap_or("")));
                 // Taking the other side's offer drops ours, if both offered.
                 self.pending = None;
                 let answer: Result<SdpAnswer, String> = SdpOffer::from_sdp_string(command["sdp"].as_str().unwrap_or(""))
@@ -329,6 +442,7 @@ impl Peer {
                 }
             }
             "accept" => {
+                self.unpermitted.extend(addresses_in(command["sdp"].as_str().unwrap_or("")));
                 let Some(pending) = self.pending.take() else {
                     fail("no offer is waiting for an answer".to_owned());
                     return true;
@@ -350,6 +464,7 @@ impl Peer {
             "candidate" => {
                 // Names ending in .local hide addresses; those are learnt from the packets.
                 if let Ok(candidate) = Candidate::from_sdp_string(command["candidate"].as_str().unwrap_or("")) {
+                    self.unpermitted.push(candidate.addr());
                     self.rtc.add_remote_candidate(candidate);
                 }
             }
@@ -410,7 +525,7 @@ impl Peer {
                 Ok(Output::Timeout(at)) => return Some(at),
                 Ok(Output::Transmit(packet)) => {
                     self.remote = Some(packet.destination);
-                    let _ = self.socket.send_to(&packet.contents, packet.destination).await;
+                    self.transmit(packet.source, packet.destination, &packet.contents).await;
                 }
                 Ok(Output::Event(event)) => self.event(event, emit),
                 Err(error) => {
@@ -443,9 +558,13 @@ impl Peer {
                     Some(_) if self.public.is_some() => "srflx",
                     _ => "host",
                 };
+                let (local, local_type) = match &self.relay {
+                    Some(relay) if self.through_relay => (relay.address.ip(), "relay"),
+                    _ => (self.local.ip(), kind(Some(self.local))),
+                };
                 emit(
                     json!({"ev": "connected",
-                           "local": self.local.ip().to_string(), "localType": kind(Some(self.local)),
+                           "local": local.to_string(), "localType": local_type,
                            "remote": self.remote.map(|a| a.ip().to_string()).unwrap_or_default()}),
                     Vec::new(),
                 );
@@ -506,12 +625,15 @@ impl Peer {
             for _ in 0..256 {
                 match self.rtc.poll_output() {
                     Ok(Output::Transmit(packet)) => {
-                        let _ = self.socket.send_to(&packet.contents, packet.destination).await;
+                        self.transmit(packet.source, packet.destination, &packet.contents).await;
                     }
                     Ok(Output::Event(_)) => {}
                     Ok(Output::Timeout(_)) | Err(_) => break,
                 }
             }
+        }
+        if let Some(relay) = &mut self.relay {
+            relay.release().await;
         }
         emit(json!({"ev": "shut"}), Vec::new());
     }
@@ -545,7 +667,7 @@ mod tests {
         fn start() -> (UnboundedSender<Order>, News) {
             let (orders, receiver) = unbounded_channel();
             let (sender, news) = unbounded_channel();
-            tokio::spawn(run(receiver, move |event, data| {
+            tokio::spawn(run(receiver, None, move |event, data| {
                 let _ = sender.send((event, data));
             }));
             (orders, news)

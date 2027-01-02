@@ -916,8 +916,9 @@
       this._stats = { local: "", remote: "", localType: "host", sent: 0, received: 0 };
       this.sctp = { maxMessageSize: 262144, state: "connecting" };
       peers.set(this._id, this);
-      const iceServers = [configuration.iceServers ?? []].flat().flatMap((s) => [s.urls ?? s.url ?? []].flat());
-      order(this, { op: "create", iceServers: iceServers.map(String) });
+      const iceServers = [configuration.iceServers ?? []].flat().flatMap((s) => [s.urls ?? s.url ?? []].flat()
+        .map((url) => ({ url: String(url), username: String(s.username ?? ""), credential: String(s.credential ?? "") })));
+      order(this, { op: "create", iceServers, policy: String(configuration.iceTransportPolicy ?? "all") });
     }
     getConfiguration() { return this._configuration; }
     setConfiguration(configuration) { this._configuration = configuration; }

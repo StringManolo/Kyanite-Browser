@@ -140,6 +140,13 @@ struct Page {
 /// Wakes the loop: a media file arrived or a player moved on.
 struct MediaNews;
 
+/// Text read from the clipboard, for the window that asked to paste.
+#[cfg(all(unix, not(target_os = "android")))]
+struct Pasted(winit_core::window::WindowId, String);
+
+/// A page may write to the clipboard only this soon after a click or a key.
+const ACTIVATION: std::time::Duration = std::time::Duration::from_secs(10);
+
 struct App {
     inner: BlitzApplication<VelloCpuWindowRenderer>,
     runtime: tokio::runtime::Runtime,
@@ -167,6 +174,10 @@ struct App {
     tabs: Tabs,
     pages: HashMap<u64, Page>,
     modifiers: ModifiersState,
+    /// `--app`: one page in a window of its own, without tabs, bar or history.
+    app_mode: bool,
+    /// The last click or key press.
+    used: Option<std::time::Instant>,
     drawn: bool,
     start: Option<String>,
     /// Shown in the toolbar until the next load.
@@ -267,10 +278,11 @@ impl App {
             (None, Some(text)) => Some(Notice::Text(text)),
             _ => None,
         };
-        let html = chrome::toolbar(&self.tabs, notice, self.lang());
+        let html = if self.app_mode { String::new() } else { chrome::toolbar(&self.tabs, notice, self.lang()) };
         let light = self.config.get("ui.theme") == "light";
         let active = self.tabs.active().map(|t| (t.id, t.title.clone()));
         let nodes: Vec<(u64, NodeId)> = self.pages.iter().map(|(id, p)| (*id, p.node)).collect();
+        let app_mode = self.app_mode;
         let Some(view) = self.view() else { return };
         view.set_theme_override(Some(if light { Theme::Light } else { Theme::Dark }));
         {
@@ -288,7 +300,8 @@ impl App {
             }
         }
         if let Some((_, title)) = active {
-            view.window.set_title(&format!("{title} - Kyanite Browser"));
+            let name = if app_mode { title } else { format!("{title} - Kyanite Browser") };
+            view.window.set_title(&name);
         }
         view.poll();
         view.request_redraw();
@@ -316,7 +329,9 @@ impl App {
             return;
         }
         if !private {
-            log::line(&format!("loading {}", request.url));
+            let mut shown = request.url.clone();
+            shown.set_fragment(None);
+            log::line(&format!("loading {shown}"));
         }
         let client = net.for_page(from.as_ref(), &mut request);
         kyanite_perf::event("nav", request.url.as_str(), "");
@@ -406,6 +421,10 @@ impl App {
 
     /// Adds what a tab shows to the history, unless it must not be.
     fn remember(&mut self, tab: u64) {
+        // The address of an app may carry a secret, such as the token of kyanite-onion.
+        if self.app_mode {
+            return;
+        }
         let keep = self.config.on("privacy.history");
         let Some(state) = self.tabs.get_mut(tab) else { return };
         if let Some(url) = state.url().cloned()
@@ -778,7 +797,7 @@ impl App {
             let (sender, receiver) = unbounded_channel();
             self.peers.insert(key, sender);
             let proxy = self.inner.proxy.clone();
-            self.runtime.spawn(rtc::run(receiver, move |news, data| {
+            self.runtime.spawn(rtc::run(receiver, self.config.proxy(), move |news, data| {
                 Self::send(&proxy, PeerNews { tab, seq, id, news: news.to_string(), data });
             }));
         }
@@ -825,6 +844,24 @@ impl App {
     }
 
     /// Does what scripts asked for and shows what they changed.
+    /// Puts the text into the focused field, of the toolbar or of the page.
+    #[cfg(all(unix, not(target_os = "android")))]
+    fn paste(&mut self, window: WindowId, text: String) {
+        use blitz_traits::events::{UiEvent, UiEventData};
+        let Some(view) = self.view() else { return };
+        view.doc.handle_ui_event(UiEvent::new(UiEventData::Paste(text), Default::default()));
+        view.window.request_redraw();
+        self.inner.proxy.send_event(BlitzShellEvent::Poll { window_id: window });
+    }
+
+    #[cfg(target_os = "android")]
+    fn paste(&mut self, text: String) {
+        use blitz_traits::events::{UiEvent, UiEventData};
+        let Some(view) = self.view() else { return };
+        view.doc.handle_ui_event(UiEvent::new(UiEventData::Paste(text), Default::default()));
+        view.window.request_redraw();
+    }
+
     fn after_scripts(&mut self) {
         let mut asked = Vec::new();
         let mut retitled = false;
@@ -870,6 +907,16 @@ impl App {
                     retitled = true;
                 }
                 Action::Go(n) => self.go(tab, n),
+                Action::Copy(text) => {
+                    let active = self.tabs.active().is_some_and(|t| t.id == tab);
+                    if active && self.used.is_some_and(|at| at.elapsed() < ACTIVATION) {
+                        if let Some(view) = self.view() {
+                            let _ = view.doc.inner().shell_provider.set_clipboard_text(text);
+                        }
+                    } else {
+                        log::line("[js warn] clipboard write ignored: no recent click or key in this tab");
+                    }
+                }
                 Action::Submit { url, body } => {
                     let Some(page) = self.pages.get(&tab) else { continue };
                     if !page.csp.allows(Kind::Form, &url) {
@@ -1497,6 +1544,12 @@ impl App {
         let ctrl = self.modifiers.control_key();
         let alt = self.modifiers.alt_key();
         match key {
+            // An app has one page: no tabs to open, and closing it closes the window.
+            Key::Character(c) if self.app_mode && ctrl && c.eq_ignore_ascii_case("w") => {
+                self.net.jar().save();
+                std::process::exit(0);
+            }
+            Key::Character(c) if self.app_mode && ctrl && ["n", "t", "h", "j"].iter().any(|k| c.eq_ignore_ascii_case(k)) => {}
             Key::Character(c) if ctrl && self.modifiers.shift_key() && c.eq_ignore_ascii_case("n") => {
                 self.new_private_tab();
                 self.refresh();
@@ -1605,6 +1658,11 @@ impl ApplicationHandler for App {
     }
 
     fn window_event(&mut self, event_loop: &dyn ActiveEventLoop, id: WindowId, event: WindowEvent) {
+        if matches!(&event, WindowEvent::KeyboardInput { event: key, .. } if key.state == ElementState::Pressed)
+            || matches!(event, WindowEvent::PointerButton { state: ElementState::Released, .. })
+        {
+            self.used = Some(std::time::Instant::now());
+        }
         match &event {
             // Leave at once. Tearing down the window, the runtime and the network
             // by hand can hang and leave a process behind; the system frees it all.
@@ -1656,6 +1714,11 @@ impl ApplicationHandler for App {
                         self.typed(typed.0);
                         continue;
                     }
+                    #[cfg(all(unix, not(target_os = "android")))]
+                    if let Some(Pasted(window, text)) = data.downcast_ref::<Pasted>() {
+                        self.paste(*window, text.clone());
+                        continue;
+                    }
                     if let Some(loaded) = data.downcast_ref::<Loaded>() {
                         self.finish(loaded);
                     } else if let Some(ready) = data.downcast_ref::<ScriptsReady>() {
@@ -1668,6 +1731,25 @@ impl ApplicationHandler for App {
                         self.respond(response);
                     }
                 }
+                #[cfg(all(unix, not(target_os = "android")))]
+                BlitzShellEvent::RequestClipboardText { window_id } if crate::clipboard::x11() => {
+                    let proxy = self.inner.proxy.clone();
+                    // Not on this thread: when the text is ours, this loop is who answers.
+                    std::thread::spawn(move || {
+                        if let Some(text) = crate::clipboard::read() {
+                            proxy.send_event(BlitzShellEvent::Embedder(Arc::new(Pasted(window_id, text))));
+                        }
+                    });
+                }
+                // winit has no clipboard on Android.
+                #[cfg(target_os = "android")]
+                BlitzShellEvent::RequestClipboardText { .. } => {
+                    if let Some(text) = crate::android::clipboard() {
+                        self.paste(text);
+                    }
+                }
+                #[cfg(target_os = "android")]
+                BlitzShellEvent::SetClipboardText { text } => crate::android::set_clipboard(&text),
                 other => self.inner.handle_blitz_shell_event(event_loop, other),
             }
         }
@@ -1709,7 +1791,7 @@ impl ApplicationHandler for App {
 }
 
 /// `start` is what was given on the command line, if anything.
-pub fn run(start: String) -> Result<(), Box<dyn std::error::Error>> {
+pub fn run(start: String, app_mode: bool) -> Result<(), Box<dyn std::error::Error>> {
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(2)
         .enable_all()
@@ -1769,6 +1851,8 @@ pub fn run(start: String) -> Result<(), Box<dyn std::error::Error>> {
         tabs: Tabs::default(),
         pages: HashMap::new(),
         modifiers: ModifiersState::default(),
+        used: None,
+        app_mode,
         drawn: false,
         start: Some(start),
         notice: None,

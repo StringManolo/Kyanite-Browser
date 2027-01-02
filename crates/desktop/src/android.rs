@@ -36,6 +36,24 @@ pub fn top_inset() -> i32 {
     java(|env, activity| env.call_method(activity, "topInset", "()I", &[])?.i()).unwrap_or(24)
 }
 
+pub fn clipboard() -> Option<String> {
+    java(|env, activity| {
+        let text = env.call_method(activity, "clipboard", "()Ljava/lang/String;", &[])?.l()?;
+        if text.is_null() {
+            return Ok(None);
+        }
+        Ok(Some(env.get_string(&text.into())?.into()))
+    })
+    .flatten()
+}
+
+pub fn set_clipboard(text: &str) {
+    java(|env, activity| {
+        let text = env.new_string(text)?;
+        env.call_method(activity, "setClipboard", "(Ljava/lang/String;)V", &[(&text).into()])?.v()
+    });
+}
+
 pub fn keyboard(show: bool) {
     java(|env, activity| {
         env.call_method(activity, "keyboard", "(Z)V", &[u8::from(show).into()]).map(JValueOwned::v)?
