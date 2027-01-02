@@ -9,92 +9,83 @@ Chromium and Firefox run on the Linux runner of the same architecture; for Windo
 
 | platform | site | before | now | change over 10% |
 |---|---|---|---|---|
-| android | example | 429 ms | 378 ms | -12% |
-| android | github | 4,162 ms | 3,017 ms | -28% |
-| android | duckduckgo | 1,473 ms | 1,196 ms | -19% |
-| android | kyanitechat | 1,534 ms | 2,345 ms | +53% |
-| android | w3schools-video | 4,940 ms | 3,249 ms | -34% |
-| android | css-plain | 199 ms | 146 ms | -27% |
-| android | css-box-shadow | 238 ms | 161 ms | -32% |
-| android | css-border-radius | 285 ms | 149 ms | -48% |
-| android | css-gradient | 177 ms | 138 ms | -22% |
-| android | css-opacity | 196 ms | 162 ms | -18% |
-| android | css-transform | 193 ms | 168 ms | -13% |
-| android | css-filter-blur | 184 ms | 143 ms | -22% |
-| android | css-position-sticky | 204 ms | 227 ms | +11% |
-| android | layout-block | 186 ms | 156 ms | -16% |
-| android | layout-inline-block | 208 ms | 182 ms | -13% |
-| android | layout-flex | 217 ms | 183 ms | -16% |
-| android | layout-grid | 224 ms | 162 ms | -28% |
-| android | layout-table | 271 ms | 169 ms | -38% |
-| android | js-loop | 371 ms | 291 ms | -22% |
-| android | js-strings | 208 ms | 156 ms | -25% |
-| android | js-regex | 249 ms | 182 ms | -27% |
-| android | js-json | 242 ms | 189 ms | -22% |
-| android | dom-create | 606 ms | 235 ms | -61% |
-| android | dom-query | 310 ms | 213 ms | -31% |
-| android | dom-style-reflow | 231 ms | 172 ms | -26% |
-| linux-arm64 | example | 88 ms | 58 ms | -35% |
-| linux-arm64 | github | 3,636 ms | 1,836 ms | -49% |
-| linux-arm64 | google | 1,336 ms | 1,079 ms | -19% |
-| linux-arm64 | kyanitechat | 1,553 ms | 236 ms | -85% |
-| linux-arm64 | w3schools-video | 4,969 ms | 4,303 ms | -13% |
-| linux-arm64 | youtube | 11,336 ms | 6,761 ms | -40% |
-| linux-arm64 | dom-create | 596 ms | 126 ms | -79% |
-| linux-arm64 | dom-query | 172 ms | 136 ms | -21% |
-| linux | example | 66 ms | 113 ms | +72% |
-| linux | github | 3,114 ms | 2,068 ms | -34% |
-| linux | duckduckgo | 1,123 ms | 991 ms | -12% |
-| linux | google | 1,422 ms | 1,030 ms | -28% |
-| linux | kyanitechat | 299 ms | 428 ms | +43% |
-| linux | w3schools-video | 5,501 ms | 4,695 ms | -15% |
-| linux | youtube | 9,817 ms | 6,056 ms | -38% |
-| linux | css-plain | 47 ms | 38 ms | -21% |
-| linux | css-box-shadow | 49 ms | 39 ms | -20% |
-| linux | css-border-radius | 48 ms | 38 ms | -20% |
-| linux | css-gradient | 48 ms | 38 ms | -20% |
-| linux | css-opacity | 48 ms | 38 ms | -20% |
-| linux | css-transform | 49 ms | 39 ms | -21% |
-| linux | css-filter-blur | 49 ms | 38 ms | -23% |
-| linux | css-text-shadow | 49 ms | 38 ms | -23% |
-| linux | css-position-sticky | 48 ms | 38 ms | -21% |
-| linux | layout-block | 48 ms | 38 ms | -22% |
-| linux | layout-inline-block | 48 ms | 38 ms | -22% |
-| linux | layout-flex | 54 ms | 42 ms | -21% |
-| linux | layout-grid | 60 ms | 47 ms | -22% |
-| linux | layout-table | 66 ms | 51 ms | -23% |
-| linux | css-selectors | 71 ms | 59 ms | -17% |
-| linux | js-loop | 393 ms | 305 ms | -23% |
-| linux | js-calls | 49 ms | 38 ms | -22% |
-| linux | js-array-sort | 123 ms | 91 ms | -26% |
-| linux | js-strings | 78 ms | 60 ms | -23% |
-| linux | js-regex | 157 ms | 119 ms | -24% |
-| linux | js-json | 142 ms | 110 ms | -23% |
-| linux | dom-create | 534 ms | 112 ms | -79% |
-| linux | dom-query | 199 ms | 122 ms | -39% |
-| linux | dom-style-reflow | 84 ms | 60 ms | -29% |
-| windows | example | 150 ms | 114 ms | -24% |
-| windows | github | 4,460 ms | 2,500 ms | -44% |
-| windows | duckduckgo | 1,454 ms | 944 ms | -35% |
-| windows | google | 1,198 ms | 1,460 ms | +22% |
-| windows | w3schools-video | 5,406 ms | 4,265 ms | -21% |
-| windows | css-plain | 51 ms | 147 ms | +189% |
-| windows | css-gradient | 50 ms | 44 ms | -11% |
-| windows | css-opacity | 52 ms | 44 ms | -15% |
-| windows | css-transform | 48 ms | 42 ms | -12% |
-| windows | css-position-sticky | 50 ms | 44 ms | -12% |
-| windows | layout-block | 50 ms | 44 ms | -11% |
-| windows | layout-flex | 58 ms | 50 ms | -14% |
-| windows | layout-grid | 66 ms | 58 ms | -12% |
-| windows | js-loop | 577 ms | 464 ms | -20% |
-| windows | js-calls | 55 ms | 47 ms | -15% |
-| windows | js-array-sort | 179 ms | 150 ms | -17% |
-| windows | js-strings | 92 ms | 78 ms | -15% |
-| windows | js-regex | 192 ms | 159 ms | -17% |
-| windows | js-json | 163 ms | 145 ms | -11% |
-| windows | dom-create | 595 ms | 184 ms | -69% |
-| windows | dom-query | 236 ms | 176 ms | -25% |
-| windows | dom-style-reflow | 96 ms | 79 ms | -18% |
+| android | example | 378 ms | 782 ms | +107% |
+| android | github | 3,017 ms | 4,626 ms | +53% |
+| android | duckduckgo | 1,196 ms | 1,811 ms | +51% |
+| android | w3schools-video | 3,249 ms | 5,726 ms | +76% |
+| android | css-plain | 146 ms | 232 ms | +59% |
+| android | css-box-shadow | 161 ms | 302 ms | +88% |
+| android | css-border-radius | 149 ms | 254 ms | +71% |
+| android | css-gradient | 138 ms | 256 ms | +86% |
+| android | css-opacity | 162 ms | 251 ms | +55% |
+| android | css-transform | 168 ms | 280 ms | +67% |
+| android | css-filter-blur | 143 ms | 289 ms | +102% |
+| android | css-text-shadow | 178 ms | 241 ms | +35% |
+| android | layout-block | 156 ms | 239 ms | +53% |
+| android | layout-inline-block | 182 ms | 350 ms | +93% |
+| android | layout-flex | 183 ms | 233 ms | +27% |
+| android | layout-grid | 162 ms | 253 ms | +56% |
+| android | layout-table | 169 ms | 351 ms | +108% |
+| android | css-selectors | 208 ms | 287 ms | +38% |
+| android | js-loop | 291 ms | 492 ms | +69% |
+| android | js-calls | 170 ms | 295 ms | +73% |
+| android | js-array-sort | 206 ms | 288 ms | +40% |
+| android | js-strings | 156 ms | 297 ms | +90% |
+| android | js-regex | 182 ms | 342 ms | +88% |
+| android | js-json | 189 ms | 353 ms | +86% |
+| android | dom-create | 235 ms | 416 ms | +77% |
+| android | dom-query | 213 ms | 353 ms | +66% |
+| android | dom-style-reflow | 172 ms | 346 ms | +102% |
+| linux-arm64 | example | 58 ms | 134 ms | +133% |
+| linux-arm64 | github | 1,836 ms | 2,858 ms | +56% |
+| linux-arm64 | duckduckgo | 749 ms | 977 ms | +31% |
+| linux-arm64 | google | 1,079 ms | 1,201 ms | +11% |
+| linux-arm64 | kyanitechat | 236 ms | 607 ms | +157% |
+| linux-arm64 | w3schools-video | 4,303 ms | 5,241 ms | +22% |
+| linux | example | 113 ms | 92 ms | -18% |
+| linux | duckduckgo | 991 ms | 1,160 ms | +17% |
+| linux | kyanitechat | 428 ms | 2,406 ms | +462% |
+| linux | css-plain | 38 ms | 42 ms | +13% |
+| linux | css-box-shadow | 39 ms | 45 ms | +13% |
+| linux | css-border-radius | 38 ms | 44 ms | +14% |
+| linux | css-gradient | 38 ms | 43 ms | +12% |
+| linux | css-opacity | 38 ms | 43 ms | +14% |
+| linux | css-transform | 39 ms | 43 ms | +10% |
+| linux | css-filter-blur | 38 ms | 42 ms | +12% |
+| linux | css-text-shadow | 38 ms | 43 ms | +13% |
+| linux | css-position-sticky | 38 ms | 43 ms | +13% |
+| linux | layout-grid | 47 ms | 53 ms | +12% |
+| linux | layout-table | 51 ms | 58 ms | +14% |
+| linux | dom-create | 112 ms | 129 ms | +16% |
+| windows | example | 114 ms | 100 ms | -12% |
+| windows | github | 2,500 ms | 1,452 ms | -42% |
+| windows | duckduckgo | 944 ms | 671 ms | -29% |
+| windows | google | 1,460 ms | 999 ms | -32% |
+| windows | kyanitechat | 547 ms | 239 ms | -56% |
+| windows | youtube | 9,986 ms | 5,744 ms | -42% |
+| windows | css-plain | 147 ms | 36 ms | -76% |
+| windows | css-box-shadow | 61 ms | 43 ms | -29% |
+| windows | css-border-radius | 44 ms | 35 ms | -20% |
+| windows | css-gradient | 44 ms | 34 ms | -23% |
+| windows | css-transform | 42 ms | 36 ms | -14% |
+| windows | css-filter-blur | 45 ms | 34 ms | -26% |
+| windows | css-text-shadow | 48 ms | 36 ms | -24% |
+| windows | css-position-sticky | 44 ms | 38 ms | -16% |
+| windows | layout-block | 44 ms | 37 ms | -16% |
+| windows | layout-inline-block | 49 ms | 41 ms | -15% |
+| windows | layout-flex | 50 ms | 43 ms | -14% |
+| windows | layout-grid | 58 ms | 49 ms | -15% |
+| windows | layout-table | 65 ms | 57 ms | -13% |
+| windows | css-selectors | 69 ms | 60 ms | -13% |
+| windows | js-loop | 464 ms | 391 ms | -16% |
+| windows | js-calls | 47 ms | 39 ms | -17% |
+| windows | js-array-sort | 150 ms | 125 ms | -17% |
+| windows | js-strings | 78 ms | 60 ms | -23% |
+| windows | js-regex | 159 ms | 120 ms | -25% |
+| windows | js-json | 145 ms | 116 ms | -20% |
+| windows | dom-create | 184 ms | 149 ms | -19% |
+| windows | dom-query | 176 ms | 140 ms | -21% |
+| windows | dom-style-reflow | 79 ms | 59 ms | -26% |
 
 
 ## android
@@ -103,14 +94,14 @@ Chromium and Firefox run on the Linux runner of the same architecture; for Windo
 
 | site | Kyanite first content | Kyanite complete | Chromium | Firefox | vs Chromium | vs Firefox | state |
 |---|---|---|---|---|---|---|---|
-| example | 344 ms | 378 ms | 91 ms | 90 ms | 315% slower than Chromium | 322% slower than Firefox | ok |
-| github | 869 ms | 3,017 ms | 858 ms | 1,174 ms | 252% slower than Chromium | 157% slower than Firefox | ok |
-| duckduckgo | 669 ms | 1,196 ms | 496 ms | 632 ms | 141% slower than Chromium | 89% slower than Firefox | ok |
-| google | 657 ms | 730 ms | 1,332 ms | 1,388 ms | 82% faster than Chromium | 90% faster than Firefox | ok |
-| stringmanolo | 789 ms | 4,654 ms | 3,435 ms | 3,464 ms | 35% slower than Chromium | 34% slower than Firefox | ok |
-| kyanitechat | 739 ms | 2,345 ms | 224 ms | 235 ms | 948% slower than Chromium | 896% slower than Firefox | ok |
-| w3schools-video | 881 ms | 3,249 ms | 44,628 ms | 45,105 ms | not comparable | not comparable | ok |
-| youtube | 2,646 ms | 5,672 ms | 2,436 ms | 4,333 ms | 133% slower than Chromium | 31% slower than Firefox | ok |
+| example | 730 ms | 782 ms | 93 ms | 87 ms | 740% slower than Chromium | 801% slower than Firefox | ok |
+| github | 1,071 ms | 4,626 ms | 1,148 ms | 1,264 ms | 303% slower than Chromium | 266% slower than Firefox | ok |
+| duckduckgo | 776 ms | 1,811 ms | 628 ms | 722 ms | 189% slower than Chromium | 151% slower than Firefox | ok |
+| google | 686 ms | 737 ms | 1,267 ms | 1,329 ms | 72% faster than Chromium | 80% faster than Firefox | ok |
+| stringmanolo | 781 ms | 4,561 ms | 3,328 ms | 3,399 ms | 37% slower than Chromium | 34% slower than Firefox | ok |
+| kyanitechat | 718 ms | 2,145 ms | 731 ms | 845 ms | 194% slower than Chromium | 154% slower than Firefox | ok |
+| w3schools-video | 822 ms | 5,726 ms | 45,130 ms | 45,093 ms | not comparable | not comparable | ok |
+| youtube | 1,802 ms | 5,245 ms | 2,434 ms | 4,318 ms | 116% slower than Chromium | 21% slower than Firefox | ok |
 
 ### CSS, layout, JavaScript and DOM tests
 
@@ -118,30 +109,30 @@ Script tests use the time the page itself measured; the rest use load time.
 
 | test (worst first) | Kyanite | Chromium | Firefox | vs Chromium | vs Firefox |
 |---|---|---|---|---|---|
-| css-position-sticky | 227 ms | 26 ms | 39 ms | 786% slower than Chromium | 478% slower than Firefox |
-| layout-flex | 183 ms | 23 ms | 37 ms | 712% slower than Chromium | 400% slower than Firefox |
-| layout-inline-block | 182 ms | 23 ms | 34 ms | 694% slower than Chromium | 432% slower than Firefox |
-| css-text-shadow | 178 ms | 23 ms | 39 ms | 663% slower than Chromium | 360% slower than Firefox |
-| layout-block | 156 ms | 21 ms | 38 ms | 645% slower than Chromium | 309% slower than Firefox |
-| layout-grid | 162 ms | 25 ms | 36 ms | 551% slower than Chromium | 346% slower than Firefox |
-| layout-table | 169 ms | 26 ms | 40 ms | 542% slower than Chromium | 319% slower than Firefox |
-| css-transform | 168 ms | 26 ms | 38 ms | 534% slower than Chromium | 342% slower than Firefox |
-| css-gradient | 138 ms | 22 ms | 37 ms | 531% slower than Chromium | 273% slower than Firefox |
-| css-opacity | 162 ms | 26 ms | 36 ms | 525% slower than Chromium | 356% slower than Firefox |
-| css-border-radius | 149 ms | 24 ms | 35 ms | 510% slower than Chromium | 325% slower than Firefox |
-| css-box-shadow | 161 ms | 27 ms | 38 ms | 486% slower than Chromium | 323% slower than Firefox |
-| css-filter-blur | 143 ms | 25 ms | 42 ms | 483% slower than Chromium | 238% slower than Firefox |
-| css-plain | 146 ms | 26 ms | 37 ms | 467% slower than Chromium | 295% slower than Firefox |
-| css-selectors | 208 ms | 37 ms | 40 ms | 462% slower than Chromium | 427% slower than Firefox |
-| dom-create | 27 ms | 6 ms | 6 ms | 366% slower than Chromium | 350% slower than Firefox |
-| js-regex | 46 ms | 10 ms | 11 ms | 355% slower than Chromium | 318% slower than Firefox |
-| dom-query | 54 ms | 15 ms | 12 ms | 270% slower than Chromium | 350% slower than Firefox |
-| js-calls | 4 ms | 1 ms | 3 ms | 186% slower than Chromium | 33% slower than Firefox |
-| js-json | 35 ms | 13 ms | 17 ms | 178% slower than Chromium | 106% slower than Firefox |
-| js-loop | 138 ms | 65 ms | 38 ms | 113% slower than Chromium | 263% slower than Firefox |
-| js-array-sort | 35 ms | 21 ms | 9 ms | 67% slower than Chromium | 289% slower than Firefox |
-| js-strings | 20 ms | 17 ms | 15 ms | 20% slower than Chromium | 33% slower than Firefox |
-| dom-style-reflow | 21 ms | 25 ms | 10 ms | 18% faster than Chromium | 110% slower than Firefox |
+| layout-inline-block | 350 ms | 27 ms | 37 ms | 1183% slower than Chromium | 839% slower than Firefox |
+| css-border-radius | 254 ms | 21 ms | 42 ms | 1092% slower than Chromium | 499% slower than Firefox |
+| layout-table | 351 ms | 30 ms | 47 ms | 1078% slower than Chromium | 645% slower than Firefox |
+| css-box-shadow | 302 ms | 32 ms | 40 ms | 856% slower than Chromium | 650% slower than Firefox |
+| layout-grid | 253 ms | 26 ms | 45 ms | 853% slower than Chromium | 466% slower than Firefox |
+| css-position-sticky | 231 ms | 24 ms | 40 ms | 842% slower than Chromium | 477% slower than Firefox |
+| css-opacity | 251 ms | 28 ms | 45 ms | 809% slower than Chromium | 454% slower than Firefox |
+| css-gradient | 256 ms | 28 ms | 39 ms | 805% slower than Chromium | 554% slower than Firefox |
+| css-filter-blur | 289 ms | 32 ms | 40 ms | 804% slower than Chromium | 624% slower than Firefox |
+| css-transform | 280 ms | 31 ms | 40 ms | 801% slower than Chromium | 606% slower than Firefox |
+| dom-create | 71 ms | 8 ms | 7 ms | 788% slower than Chromium | 914% slower than Firefox |
+| layout-block | 239 ms | 27 ms | 41 ms | 787% slower than Chromium | 482% slower than Firefox |
+| layout-flex | 233 ms | 28 ms | 37 ms | 731% slower than Chromium | 531% slower than Firefox |
+| css-selectors | 287 ms | 35 ms | 50 ms | 722% slower than Chromium | 476% slower than Firefox |
+| js-regex | 87 ms | 11 ms | 16 ms | 713% slower than Chromium | 444% slower than Firefox |
+| js-calls | 12 ms | 2 ms | 3 ms | 700% slower than Chromium | 300% slower than Firefox |
+| css-text-shadow | 241 ms | 31 ms | 41 ms | 677% slower than Chromium | 493% slower than Firefox |
+| css-plain | 232 ms | 37 ms | 46 ms | 525% slower than Chromium | 404% slower than Firefox |
+| dom-query | 87 ms | 16 ms | 12 ms | 447% slower than Chromium | 625% slower than Firefox |
+| js-json | 74 ms | 19 ms | 20 ms | 289% slower than Chromium | 270% slower than Firefox |
+| js-loop | 252 ms | 83 ms | 35 ms | 205% slower than Chromium | 620% slower than Firefox |
+| js-array-sort | 65 ms | 30 ms | 9 ms | 119% slower than Chromium | 622% slower than Firefox |
+| js-strings | 27 ms | 15 ms | 15 ms | 78% slower than Chromium | 80% slower than Firefox |
+| dom-style-reflow | 40 ms | 23 ms | 9 ms | 75% slower than Chromium | 344% slower than Firefox |
 
 ### Where Kyanite's time goes
 
@@ -149,69 +140,69 @@ Script tests use the time the page itself measured; the rest use load time.
 
 | step, all sites | total |
 |---|---|
-| net.headers | 68,743 ms |
-| frame | 20,367 ms |
-| js.turn | 12,980 ms |
-| net.body | 8,524 ms |
-| js.script | 5,461 ms |
-| layout | 400 ms |
-| style | 323 ms |
-| text | 291 ms |
-| parse | 189 ms |
-| construct | 74 ms |
-| media.decode.video | 48 ms |
+| net.headers | 62,146 ms |
+| frame | 26,208 ms |
+| js.turn | 12,825 ms |
+| js.script | 7,753 ms |
+| net.body | 6,912 ms |
+| layout | 547 ms |
+| text | 512 ms |
+| style | 471 ms |
+| parse | 421 ms |
+| construct | 165 ms |
+| media.decode.video | 90 ms |
 | media.decode.audio | 1 ms |
 
-<details><summary>example: 378 ms</summary>
+<details><summary>example: 782 ms</summary>
 
-2 requests, 2 KiB decoded, up to 1 at once; network busy 170 ms, summed 170 ms; protocols {'HTTP/2.0': 2}.
+2 requests, 2 KiB decoded, up to 1 at once; network busy 636 ms, summed 636 ms; protocols {'HTTP/2.0': 2}.
 
 | step | total | times |
 |---|---|---|
-| frame | 315 ms | 4 |
-| net.headers | 170 ms | 2 |
-| text | 12 ms | 8 |
-| parse | 4 ms | 1 |
-| style | 1 ms | 10 |
-| js.turn | 1 ms | 10 |
-| layout | 1 ms | 10 |
-| js.script | 0 ms | 1 |
-| construct | 0 ms | 10 |
+| net.headers | 636 ms | 2 |
+| frame | 626 ms | 5 |
+| parse | 51 ms | 1 |
+| construct | 20 ms | 11 |
+| text | 14 ms | 11 |
+| style | 2 ms | 11 |
+| js.turn | 2 ms | 7 |
+| js.script | 2 ms | 1 |
+| layout | 1 ms | 11 |
 | net.body | 0 ms | 2 |
 
 | slowest | took | started at | what |
 |---|---|---|---|
-| frame | 167 ms | 177 ms |  |
-| net.headers | 149 ms | 1 ms | https://example.com/ |
-| frame | 75 ms | 432 ms |  |
-| frame | 54 ms | 378 ms |  |
-| net.headers | 21 ms | 177 ms | https://example.com/s.js |
-| frame | 18 ms | 508 ms |  |
-| text | 11 ms | 378 ms |  |
-| parse | 4 ms | 172 ms | https://example.com/ |
-| text | 0 ms | 0 ms |  |
-| js.turn | 0 ms | 377 ms | https://example.com/ |
-| js.script | 0 ms | 377 ms | https://example.com/s.js |
-| style | 0 ms | -1 ms |  |
-| text | 0 ms | 177 ms |  |
-| style | 0 ms | 177 ms |  |
-| style | 0 ms | 378 ms |  |
+| net.headers | 623 ms | 0 ms | https://example.com/ |
+| frame | 370 ms | 265 ms |  |
+| frame | 81 ms | 782 ms |  |
+| frame | 78 ms | 863 ms |  |
+| frame | 55 ms | 942 ms |  |
+| parse | 51 ms | 635 ms | https://example.com/ |
+| frame | 41 ms | 688 ms |  |
+| construct | 17 ms | 2 ms |  |
+| net.headers | 13 ms | 688 ms | https://example.com/s.js |
+| text | 10 ms | 782 ms |  |
+| text | 4 ms | 19 ms |  |
+| construct | 3 ms | 689 ms |  |
+| js.script | 2 ms | 780 ms | https://example.com/s.js |
+| js.turn | 2 ms | 780 ms | https://example.com/ |
+| style | 1 ms | -1 ms |  |
 
 | DOM call (separate, slower run) | times | took |
 |---|---|---|
 | __setHtml | 2 | 0 ms |
 | __matches | 8 | 0 ms |
 | __query | 9 | 0 ms |
-| __root | 10 | 0 ms |
 | __insert | 9 | 0 ms |
+| __root | 10 | 0 ms |
 | __tag | 36 | 0 ms |
-| __create | 2 | 0 ms |
-| __connected | 9 | 0 ms |
-| __setAttr | 1 | 0 ms |
-| __kind | 15 | 0 ms |
 | __document | 1 | 0 ms |
+| __create | 2 | 0 ms |
 | __children | 5 | 0 ms |
+| __connected | 9 | 0 ms |
+| __kind | 15 | 0 ms |
 | __queryOne | 1 | 0 ms |
+| __setAttr | 1 | 0 ms |
 | __sibling | 6 | 0 ms |
 | __parent | 6 | 0 ms |
 | __child | 3 | 0 ms |
@@ -221,245 +212,245 @@ missing APIs the scripts mention: none
 
 </details>
 
-<details><summary>github: 3,017 ms</summary>
+<details><summary>github: 4,626 ms</summary>
 
-108 requests, 7,776 KiB decoded, up to 35 at once; network busy 1,879 ms, summed 8,485 ms; protocols {'HTTP/2.0': 108}.
+108 requests, 7,776 KiB decoded, up to 35 at once; network busy 2,649 ms, summed 13,719 ms; protocols {'HTTP/2.0': 108}.
 
 | step | total | times |
 |---|---|---|
-| net.headers | 7,538 ms | 108 |
-| js.turn | 1,364 ms | 129 |
-| frame | 1,076 ms | 40 |
-| net.body | 947 ms | 108 |
-| js.script | 774 ms | 6 |
-| style | 77 ms | 78 |
-| layout | 33 ms | 78 |
-| parse | 11 ms | 1 |
-| text | 8 ms | 47 |
-| construct | 7 ms | 78 |
+| net.headers | 12,324 ms | 108 |
+| frame | 2,214 ms | 47 |
+| js.turn | 1,480 ms | 146 |
+| net.body | 1,395 ms | 108 |
+| js.script | 779 ms | 6 |
+| style | 124 ms | 94 |
+| layout | 62 ms | 94 |
+| parse | 24 ms | 1 |
+| text | 15 ms | 87 |
+| construct | 12 ms | 94 |
 
 | slowest | took | started at | what |
 |---|---|---|---|
-| net.headers | 825 ms | 0 ms | https://github.com/stringmanolo/kyanite-browser |
-| js.turn | 536 ms | 1,375 ms | https://github.githubassets.com/assets/code-view-c85495ffab213afc.js |
-| js.script | 536 ms | 1,375 ms | https://github.githubassets.com/assets/code-view-c85495ffab213afc.js |
-| js.turn | 306 ms | 1,973 ms | timer |
-| js.turn | 228 ms | 1,137 ms | https://github.githubassets.com/assets/core-ecc944df721024a4.js |
-| js.script | 228 ms | 1,137 ms | https://github.githubassets.com/assets/core-ecc944df721024a4.js |
-| net.headers | 203 ms | 833 ms | https://github.githubassets.com/assets/38963.3fa46f47cc7b4aee.module.css |
-| net.headers | 200 ms | 833 ms | https://github.githubassets.com/assets/dark_high_contrast-a35cd2e5c78dec3e.css |
-| net.headers | 199 ms | 833 ms | https://github.githubassets.com/assets/app-runtime.ed000b05f7a16311.module.css |
-| net.headers | 199 ms | 833 ms | https://github.githubassets.com/assets/code-view.bba9de0cc81e71ba.module.css |
-| net.headers | 198 ms | 837 ms | https://github.githubassets.com/assets/81758.7390f6bcb74958e3.module.css |
-| net.headers | 196 ms | 840 ms | https://github.githubassets.com/assets/code-view-c85495ffab213afc.js |
-| net.headers | 196 ms | 840 ms | https://github.githubassets.com/assets/high-contrast-cookie-9da5ef4cac650208.js |
-| net.headers | 193 ms | 840 ms | https://github.githubassets.com/assets/codespaces-911eaded7305eb12.js |
-| net.headers | 191 ms | 840 ms | https://github.githubassets.com/assets/core-ecc944df721024a4.js |
+| net.headers | 955 ms | 0 ms | https://github.com/stringmanolo/kyanite-browser |
+| js.turn | 479 ms | 1,802 ms | https://github.githubassets.com/assets/code-view-c85495ffab213afc.js |
+| js.script | 479 ms | 1,802 ms | https://github.githubassets.com/assets/code-view-c85495ffab213afc.js |
+| net.headers | 445 ms | 4,181 ms | https://avatars.githubusercontent.com/u/56775178?s=64&v=4 |
+| net.headers | 346 ms | 995 ms | https://github.githubassets.com/assets/dark_high_contrast-a35cd2e5c78dec3e.css |
+| net.headers | 345 ms | 996 ms | https://github.githubassets.com/assets/code-639d4a8523d29a91.css |
+| net.headers | 338 ms | 996 ms | https://github.githubassets.com/assets/repository-54cf2be067d15251.css |
+| net.headers | 337 ms | 1,000 ms | https://github.githubassets.com/assets/code-view.bba9de0cc81e71ba.module.css |
+| net.headers | 330 ms | 995 ms | https://github.githubassets.com/assets/light-8a97673f00e497fa.css |
+| net.headers | 327 ms | 1,013 ms | https://github.githubassets.com/assets/code-menu-91342f3f84416186.js |
+| net.headers | 327 ms | 996 ms | https://github.githubassets.com/assets/app-runtime.ed000b05f7a16311.module.css |
+| net.headers | 325 ms | 1,002 ms | https://github.githubassets.com/assets/copilot-200a1ebea10c78ed.webp |
+| net.headers | 323 ms | 1,002 ms | https://github.githubassets.com/assets/34019.bd7879412e763660.module.css |
+| net.headers | 322 ms | 1,002 ms | https://github.githubassets.com/assets/copilot-dark-16171b0d3080e70f.webp |
+| net.headers | 321 ms | 1,002 ms | https://github.githubassets.com/assets/changelog-f3cfe2d3a6b4818b.webp |
 
 | DOM call (separate, slower run) | times | took |
 |---|---|---|
-| __query | 668 | 28 ms |
-| __matches | 8619 | 10 ms |
-| __parent | 26918 | 9 ms |
-| __rect | 71 | 6 ms |
-| __getAttr | 5641 | 4 ms |
-| __queryOne | 274 | 4 ms |
-| __tag | 5983 | 3 ms |
-| __root | 5154 | 2 ms |
+| __query | 461 | 57 ms |
+| __matches | 9299 | 19 ms |
+| __parent | 27488 | 16 ms |
+| __root | 17323 | 10 ms |
+| __rect | 91 | 9 ms |
+| __getAttr | 7230 | 8 ms |
+| __queryOne | 271 | 8 ms |
+| __tag | 8515 | 7 ms |
+| __setAttr | 2089 | 6 ms |
+| __insert | 784 | 3 ms |
+| __create | 740 | 3 ms |
+| __url | 264 | 3 ms |
+| __kind | 3023 | 2 ms |
+| __setHtml | 16 | 2 ms |
 | __computed | 6 | 2 ms |
-| __setAttr | 553 | 2 ms |
-| __url | 256 | 1 ms |
-| __namespace | 1503 | 1 ms |
+| __namespace | 949 | 1 ms |
 | __cookieSet | 3 | 1 ms |
-| __sibling | 1252 | 1 ms |
-| __kind | 2246 | 1 ms |
-| __child | 1166 | 1 ms |
-| __getText | 353 | 1 ms |
-| __insert | 202 | 1 ms |
-| __create | 199 | 0 ms |
-| __setText | 75 | 0 ms |
+| __connected | 1661 | 1 ms |
+| __clone | 23 | 1 ms |
+| __child | 693 | 1 ms |
 
 missing APIs the scripts mention: none
 
 </details>
 
-<details><summary>duckduckgo: 1,196 ms</summary>
+<details><summary>duckduckgo: 1,811 ms</summary>
 
-68 requests, 3,415 KiB decoded, up to 23 at once; network busy 794 ms, summed 2,580 ms; protocols {'HTTP/2.0': 68}.
+68 requests, 3,415 KiB decoded, up to 23 at once; network busy 1,138 ms, summed 3,945 ms; protocols {'HTTP/2.0': 68}.
 
 | step | total | times |
 |---|---|---|
-| net.headers | 2,386 ms | 68 |
-| frame | 1,041 ms | 33 |
-| js.turn | 550 ms | 138 |
-| net.body | 195 ms | 68 |
-| js.script | 70 ms | 32 |
-| style | 15 ms | 82 |
-| parse | 9 ms | 1 |
-| layout | 6 ms | 82 |
-| text | 3 ms | 56 |
-| construct | 2 ms | 81 |
+| net.headers | 3,075 ms | 68 |
+| frame | 2,463 ms | 43 |
+| js.turn | 1,152 ms | 170 |
+| net.body | 870 ms | 68 |
+| js.script | 107 ms | 32 |
+| style | 16 ms | 102 |
+| parse | 15 ms | 1 |
+| layout | 12 ms | 102 |
+| text | 6 ms | 69 |
+| construct | 4 ms | 102 |
 
 | slowest | took | started at | what |
 |---|---|---|---|
-| net.headers | 624 ms | 1 ms | https://duckduckgo.com/ |
-| js.turn | 200 ms | 1,000 ms | timer |
-| js.turn | 105 ms | 859 ms | timer |
-| net.headers | 72 ms | 640 ms | https://duckduckgo.com/static-pages/home-mobile/_next/static/chunks/42h0ija1y7jtr.js |
-| net.headers | 72 ms | 640 ms | https://duckduckgo.com/static-pages/home-mobile/_next/static/chunks/02_-1msjsdo9z.js |
-| net.headers | 72 ms | 640 ms | https://duckduckgo.com/static-pages/home-mobile/_next/static/chunks/3yonsp2t5ktex.js |
-| js.turn | 72 ms | 1,875 ms | timer |
-| net.headers | 72 ms | 641 ms | https://duckduckgo.com/static-pages/home-mobile/_next/static/chunks/turbopack-296gdn0ck-4uf.js |
-| net.headers | 72 ms | 641 ms | https://duckduckgo.com/static-pages/home-mobile/_next/static/chunks/3-ritli7rlsbp.js |
-| net.headers | 72 ms | 641 ms | https://duckduckgo.com/static-pages/home-mobile/_next/static/chunks/2-i8to-o60gg6.js |
-| net.headers | 72 ms | 641 ms | https://duckduckgo.com/static-pages/home-mobile/_next/static/O9ecqsH9VqjIIio6U6aIa/_ssgManifest.js |
-| net.headers | 71 ms | 641 ms | https://duckduckgo.com/static-pages/home-mobile/_next/static/O9ecqsH9VqjIIio6U6aIa/_buildManifest.js |
-| net.headers | 68 ms | 640 ms | https://duckduckgo.com/static-pages/home-mobile/_next/static/chunks/0l09rvjjdgm07.js |
-| net.headers | 68 ms | 640 ms | https://duckduckgo.com/static-pages/home-mobile/_next/static/chunks/28h2dpajtk4rx.js |
-| net.headers | 68 ms | 640 ms | https://duckduckgo.com/static-pages/home-mobile/_next/static/chunks/0lh15yqpou_nm.js |
+| net.headers | 677 ms | 11 ms | https://duckduckgo.com/ |
+| js.turn | 384 ms | 1,423 ms | timer |
+| js.turn | 326 ms | 1,032 ms | timer |
+| js.turn | 124 ms | 3,864 ms | timer |
+| net.body | 69 ms | 768 ms | https://duckduckgo.com/static-assets/font/DuckSansProduct-Bold.woff2 |
+| frame | 68 ms | 3,540 ms |  |
+| frame | 66 ms | 161 ms |  |
+| frame | 66 ms | 2,670 ms |  |
+| frame | 65 ms | 2,473 ms |  |
+| frame | 65 ms | 1,872 ms |  |
+| net.body | 64 ms | 768 ms | https://duckduckgo.com/static-assets/font/DuckSansProduct-Medium.woff2 |
+| frame | 63 ms | 227 ms |  |
+| frame | 62 ms | 3,055 ms |  |
+| frame | 62 ms | 3,801 ms |  |
+| frame | 61 ms | 2,988 ms |  |
 
 | DOM call (separate, slower run) | times | took |
 |---|---|---|
-| __runScript | 9 | 69 ms |
-| __query | 211 | 8 ms |
-| __computed | 39 | 8 ms |
-| __setAttr | 4616 | 7 ms |
-| __tag | 7926 | 4 ms |
-| __parent | 9032 | 3 ms |
-| __getAttr | 4505 | 3 ms |
-| __insert | 1866 | 2 ms |
-| __create | 1832 | 2 ms |
-| __root | 6002 | 2 ms |
-| __url | 701 | 2 ms |
-| __queryOne | 201 | 1 ms |
-| __matches | 185 | 1 ms |
-| __kind | 2480 | 1 ms |
-| __namespace | 1251 | 1 ms |
-| __connected | 1948 | 1 ms |
-| __outer | 318 | 0 ms |
-| __viewport | 116 | 0 ms |
+| __runScript | 9 | 259 ms |
+| __query | 243 | 18 ms |
+| __setAttr | 4616 | 10 ms |
+| __root | 6036 | 6 ms |
+| __create | 1832 | 6 ms |
+| __tag | 7929 | 6 ms |
+| __computed | 39 | 6 ms |
+| __parent | 9032 | 5 ms |
+| __insert | 1866 | 5 ms |
+| __getAttr | 4506 | 5 ms |
+| __url | 691 | 3 ms |
+| __matches | 217 | 3 ms |
+| __queryOne | 203 | 2 ms |
+| __kind | 2480 | 2 ms |
+| __namespace | 1255 | 2 ms |
+| __connected | 1949 | 1 ms |
+| __outer | 318 | 1 ms |
 | __text | 205 | 0 ms |
-| __child | 308 | 0 ms |
+| __getText | 73 | 0 ms |
+| __children | 224 | 0 ms |
 
 missing APIs the scripts mention: none
 
 </details>
 
-<details><summary>google: 730 ms</summary>
+<details><summary>google: 737 ms</summary>
 
-4 requests, 522 KiB decoded, up to 3 at once; network busy 712 ms, summed 753 ms; protocols {'HTTP/2.0': 4}.
+4 requests, 522 KiB decoded, up to 2 at once; network busy 681 ms, summed 688 ms; protocols {'HTTP/2.0': 4}.
 
 | step | total | times |
 |---|---|---|
-| frame | 4,198 ms | 194 |
-| net.headers | 713 ms | 4 |
-| js.turn | 165 ms | 979 |
-| net.body | 41 ms | 4 |
-| layout | 8 ms | 391 |
-| style | 7 ms | 391 |
-| parse | 4 ms | 1 |
-| construct | 2 ms | 391 |
-| text | 1 ms | 201 |
-| js.script | 1 ms | 3 |
+| frame | 4,250 ms | 126 |
+| net.headers | 668 ms | 4 |
+| js.turn | 157 ms | 375 |
+| net.body | 20 ms | 4 |
+| style | 8 ms | 255 |
+| parse | 7 ms | 1 |
+| layout | 6 ms | 255 |
+| construct | 2 ms | 255 |
+| js.script | 2 ms | 3 |
+| text | 2 ms | 167 |
 
 | slowest | took | started at | what |
 |---|---|---|---|
-| net.headers | 608 ms | 14 ms | https://www.google.com/ |
-| js.turn | 111 ms | 658 ms | timer |
-| frame | 43 ms | 123 ms |  |
-| frame | 41 ms | 81 ms |  |
-| net.body | 38 ms | 692 ms | https://www.google.com/xjs/_/js/k=xjs.mhp.en.x-7XP4w__2E.es5.O/am=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA |
-| frame | 36 ms | 3,548 ms |  |
-| frame | 36 ms | 2,488 ms |  |
-| net.headers | 36 ms | 628 ms | https://www.google.com/images/branding/searchlogo/1x/googlelogo_tablet_tier1_hp_color_183x64dp.png |
-| frame | 35 ms | 1,406 ms |  |
-| frame | 35 ms | 2,328 ms |  |
-| net.headers | 35 ms | 628 ms | https://www.google.com/xjs/_/ss/k=xjs.mhp.c_7UhkrkQeQ.L.F4.O/am=IAAAAAAAAAAAAgAAAAAAIAAAAAAAAAAAAAYAAAAAAAAAAA |
-| frame | 35 ms | 4,171 ms |  |
-| frame | 34 ms | 2,253 ms |  |
-| frame | 34 ms | 2,438 ms |  |
-| net.headers | 34 ms | 658 ms | https://www.google.com/xjs/_/js/k=xjs.mhp.en.x-7XP4w__2E.es5.O/am=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA |
+| net.headers | 623 ms | 4 ms | https://www.google.com/ |
+| js.turn | 115 ms | 687 ms | timer |
+| frame | 62 ms | 152 ms |  |
+| frame | 54 ms | 215 ms |  |
+| frame | 45 ms | 3,812 ms |  |
+| frame | 44 ms | 891 ms |  |
+| frame | 44 ms | 3,036 ms |  |
+| frame | 44 ms | 4,636 ms |  |
+| frame | 43 ms | 3,436 ms |  |
+| frame | 42 ms | 2,584 ms |  |
+| frame | 41 ms | 1,670 ms |  |
+| frame | 41 ms | 1,909 ms |  |
+| frame | 41 ms | 2,275 ms |  |
+| frame | 41 ms | 2,926 ms |  |
+| frame | 40 ms | 4,524 ms |  |
 
 | DOM call (separate, slower run) | times | took |
 |---|---|---|
-| __runScript | 1 | 123 ms |
-| __query | 4285 | 23 ms |
-| __matches | 4278 | 16 ms |
-| __root | 4298 | 10 ms |
-| __value | 858 | 4 ms |
-| __computed | 1 | 0 ms |
+| __runScript | 1 | 102 ms |
+| __query | 1686 | 20 ms |
+| __matches | 1679 | 16 ms |
+| __root | 1699 | 8 ms |
+| __value | 556 | 2 ms |
 | __insert | 11 | 0 ms |
+| __computed | 1 | 0 ms |
 | __rect | 1 | 0 ms |
-| __url | 21 | 0 ms |
-| __tag | 77 | 0 ms |
 | __getAttr | 73 | 0 ms |
-| __queryOne | 12 | 0 ms |
+| __url | 21 | 0 ms |
 | __setAttr | 24 | 0 ms |
+| __queryOne | 12 | 0 ms |
+| __tag | 77 | 0 ms |
 | __create | 13 | 0 ms |
 | __kind | 41 | 0 ms |
 | __storeSet | 7 | 0 ms |
 | __parent | 18 | 0 ms |
+| __document | 1 | 0 ms |
 | __connected | 13 | 0 ms |
 | __storeRemove | 4 | 0 ms |
-| __document | 1 | 0 ms |
 
 missing APIs the scripts mention: none
 
 </details>
 
-<details><summary>stringmanolo: 4,654 ms</summary>
+<details><summary>stringmanolo: 4,561 ms</summary>
 
-6 requests, 985 KiB decoded, up to 3 at once; network busy 1,647 ms, summed 1,898 ms; protocols {'HTTP/2.0': 6}.
+6 requests, 985 KiB decoded, up to 3 at once; network busy 1,484 ms, summed 1,672 ms; protocols {'HTTP/2.0': 6}.
 
 | step | total | times |
 |---|---|---|
-| net.headers | 1,802 ms | 6 |
-| js.turn | 762 ms | 31 |
-| frame | 349 ms | 15 |
-| net.body | 96 ms | 6 |
-| js.script | 27 ms | 2 |
-| parse | 3 ms | 1 |
-| style | 2 ms | 27 |
-| layout | 1 ms | 27 |
-| text | 1 ms | 19 |
-| construct | 0 ms | 26 |
+| net.headers | 1,629 ms | 6 |
+| js.turn | 768 ms | 31 |
+| frame | 594 ms | 15 |
+| js.script | 48 ms | 2 |
+| net.body | 43 ms | 6 |
+| parse | 6 ms | 1 |
+| style | 3 ms | 27 |
+| layout | 2 ms | 27 |
+| text | 2 ms | 23 |
+| construct | 1 ms | 27 |
 
 | slowest | took | started at | what |
 |---|---|---|---|
-| net.headers | 764 ms | 7 ms | https://stringmanolo.qzz.io/ |
-| js.turn | 712 ms | 3,984 ms | timer |
-| net.headers | 595 ms | 3,984 ms | https://www.googletagmanager.com/gtag/js?id=G-30E9FN6L5S |
-| net.headers | 150 ms | 775 ms | https://stringmanolo.qzz.io/assets/index-CtL5pFWs.js |
-| net.headers | 112 ms | 774 ms | https://stringmanolo.qzz.io/assets/index-BylFwVmX.css |
-| net.headers | 100 ms | 886 ms | https://stringmanolo.qzz.io/fonts/oxygen-700.woff2 |
-| net.headers | 82 ms | 886 ms | https://stringmanolo.qzz.io/fonts/oxygen-regular.woff2 |
-| net.body | 75 ms | 4,579 ms | https://www.googletagmanager.com/gtag/js?id=G-30E9FN6L5S |
-| frame | 47 ms | 86 ms |  |
-| frame | 44 ms | 133 ms |  |
-| frame | 30 ms | 1,002 ms |  |
-| js.turn | 27 ms | 954 ms | https://stringmanolo.qzz.io/assets/index-CtL5pFWs.js |
-| js.script | 27 ms | 954 ms | https://stringmanolo.qzz.io/assets/index-CtL5pFWs.js |
-| frame | 26 ms | 4,724 ms |  |
-| frame | 24 ms | 1,056 ms |  |
+| net.headers | 748 ms | 2 ms | https://stringmanolo.qzz.io/ |
+| js.turn | 670 ms | 3,968 ms | timer |
+| net.headers | 569 ms | 3,968 ms | https://www.googletagmanager.com/gtag/js?id=G-30E9FN6L5S |
+| net.headers | 92 ms | 758 ms | https://stringmanolo.qzz.io/assets/index-CtL5pFWs.js |
+| net.headers | 79 ms | 820 ms | https://stringmanolo.qzz.io/fonts/oxygen-700.woff2 |
+| net.headers | 78 ms | 820 ms | https://stringmanolo.qzz.io/fonts/oxygen-regular.woff2 |
+| frame | 69 ms | 137 ms |  |
+| frame | 66 ms | 206 ms |  |
+| net.headers | 63 ms | 757 ms | https://stringmanolo.qzz.io/assets/index-BylFwVmX.css |
+| frame | 52 ms | 1,001 ms |  |
+| js.script | 48 ms | 920 ms | https://stringmanolo.qzz.io/assets/index-CtL5pFWs.js |
+| js.turn | 48 ms | 920 ms | https://stringmanolo.qzz.io/assets/index-CtL5pFWs.js |
+| frame | 42 ms | 1,055 ms |  |
+| frame | 40 ms | 4,638 ms |  |
+| frame | 39 ms | 4,780 ms |  |
 
 | DOM call (separate, slower run) | times | took |
 |---|---|---|
-| __runScript | 1 | 653 ms |
-| __cookieSet | 5 | 2 ms |
-| __setAttr | 258 | 1 ms |
-| __getAttr | 529 | 0 ms |
-| __setText | 55 | 0 ms |
+| __runScript | 1 | 622 ms |
+| __cookieSet | 5 | 5 ms |
+| __setAttr | 258 | 2 ms |
+| __getAttr | 529 | 1 ms |
+| __url | 84 | 1 ms |
+| __matches | 50 | 1 ms |
+| __insert | 97 | 1 ms |
 | __query | 40 | 0 ms |
-| __tag | 400 | 0 ms |
-| __matches | 50 | 0 ms |
-| __url | 84 | 0 ms |
-| __insert | 97 | 0 ms |
+| __setText | 55 | 0 ms |
 | __root | 363 | 0 ms |
 | __create | 96 | 0 ms |
-| __queryOne | 23 | 0 ms |
+| __tag | 400 | 0 ms |
 | __parent | 261 | 0 ms |
-| __kind | 173 | 0 ms |
+| __queryOne | 23 | 0 ms |
 | __children | 110 | 0 ms |
+| __kind | 173 | 0 ms |
 | __cookieGet | 15 | 0 ms |
 | __connected | 103 | 0 ms |
 | __child | 52 | 0 ms |
@@ -469,189 +460,189 @@ missing APIs the scripts mention: none
 
 </details>
 
-<details><summary>kyanitechat: 2,345 ms</summary>
+<details><summary>kyanitechat: 2,145 ms</summary>
 
-18 requests, 1,234 KiB decoded, up to 3 at once; network busy 2,245 ms, summed 2,476 ms; protocols {'HTTP/2.0': 18}.
+18 requests, 1,234 KiB decoded, up to 3 at once; network busy 1,950 ms, summed 2,148 ms; protocols {'HTTP/2.0': 18}.
 
 | step | total | times |
 |---|---|---|
-| js.turn | 4,720 ms | 500 |
-| net.headers | 2,433 ms | 18 |
-| js.script | 1,458 ms | 4 |
-| frame | 300 ms | 10 |
+| net.headers | 2,105 ms | 18 |
+| js.turn | 1,368 ms | 491 |
+| js.script | 1,357 ms | 4 |
+| frame | 356 ms | 7 |
 | net.body | 43 ms | 18 |
-| parse | 6 ms | 1 |
-| style | 3 ms | 22 |
-| layout | 2 ms | 23 |
-| text | 1 ms | 16 |
-| construct | 1 ms | 23 |
+| parse | 12 ms | 1 |
+| text | 9 ms | 12 |
+| style | 4 ms | 13 |
+| layout | 2 ms | 13 |
+| construct | 1 ms | 13 |
 
 | slowest | took | started at | what |
 |---|---|---|---|
-| js.turn | 3,286 ms | 2,358 ms | __deliver |
-| js.script | 1,457 ms | 850 ms | https://stringmanolo.github.io/KyaniteChat/app.js |
-| js.turn | 1,388 ms | 850 ms | https://stringmanolo.github.io/KyaniteChat/app.js |
-| net.headers | 716 ms | 1 ms | https://stringmanolo.github.io/KyaniteChat |
-| net.headers | 182 ms | 1,978 ms | https://stringmanolo.github.io/KyaniteChat/modules/trystero-mqtt.js |
-| net.headers | 126 ms | 1,847 ms | https://stringmanolo.github.io/KyaniteChat/modules/trystero-nostr.js |
-| net.headers | 116 ms | 721 ms | https://stringmanolo.github.io/KyaniteChat/desktop.css |
-| net.headers | 114 ms | 1,733 ms | https://stringmanolo.github.io/KyaniteChat/modules/sas.js |
-| net.headers | 112 ms | 1,465 ms | https://stringmanolo.github.io/KyaniteChat/modules/onion-transport.js |
-| net.headers | 110 ms | 724 ms | https://stringmanolo.github.io/KyaniteChat/app.js |
-| net.headers | 110 ms | 1,353 ms | https://stringmanolo.github.io/KyaniteChat/presets.js |
-| net.headers | 109 ms | 1,241 ms | https://stringmanolo.github.io/KyaniteChat/modules/identity.js |
-| net.headers | 107 ms | 1,042 ms | https://stringmanolo.github.io/KyaniteChat/strings.js |
-| net.headers | 103 ms | 2,233 ms | https://stringmanolo.github.io/KyaniteChat/wallpaper.jpg |
-| net.headers | 100 ms | 942 ms | https://stringmanolo.github.io/KyaniteChat/modules/vault.js |
+| js.script | 1,355 ms | 789 ms | https://stringmanolo.github.io/KyaniteChat/app.js |
+| js.turn | 1,281 ms | 789 ms | https://stringmanolo.github.io/KyaniteChat/app.js |
+| net.headers | 657 ms | 2 ms | https://stringmanolo.github.io/KyaniteChat |
+| net.headers | 187 ms | 1,757 ms | https://stringmanolo.github.io/KyaniteChat/modules/trystero-mqtt.js |
+| net.headers | 133 ms | 1,619 ms | https://stringmanolo.github.io/KyaniteChat/modules/trystero-nostr.js |
+| net.headers | 118 ms | 796 ms | https://stringmanolo.github.io/KyaniteChat/modules/session.js |
+| net.headers | 107 ms | 1,266 ms | https://stringmanolo.github.io/KyaniteChat/presets.js |
+| net.headers | 105 ms | 1,156 ms | https://stringmanolo.github.io/KyaniteChat/modules/identity.js |
+| net.headers | 103 ms | 964 ms | https://stringmanolo.github.io/KyaniteChat/strings.js |
+| net.headers | 85 ms | 1,418 ms | https://stringmanolo.github.io/KyaniteChat/modules/trystero-torrent.js |
+| net.headers | 83 ms | 1,071 ms | https://stringmanolo.github.io/KyaniteChat/i18n.js |
+| net.headers | 82 ms | 670 ms | https://stringmanolo.github.io/KyaniteChat/desktop.css |
+| frame | 78 ms | 2,146 ms |  |
+| net.headers | 75 ms | 1,543 ms | https://stringmanolo.github.io/KyaniteChat/modules/sas.js |
+| net.headers | 74 ms | 2,069 ms | https://stringmanolo.github.io/KyaniteChat/modules/crypto.worker.js |
 
 | DOM call (separate, slower run) | times | took |
 |---|---|---|
-| __wasmCall | 421 | 6,863 ms |
-| __query | 22294 | 54 ms |
-| __getAttr | 40944 | 23 ms |
-| __matches | 2043 | 6 ms |
-| __getText | 10460 | 6 ms |
-| __root | 2882 | 3 ms |
-| __rect | 9 | 2 ms |
-| __computed | 1 | 2 ms |
-| __setHtml | 25 | 1 ms |
+| __wasmCall | 421 | 9,512 ms |
+| __query | 21216 | 100 ms |
+| __getAttr | 38984 | 43 ms |
+| __matches | 1945 | 17 ms |
+| __getText | 9970 | 11 ms |
+| __root | 2780 | 10 ms |
+| __rect | 8 | 4 ms |
+| __setText | 348 | 4 ms |
+| __computed | 1 | 4 ms |
+| __queryOne | 110 | 2 ms |
 | __wasmInstantiate | 7 | 1 ms |
-| __parent | 2208 | 1 ms |
+| __parent | 2198 | 1 ms |
+| __setHtml | 23 | 1 ms |
+| __children | 903 | 1 ms |
 | __wasmCompile | 3 | 1 ms |
-| __setText | 349 | 0 ms |
-| __queryOne | 113 | 0 ms |
-| __children | 911 | 0 ms |
-| __wasmSpan | 422 | 0 ms |
-| __crypto | 15 | 0 ms |
-| __tag | 867 | 0 ms |
-| __setAttr | 210 | 0 ms |
-| __kind | 745 | 0 ms |
+| __crypto | 15 | 1 ms |
+| __wasmSpan | 422 | 1 ms |
+| __setAttr | 210 | 1 ms |
+| __tag | 859 | 1 ms |
+| __clone | 2 | 0 ms |
 
 missing APIs the scripts mention: none
 
 </details>
 
-<details><summary>w3schools-video: 3,249 ms</summary>
+<details><summary>w3schools-video: 5,726 ms</summary>
 
-64 requests, 6,363 KiB decoded, up to 35 at once; network busy 2,828 ms, summed 5,918 ms; protocols {'HTTP/2.0': 64}.
+68 requests, 6,660 KiB decoded, up to 35 at once; network busy 3,878 ms, summed 10,199 ms; protocols {'HTTP/2.0': 68}.
 
 | step | total | times |
 |---|---|---|
-| net.headers | 5,384 ms | 64 |
-| frame | 4,799 ms | 209 |
-| js.turn | 2,306 ms | 317 |
-| js.script | 1,338 ms | 23 |
-| net.body | 534 ms | 64 |
-| style | 54 ms | 419 |
-| media.decode.video | 48 ms | 2 |
-| layout | 34 ms | 419 |
-| parse | 13 ms | 1 |
-| construct | 11 ms | 419 |
-| text | 4 ms | 218 |
+| net.headers | 9,832 ms | 68 |
+| frame | 5,146 ms | 131 |
+| js.turn | 4,020 ms | 412 |
+| js.script | 3,174 ms | 23 |
+| net.body | 368 ms | 68 |
+| media.decode.video | 90 ms | 2 |
+| style | 76 ms | 264 |
+| layout | 41 ms | 264 |
+| parse | 26 ms | 1 |
+| text | 26 ms | 233 |
+| construct | 13 ms | 264 |
 | media.decode.audio | 1 ms | 14 |
 
 | slowest | took | started at | what |
 |---|---|---|---|
-| js.turn | 990 ms | 1,203 ms | https://www.w3schools.com/html/html5_video.asp |
-| js.script | 990 ms | 1,203 ms | https://www.w3schools.com/html/html5_video.asp#inline-5 |
-| net.headers | 828 ms | 8 ms | https://www.w3schools.com/html/html5_video.asp |
-| net.headers | 621 ms | 1,203 ms | https://securepubads.g.doubleclick.net/tag/js/gpt.js |
-| js.turn | 609 ms | 2,648 ms | timer |
-| net.headers | 564 ms | 2,656 ms | https://sync.sparteo.com/crossfire.js |
-| js.turn | 224 ms | 2,395 ms | __loaded |
-| net.body | 175 ms | 1,954 ms | https://securepubads.g.doubleclick.net/pagead/managed/js/gpt/m202612100101/pubads_impl.js |
-| net.headers | 163 ms | 856 ms | https://www.w3schools.com/lib/w3css/w3css.v6.0.8.css |
-| js.script | 143 ms | 1,059 ms | https://static.fastcmp.com/fast-cmp-stub.js |
-| js.turn | 142 ms | 1,059 ms | https://www.w3schools.com/html/html5_video.asp |
-| net.headers | 129 ms | 866 ms | https://static.fastcmp.com/fast-cmp-stub.js |
-| net.headers | 115 ms | 934 ms | https://www.w3schools.com/lib/fonts/freckle-face-v9-latin-regular.woff2 |
-| net.headers | 115 ms | 860 ms | https://www.googletagmanager.com/ns.html?id=GTM-KTCFC3S |
-| net.headers | 114 ms | 936 ms | https://www.w3schools.com/lib/fonts/W3HomeSSans-400.woff2 |
+| js.turn | 2,722 ms | 1,304 ms | https://www.w3schools.com/html/html5_video.asp |
+| js.script | 2,722 ms | 1,304 ms | https://www.w3schools.com/html/html5_video.asp#inline-5 |
+| net.headers | 1,080 ms | 1,305 ms | https://www.flashb.id/universal/55f786fc-6e0e-5368-ade6-451e5d54251d.js |
+| net.headers | 865 ms | 2,617 ms | https://sync.sparteo.com/crossfire.js |
+| net.headers | 756 ms | 2 ms | https://www.w3schools.com/html/html5_video.asp |
+| net.headers | 535 ms | 3,489 ms | https://assets.sparteo.com/dependencies.js |
+| js.turn | 332 ms | 5,398 ms | response |
+| js.turn | 312 ms | 4,282 ms | __loaded |
+| net.headers | 266 ms | 777 ms | https://www.w3schools.com/lib/topnav/adventure-app/images/screen-map.png |
+| js.script | 193 ms | 1,108 ms | https://static.fastcmp.com/fast-cmp-stub.js |
+| js.turn | 193 ms | 1,108 ms | https://www.w3schools.com/html/html5_video.asp |
+| net.headers | 176 ms | 792 ms | https://www.w3schools.com/lib/uic_prov.v1.5.6.js |
+| frame | 157 ms | 909 ms |  |
+| net.headers | 152 ms | 792 ms | https://www.w3schools.com/lib/w3schools_features.js?update=20261201 |
+| net.headers | 152 ms | 792 ms | https://www.w3schools.com/adventure/pixel.js?v=20261217-1 |
 
 | DOM call (separate, slower run) | times | took |
 |---|---|---|
-| __runScript | 11 | 2,720 ms |
-| __query | 1409 | 306 ms |
-| __child | 107017 | 35 ms |
-| __parent | 115913 | 31 ms |
-| __sibling | 90465 | 31 ms |
-| __rect | 323 | 26 ms |
-| __tag | 51966 | 19 ms |
-| __namespace | 44950 | 19 ms |
-| __children | 4045 | 17 ms |
-| __utf8Decode | 5 | 11 ms |
-| __matches | 1321 | 10 ms |
-| __getAttr | 17242 | 10 ms |
-| __root | 14240 | 10 ms |
-| __queryOne | 344 | 9 ms |
-| __url | 2559 | 6 ms |
-| __setHtml | 220 | 4 ms |
-| __setAttr | 2587 | 3 ms |
-| __kind | 8381 | 2 ms |
-| __attrNames | 2982 | 2 ms |
-| __create | 1715 | 2 ms |
+| __runScript | 11 | 2,608 ms |
+| __query | 1012 | 230 ms |
+| __child | 107017 | 68 ms |
+| __sibling | 90465 | 58 ms |
+| __parent | 115913 | 56 ms |
+| __rect | 323 | 48 ms |
+| __namespace | 44950 | 34 ms |
+| __tag | 51966 | 32 ms |
+| __children | 4045 | 27 ms |
+| __utf8Decode | 5 | 25 ms |
+| __getAttr | 17242 | 19 ms |
+| __queryOne | 344 | 17 ms |
+| __matches | 924 | 12 ms |
+| __root | 13843 | 11 ms |
+| __url | 2559 | 10 ms |
+| __setHtml | 220 | 10 ms |
+| __setAttr | 2587 | 8 ms |
+| __attrNames | 2982 | 5 ms |
+| __kind | 8381 | 4 ms |
+| __create | 1715 | 4 ms |
 
 missing APIs the scripts mention: document.createElement('div').showPopover
 
 </details>
 
-<details><summary>youtube: 5,672 ms</summary>
+<details><summary>youtube: 5,245 ms</summary>
 
-157 requests, 13,031 KiB decoded, up to 116 at once; network busy 5,110 ms, summed 54,605 ms; protocols {'HTTP/2.0': 157}.
+159 requests, 13,009 KiB decoded, up to 101 at once; network busy 3,797 ms, summed 34,885 ms; protocols {'HTTP/2.0': 159}.
 
 | step | total | times |
 |---|---|---|
-| net.headers | 47,991 ms | 157 |
-| net.body | 6,614 ms | 157 |
-| frame | 4,689 ms | 174 |
-| js.turn | 2,714 ms | 584 |
-| js.script | 1,403 ms | 28 |
-| style | 94 ms | 604 |
-| layout | 65 ms | 609 |
-| text | 25 ms | 232 |
-| construct | 21 ms | 609 |
-| parse | 6 ms | 1 |
+| net.headers | 30,814 ms | 159 |
+| frame | 5,214 ms | 110 |
+| net.body | 4,071 ms | 159 |
+| js.turn | 3,132 ms | 416 |
+| js.script | 1,552 ms | 28 |
+| style | 122 ms | 429 |
+| layout | 63 ms | 429 |
+| construct | 24 ms | 429 |
+| parse | 16 ms | 1 |
+| text | 10 ms | 339 |
 
 | slowest | took | started at | what |
 |---|---|---|---|
-| net.headers | 1,936 ms | 1 ms | https://youtube.com/watch?v=Q340lUPsjqk |
-| js.script | 1,073 ms | 3,126 ms | https://m.youtube.com/s/_/ytmweb/_/js/k=ytmweb.c3_base.en_US.8Y8pSGmIg28.2021.O/am=AAAAAAAAAwQACMD-AQ/d=1/excm |
-| js.turn | 1,062 ms | 3,137 ms | https://m.youtube.com/watch?v=Q340lUPsjqk |
-| net.body | 687 ms | 1,937 ms | https://m.youtube.com/watch?v=Q340lUPsjqk |
-| js.turn | 592 ms | 4,270 ms | timer |
-| net.headers | 589 ms | 4,272 ms | https://static.doubleclick.net/instream/ad_status.js |
-| net.headers | 552 ms | 3,624 ms | https://www.google.com/js/th/nKLRcHtW_TigpJtdLQ2WeF90rKv1zjHUtN6f6v7nnck.js |
-| net.headers | 470 ms | 2,974 ms | https://fonts.gstatic.com/s/googlesans/v62/4UaRrENHsxJlGDuGo1OIlJfC6l_24rlCK1Yo_Iq2pQCIhM907-0x.woff2 |
-| net.headers | 469 ms | 2,973 ms | https://fonts.gstatic.com/s/googlesans/v62/4UaRrENHsxJlGDuGo1OIlJfC6l_24rlCK1Yo_Iq2sgCIhM907-0x.woff2 |
-| net.headers | 469 ms | 2,974 ms | https://fonts.gstatic.com/s/googlesans/v62/4UaRrENHsxJlGDuGo1OIlJfC6l_24rlCK1Yo_Iq2vQCIhM907-0x.woff2 |
-| net.headers | 469 ms | 2,973 ms | https://fonts.gstatic.com/s/googlesans/v62/4UaRrENHsxJlGDuGo1OIlJfC6l_24rlCK1Yo_Iq2kQCIhM907-0x.woff2 |
-| net.headers | 468 ms | 2,974 ms | https://fonts.gstatic.com/s/googlesans/v62/4UaRrENHsxJlGDuGo1OIlJfC6l_24rlCK1Yo_Iq2swCIhM907-0x.woff2 |
-| net.headers | 467 ms | 2,973 ms | https://fonts.gstatic.com/s/googlesans/v62/4UaRrENHsxJlGDuGo1OIlJfC6l_24rlCK1Yo_Iq2sgCIhM907-0x.woff2 |
-| net.headers | 465 ms | 2,973 ms | https://fonts.gstatic.com/s/googlesans/v62/4UaRrENHsxJlGDuGo1OIlJfC6l_24rlCK1Yo_Iq2oQCIhM907-0x.woff2 |
-| net.headers | 451 ms | 2,964 ms | https://fonts.gstatic.com/s/roboto/v51/KFO7CnqEu92Fr1ME7kSn66aGLdTylUAMa3yUBHMdazQ.woff2 |
+| net.headers | 1,189 ms | 0 ms | https://youtube.com/watch?v=Q340lUPsjqk |
+| js.script | 978 ms | 2,399 ms | https://m.youtube.com/s/_/ytmweb/_/js/k=ytmweb.c3_base.en_US.8Y8pSGmIg28.2021.O/am=AAAAAAAAAwQACMD-AQ/d=1/excm |
+| js.turn | 957 ms | 2,420 ms | https://m.youtube.com/watch?v=Q340lUPsjqk |
+| js.turn | 560 ms | 3,476 ms | timer |
+| net.headers | 548 ms | 3,488 ms | https://static.doubleclick.net/instream/ad_status.js |
+| net.headers | 520 ms | 2,839 ms | https://www.google.com/js/th/iLfiYfjkdIQdGp_7TtfRuXwQcJWq2o3zpYxxhlDeC6w.js |
+| net.body | 491 ms | 1,190 ms | https://m.youtube.com/watch?v=Q340lUPsjqk |
+| net.headers | 365 ms | 2,299 ms | https://fonts.gstatic.com/s/googlesans/v62/4UaRrENHsxJlGDuGo1OIlJfC6l_24rlCK1Yo_Iq2tQCIhM907-0x.woff2 |
+| net.headers | 358 ms | 2,299 ms | https://fonts.gstatic.com/s/googlesans/v62/4UaRrENHsxJlGDuGo1OIlJfC6l_24rlCK1Yo_Iq2vACIhM907-0x.woff2 |
+| net.headers | 358 ms | 2,306 ms | https://fonts.gstatic.com/s/googlesans/v62/4UaRrENHsxJlGDuGo1OIlJfC6l_24rlCK1Yo_Iq2tQCIhM907-0x.woff2 |
+| net.headers | 357 ms | 2,302 ms | https://fonts.gstatic.com/s/googlesans/v62/4UaRrENHsxJlGDuGo1OIlJfC6l_24rlCK1Yo_Iq2tQCIhM907-0x.woff2 |
+| net.headers | 356 ms | 2,302 ms | https://fonts.gstatic.com/s/googlesans/v62/4UaRrENHsxJlGDuGo1OIlJfC6l_24rlCK1Yo_Iq2vACIhM907-0x.woff2 |
+| net.headers | 354 ms | 2,306 ms | https://fonts.gstatic.com/s/googlesans/v62/4UaRrENHsxJlGDuGo1OIlJfC6l_24rlCK1Yo_Iq2vACIhM907-0x.woff2 |
+| js.turn | 288 ms | 4,113 ms | timer |
+| js.turn | 282 ms | 2,100 ms | https://m.youtube.com/watch?v=Q340lUPsjqk |
 
 | DOM call (separate, slower run) | times | took |
 |---|---|---|
-| __runScript | 10 | 1,396 ms |
-| __query | 1923 | 57 ms |
-| __rect | 396 | 26 ms |
-| __matches | 1827 | 9 ms |
-| __insert | 1313 | 7 ms |
-| __setAttr | 2000 | 6 ms |
-| __root | 2179 | 6 ms |
-| __tag | 8931 | 4 ms |
-| __getAttr | 4592 | 3 ms |
-| __namespace | 4531 | 2 ms |
-| __create | 1049 | 2 ms |
-| __setHtml | 37 | 1 ms |
-| __computed | 219 | 1 ms |
-| __queryOne | 159 | 1 ms |
+| __runScript | 10 | 1,240 ms |
+| __query | 1179 | 43 ms |
+| __rect | 400 | 33 ms |
+| __setAttr | 2014 | 12 ms |
+| __insert | 1331 | 11 ms |
+| __create | 1064 | 10 ms |
+| __matches | 1083 | 10 ms |
+| __tag | 9067 | 7 ms |
+| __getAttr | 4630 | 6 ms |
+| __root | 1444 | 5 ms |
+| __kind | 1640 | 4 ms |
+| __namespace | 4601 | 4 ms |
+| __setHtml | 37 | 2 ms |
+| __computed | 231 | 2 ms |
+| __connected | 2151 | 2 ms |
+| __parent | 2201 | 2 ms |
+| __url | 87 | 2 ms |
+| __queryOne | 159 | 2 ms |
 | __cookieSet | 3 | 1 ms |
-| __connected | 2106 | 1 ms |
-| __parent | 2133 | 1 ms |
-| __url | 85 | 1 ms |
-| __kind | 1621 | 1 ms |
-| __removeAttr | 686 | 0 ms |
+| __removeAttr | 686 | 1 ms |
 
 missing APIs the scripts mention: globalThis.EventSource, globalThis.WebGLRenderingContext, globalThis.caches, navigator.mediaCapabilities, navigator.mediaSession, navigator.serviceWorker
 
@@ -671,7 +662,7 @@ Without debug, video is judged by whether the screen changes, which an advert or
 
 | site | errors | distinct | in Chromium | in Firefox |
 |---|---|---|---|---|
-| w3schools-video | 1 | 1 | 708 | 240 |
+| w3schools-video | 1 | 1 | 1737 | 275 |
 
 <details><summary>w3schools-video</summary>
 
@@ -686,14 +677,14 @@ Without debug, video is judged by whether the screen changes, which an advert or
 
 | site | Kyanite first content | Kyanite complete | Chromium | Firefox | vs Chromium | vs Firefox | state |
 |---|---|---|---|---|---|---|---|
-| example | 81 ms | 113 ms | 91 ms | 90 ms | 24% slower than Chromium | 26% slower than Firefox | ok |
-| github | 199 ms | 2,068 ms | 858 ms | 1,174 ms | 141% slower than Chromium | 76% slower than Firefox | ok |
-| duckduckgo | 242 ms | 991 ms | 496 ms | 632 ms | 100% slower than Chromium | 57% slower than Firefox | ok |
-| google | 151 ms | 1,030 ms | 1,332 ms | 1,388 ms | 29% faster than Chromium | 35% faster than Firefox | ok |
-| stringmanolo | 83 ms | 3,347 ms | 3,435 ms | 3,464 ms | 3% faster than Chromium | 3% faster than Firefox | ok |
-| kyanitechat | 71 ms | 428 ms | 224 ms | 235 ms | 91% slower than Chromium | 82% slower than Firefox | ok |
-| w3schools-video | 304 ms | 4,695 ms | 44,628 ms | 45,105 ms | not comparable | not comparable | ok |
-| youtube | 750 ms | 6,056 ms | 2,436 ms | 4,333 ms | 149% slower than Chromium | 40% slower than Firefox | ok |
+| example | 60 ms | 92 ms | 93 ms | 87 ms | 1% faster than Chromium | 7% slower than Firefox | ok |
+| github | 617 ms | 1,992 ms | 1,148 ms | 1,264 ms | 73% slower than Chromium | 58% slower than Firefox | ok |
+| duckduckgo | 268 ms | 1,160 ms | 628 ms | 722 ms | 85% slower than Chromium | 61% slower than Firefox | CRASH |
+| google | 119 ms | 948 ms | 1,267 ms | 1,329 ms | 34% faster than Chromium | 40% faster than Firefox | ok |
+| stringmanolo | 98 ms | 3,254 ms | 3,328 ms | 3,399 ms | 2% faster than Chromium | 4% faster than Firefox | ok |
+| kyanitechat | 250 ms | 2,406 ms | 731 ms | 845 ms | 229% slower than Chromium | 185% slower than Firefox | ok |
+| w3schools-video | 187 ms | 4,816 ms | 45,130 ms | 45,093 ms | not comparable | not comparable | ok |
+| youtube | 737 ms | 6,251 ms | 2,434 ms | 4,318 ms | 157% slower than Chromium | 45% slower than Firefox | ok |
 
 ### CSS, layout, JavaScript and DOM tests
 
@@ -701,30 +692,30 @@ Script tests use the time the page itself measured; the rest use load time.
 
 | test (worst first) | Kyanite | Chromium | Firefox | vs Chromium | vs Firefox |
 |---|---|---|---|---|---|
-| js-regex | 86 ms | 10 ms | 11 ms | 751% slower than Chromium | 682% slower than Firefox |
-| dom-create | 36 ms | 6 ms | 6 ms | 521% slower than Chromium | 500% slower than Firefox |
-| js-json | 75 ms | 13 ms | 17 ms | 495% slower than Chromium | 341% slower than Firefox |
-| dom-query | 73 ms | 15 ms | 12 ms | 400% slower than Chromium | 508% slower than Firefox |
-| js-calls | 6 ms | 1 ms | 3 ms | 329% slower than Chromium | 100% slower than Firefox |
-| js-loop | 271 ms | 65 ms | 38 ms | 318% slower than Chromium | 613% slower than Firefox |
-| js-array-sort | 59 ms | 21 ms | 9 ms | 182% slower than Chromium | 556% slower than Firefox |
-| layout-table | 51 ms | 26 ms | 40 ms | 94% slower than Chromium | 26% slower than Firefox |
-| layout-grid | 47 ms | 25 ms | 36 ms | 89% slower than Chromium | 30% slower than Firefox |
-| layout-flex | 42 ms | 23 ms | 37 ms | 87% slower than Chromium | 15% slower than Firefox |
-| layout-block | 38 ms | 21 ms | 38 ms | 80% slower than Chromium | 1% faster than Firefox |
-| css-gradient | 38 ms | 22 ms | 37 ms | 74% slower than Chromium | 3% slower than Firefox |
-| layout-inline-block | 38 ms | 23 ms | 34 ms | 66% slower than Chromium | 11% slower than Firefox |
-| css-text-shadow | 38 ms | 23 ms | 39 ms | 62% slower than Chromium | 2% faster than Firefox |
-| js-strings | 27 ms | 17 ms | 15 ms | 62% slower than Chromium | 80% slower than Firefox |
-| css-selectors | 59 ms | 37 ms | 40 ms | 58% slower than Chromium | 48% slower than Firefox |
-| css-border-radius | 38 ms | 24 ms | 35 ms | 57% slower than Chromium | 9% slower than Firefox |
-| css-filter-blur | 38 ms | 25 ms | 42 ms | 54% slower than Chromium | 12% faster than Firefox |
-| css-position-sticky | 38 ms | 26 ms | 39 ms | 48% slower than Chromium | 3% faster than Firefox |
-| css-opacity | 38 ms | 26 ms | 36 ms | 47% slower than Chromium | 7% slower than Firefox |
-| css-plain | 38 ms | 26 ms | 37 ms | 46% slower than Chromium | 2% slower than Firefox |
-| css-transform | 39 ms | 26 ms | 38 ms | 46% slower than Chromium | 2% slower than Firefox |
-| css-box-shadow | 39 ms | 27 ms | 38 ms | 43% slower than Chromium | 3% slower than Firefox |
-| dom-style-reflow | 26 ms | 25 ms | 10 ms | 5% slower than Chromium | 160% slower than Firefox |
+| js-regex | 80 ms | 11 ms | 16 ms | 648% slower than Chromium | 400% slower than Firefox |
+| dom-create | 43 ms | 8 ms | 7 ms | 438% slower than Chromium | 514% slower than Firefox |
+| dom-query | 73 ms | 16 ms | 12 ms | 359% slower than Chromium | 508% slower than Firefox |
+| js-calls | 6 ms | 2 ms | 3 ms | 300% slower than Chromium | 100% slower than Firefox |
+| js-json | 75 ms | 19 ms | 20 ms | 295% slower than Chromium | 275% slower than Firefox |
+| js-loop | 256 ms | 83 ms | 35 ms | 210% slower than Chromium | 631% slower than Firefox |
+| js-array-sort | 63 ms | 30 ms | 9 ms | 112% slower than Chromium | 600% slower than Firefox |
+| css-border-radius | 44 ms | 21 ms | 42 ms | 104% slower than Chromium | 3% slower than Firefox |
+| layout-grid | 53 ms | 26 ms | 45 ms | 99% slower than Chromium | 18% slower than Firefox |
+| layout-table | 58 ms | 30 ms | 47 ms | 95% slower than Chromium | 24% slower than Firefox |
+| css-position-sticky | 43 ms | 24 ms | 40 ms | 75% slower than Chromium | 7% slower than Firefox |
+| css-selectors | 60 ms | 35 ms | 50 ms | 72% slower than Chromium | 20% slower than Firefox |
+| js-strings | 26 ms | 15 ms | 15 ms | 71% slower than Chromium | 73% slower than Firefox |
+| layout-flex | 45 ms | 28 ms | 37 ms | 60% slower than Chromium | 22% slower than Firefox |
+| css-opacity | 43 ms | 28 ms | 45 ms | 57% slower than Chromium | 4% faster than Firefox |
+| layout-block | 41 ms | 27 ms | 41 ms | 54% slower than Chromium | 1% slower than Firefox |
+| layout-inline-block | 41 ms | 27 ms | 37 ms | 52% slower than Chromium | 11% slower than Firefox |
+| css-gradient | 43 ms | 28 ms | 39 ms | 51% slower than Chromium | 9% slower than Firefox |
+| css-box-shadow | 45 ms | 32 ms | 40 ms | 41% slower than Chromium | 11% slower than Firefox |
+| css-text-shadow | 43 ms | 31 ms | 41 ms | 39% slower than Chromium | 6% slower than Firefox |
+| css-transform | 43 ms | 31 ms | 40 ms | 37% slower than Chromium | 7% slower than Firefox |
+| dom-style-reflow | 31 ms | 23 ms | 9 ms | 35% slower than Chromium | 244% slower than Firefox |
+| css-filter-blur | 42 ms | 32 ms | 40 ms | 32% slower than Chromium | 6% slower than Firefox |
+| css-plain | 42 ms | 37 ms | 46 ms | 14% slower than Chromium | 9% faster than Firefox |
 
 ### Where Kyanite's time goes
 
@@ -732,31 +723,31 @@ Script tests use the time the page itself measured; the rest use load time.
 
 | step, all sites | total |
 |---|---|
-| js.turn | 18,773 ms |
-| net.headers | 17,681 ms |
-| frame | 10,535 ms |
-| js.script | 4,949 ms |
-| net.body | 2,919 ms |
-| style | 601 ms |
+| net.headers | 22,457 ms |
+| js.turn | 16,227 ms |
+| frame | 10,486 ms |
+| js.script | 6,232 ms |
+| net.body | 4,087 ms |
+| layout | 736 ms |
+| style | 600 ms |
 | text | 584 ms |
-| layout | 540 ms |
-| parse | 313 ms |
-| construct | 154 ms |
-| media.decode.video | 8 ms |
+| parse | 349 ms |
+| construct | 202 ms |
+| media.decode.video | 6 ms |
 | media.decode.audio | 0 ms |
 
-<details><summary>example: 113 ms</summary>
+<details><summary>example: 92 ms</summary>
 
-2 requests, 2 KiB decoded, up to 1 at once; network busy 90 ms, summed 90 ms; protocols {'HTTP/2.0': 2}.
+2 requests, 2 KiB decoded, up to 1 at once; network busy 68 ms, summed 68 ms; protocols {'HTTP/2.0': 2}.
 
 | step | total | times |
 |---|---|---|
-| net.headers | 90 ms | 2 |
-| frame | 22 ms | 7 |
-| parse | 8 ms | 1 |
-| text | 4 ms | 11 |
-| construct | 1 ms | 12 |
-| style | 1 ms | 14 |
+| net.headers | 68 ms | 2 |
+| frame | 31 ms | 7 |
+| parse | 9 ms | 1 |
+| text | 4 ms | 10 |
+| construct | 4 ms | 13 |
+| style | 1 ms | 13 |
 | js.turn | 1 ms | 7 |
 | layout | 0 ms | 14 |
 | js.script | 0 ms | 1 |
@@ -764,21 +755,21 @@ Script tests use the time the page itself measured; the rest use load time.
 
 | slowest | took | started at | what |
 |---|---|---|---|
-| net.headers | 70 ms | 0 ms | https://example.com/ |
-| net.headers | 20 ms | 77 ms | https://example.com/s.js |
-| parse | 8 ms | 70 ms | https://example.com/ |
-| frame | 6 ms | 113 ms |  |
-| frame | 4 ms | 0 ms |  |
-| frame | 3 ms | 78 ms |  |
-| frame | 3 ms | 120 ms |  |
-| frame | 3 ms | 122 ms |  |
-| text | 2 ms | 114 ms |  |
-| frame | 1 ms | 81 ms |  |
-| frame | 1 ms | 7 ms |  |
-| text | 1 ms | 78 ms |  |
-| construct | 1 ms | 0 ms |  |
-| text | 1 ms | 1 ms |  |
-| js.script | 0 ms | 113 ms | https://example.com/s.js |
+| net.headers | 48 ms | 0 ms | https://example.com/ |
+| net.headers | 20 ms | 57 ms | https://example.com/s.js |
+| frame | 10 ms | 0 ms |  |
+| parse | 9 ms | 48 ms | https://example.com/ |
+| frame | 8 ms | 93 ms |  |
+| construct | 4 ms | 0 ms |  |
+| frame | 3 ms | 57 ms |  |
+| frame | 3 ms | 101 ms |  |
+| frame | 3 ms | 104 ms |  |
+| text | 2 ms | 93 ms |  |
+| frame | 2 ms | 13 ms |  |
+| frame | 2 ms | 60 ms |  |
+| text | 1 ms | 58 ms |  |
+| text | 1 ms | 4 ms |  |
+| js.turn | 0 ms | 92 ms | https://example.com/ |
 
 | DOM call (separate, slower run) | times | took |
 |---|---|---|
@@ -788,12 +779,12 @@ Script tests use the time the page itself measured; the rest use load time.
 | __insert | 9 | 0 ms |
 | __tag | 36 | 0 ms |
 | __root | 10 | 0 ms |
+| __create | 2 | 0 ms |
 | __kind | 15 | 0 ms |
 | __children | 5 | 0 ms |
-| __create | 2 | 0 ms |
 | __setAttr | 1 | 0 ms |
-| __connected | 9 | 0 ms |
 | __document | 1 | 0 ms |
+| __connected | 9 | 0 ms |
 | __queryOne | 1 | 0 ms |
 | __sibling | 6 | 0 ms |
 | __parent | 6 | 0 ms |
@@ -804,60 +795,60 @@ missing APIs the scripts mention: none
 
 </details>
 
-<details><summary>github: 2,068 ms</summary>
+<details><summary>github: 1,992 ms</summary>
 
-108 requests, 7,776 KiB decoded, up to 35 at once; network busy 982 ms, summed 3,218 ms; protocols {'HTTP/2.0': 108}.
+108 requests, 7,776 KiB decoded, up to 35 at once; network busy 915 ms, summed 2,417 ms; protocols {'HTTP/2.0': 108}.
 
 | step | total | times |
 |---|---|---|
-| net.headers | 2,586 ms | 108 |
-| js.turn | 1,482 ms | 134 |
-| js.script | 845 ms | 6 |
-| net.body | 632 ms | 108 |
-| frame | 376 ms | 55 |
-| text | 90 ms | 75 |
-| style | 65 ms | 93 |
-| layout | 22 ms | 96 |
-| parse | 16 ms | 1 |
-| construct | 12 ms | 96 |
+| net.headers | 1,398 ms | 108 |
+| net.body | 1,020 ms | 108 |
+| js.turn | 1,010 ms | 130 |
+| js.script | 535 ms | 6 |
+| frame | 348 ms | 54 |
+| text | 74 ms | 61 |
+| style | 42 ms | 93 |
+| layout | 24 ms | 93 |
+| parse | 18 ms | 1 |
+| construct | 11 ms | 93 |
 
 | slowest | took | started at | what |
 |---|---|---|---|
-| js.turn | 582 ms | 636 ms | https://github.githubassets.com/assets/code-view-c85495ffab213afc.js |
-| js.script | 582 ms | 636 ms | https://github.githubassets.com/assets/code-view-c85495ffab213afc.js |
-| js.turn | 317 ms | 1,277 ms | timer |
-| js.turn | 249 ms | 374 ms | https://github.githubassets.com/assets/core-ecc944df721024a4.js |
-| js.script | 249 ms | 374 ms | https://github.githubassets.com/assets/core-ecc944df721024a4.js |
-| js.turn | 181 ms | 1,606 ms | timer |
-| net.headers | 132 ms | 0 ms | https://github.com/stringmanolo/kyanite-browser |
-| frame | 83 ms | 273 ms |  |
-| net.headers | 69 ms | 188 ms | https://github.githubassets.com/assets/copilot-200a1ebea10c78ed.webp |
-| net.headers | 68 ms | 188 ms | https://github.githubassets.com/assets/changelog-dark-8aa733db00350e61.webp |
-| net.body | 66 ms | 224 ms | https://github.githubassets.com/assets/code-view-c85495ffab213afc.js |
-| net.headers | 63 ms | 186 ms | https://github.githubassets.com/assets/dark-501a487bcb1eb636.css |
-| net.headers | 63 ms | 186 ms | https://github.githubassets.com/assets/light-8a97673f00e497fa.css |
-| net.headers | 62 ms | 186 ms | https://github.githubassets.com/assets/repository-54cf2be067d15251.css |
-| net.headers | 62 ms | 187 ms | https://github.githubassets.com/assets/primer-react-brand-css.8a0eee65c81a9278.module.css |
+| net.headers | 519 ms | 0 ms | https://github.com/stringmanolo/kyanite-browser |
+| js.script | 322 ms | 948 ms | https://github.githubassets.com/assets/code-view-c85495ffab213afc.js |
+| js.turn | 322 ms | 948 ms | https://github.githubassets.com/assets/code-view-c85495ffab213afc.js |
+| js.turn | 198 ms | 735 ms | https://github.githubassets.com/assets/core-ecc944df721024a4.js |
+| js.script | 198 ms | 735 ms | https://github.githubassets.com/assets/core-ecc944df721024a4.js |
+| js.turn | 177 ms | 1,542 ms | timer |
+| js.turn | 165 ms | 1,362 ms | timer |
+| net.body | 100 ms | 519 ms | https://github.com/stringmanolo/kyanite-browser |
+| net.headers | 85 ms | 633 ms | https://avatars.githubusercontent.com/u/56775178?s=60&v=4 |
+| frame | 85 ms | 1,275 ms |  |
+| net.body | 70 ms | 645 ms | https://github.githubassets.com/assets/github-ce3043acec3c407e.css |
+| net.body | 68 ms | 644 ms | https://github.githubassets.com/assets/code-view-c85495ffab213afc.js |
+| net.body | 62 ms | 645 ms | https://github.githubassets.com/assets/universe-9af583553ea01049.webp |
+| net.body | 59 ms | 644 ms | https://github.githubassets.com/assets/primer-react-css.504a90865dc6e2e0.module.css |
+| net.body | 57 ms | 645 ms | https://github.githubassets.com/assets/copilot-dark-16171b0d3080e70f.webp |
 
 | DOM call (separate, slower run) | times | took |
 |---|---|---|
-| __query | 682 | 30 ms |
+| __query | 672 | 37 ms |
+| __matches | 8642 | 12 ms |
 | __parent | 26999 | 12 ms |
-| __matches | 8652 | 10 ms |
 | __queryOne | 274 | 5 ms |
 | __getAttr | 5641 | 4 ms |
 | __tag | 5984 | 3 ms |
-| __root | 5171 | 3 ms |
-| __rect | 54 | 2 ms |
-| __cookieSet | 3 | 2 ms |
-| __setAttr | 554 | 1 ms |
+| __root | 5161 | 3 ms |
+| __rect | 51 | 2 ms |
+| __setAttr | 554 | 2 ms |
+| __cookieSet | 3 | 1 ms |
 | __url | 256 | 1 ms |
 | __namespace | 1504 | 1 ms |
 | __kind | 2246 | 1 ms |
-| __child | 1166 | 1 ms |
 | __computed | 4 | 1 ms |
+| __child | 1166 | 1 ms |
 | __sibling | 1250 | 1 ms |
-| __insert | 202 | 0 ms |
+| __insert | 202 | 1 ms |
 | __create | 199 | 0 ms |
 | __setText | 75 | 0 ms |
 | __getText | 353 | 0 ms |
@@ -866,50 +857,50 @@ missing APIs the scripts mention: none
 
 </details>
 
-<details><summary>duckduckgo: 991 ms</summary>
+<details><summary>duckduckgo: 1,160 ms</summary>
 
-74 requests, 3,492 KiB decoded, up to 30 at once; network busy 523 ms, summed 3,732 ms; protocols {'HTTP/2.0': 74}.
+74 requests, 3,492 KiB decoded, up to 30 at once; network busy 719 ms, summed 5,370 ms; protocols {'HTTP/2.0': 74}.
 
 | step | total | times |
 |---|---|---|
-| frame | 4,617 ms | 702 |
-| net.headers | 3,062 ms | 74 |
-| js.turn | 876 ms | 1242 |
-| net.body | 670 ms | 74 |
-| style | 175 ms | 1408 |
-| layout | 120 ms | 1408 |
-| js.script | 108 ms | 35 |
-| text | 81 ms | 858 |
-| construct | 37 ms | 1408 |
-| parse | 14 ms | 1 |
+| frame | 4,362 ms | 694 |
+| net.headers | 4,137 ms | 74 |
+| net.body | 1,234 ms | 74 |
+| js.turn | 1,010 ms | 1197 |
+| style | 229 ms | 1392 |
+| layout | 216 ms | 1392 |
+| js.script | 106 ms | 35 |
+| text | 73 ms | 953 |
+| construct | 65 ms | 1392 |
+| parse | 15 ms | 1 |
 
 | slowest | took | started at | what |
 |---|---|---|---|
-| js.turn | 234 ms | 678 ms | timer |
-| js.turn | 177 ms | 471 ms | timer |
-| net.headers | 165 ms | 0 ms | https://duckduckgo.com/ |
-| js.turn | 98 ms | 1,255 ms | timer |
-| net.headers | 70 ms | 225 ms | https://duckduckgo.com/static-pages/home-desktop/_next/static/chunks/1c4o-bgoenv2s.js |
-| net.headers | 70 ms | 225 ms | https://duckduckgo.com/static-pages/home-desktop/_next/static/chunks/turbopack-0ht9niwa8qmvc.js |
-| net.headers | 70 ms | 225 ms | https://duckduckgo.com/static-pages/home-desktop/_next/static/chunks/1hw13uxi8czao.js |
-| net.headers | 70 ms | 225 ms | https://duckduckgo.com/static-pages/home-desktop/_next/static/iNjP32Eapdc1ogYurrvFA/_clientMiddlewareManifest. |
-| net.headers | 70 ms | 225 ms | https://duckduckgo.com/static-pages/home-desktop/_next/static/chunks/0oekt81zrw_hd.js |
-| net.headers | 70 ms | 225 ms | https://duckduckgo.com/static-pages/home-desktop/_next/static/chunks/2v4xsp43szarr.js |
-| net.headers | 70 ms | 225 ms | https://duckduckgo.com/static-pages/home-desktop/_next/static/chunks/20bfg_ybcowxw.js |
-| net.headers | 70 ms | 225 ms | https://duckduckgo.com/static-pages/home-desktop/_next/static/chunks/19cq-w-koedik.js |
-| net.headers | 70 ms | 225 ms | https://duckduckgo.com/static-pages/home-desktop/_next/static/chunks/2sxchxvxwhm13.js |
-| net.headers | 70 ms | 225 ms | https://duckduckgo.com/static-pages/home-desktop/_next/static/chunks/0432-1z4_z0y4.js |
-| net.headers | 70 ms | 225 ms | https://duckduckgo.com/static-pages/home-desktop/_next/static/chunks/2tjqqzyhfma-a.js |
+| js.turn | 242 ms | 559 ms | timer |
+| js.turn | 238 ms | 829 ms | timer |
+| net.headers | 198 ms | 0 ms | https://duckduckgo.com/ |
+| js.turn | 100 ms | 1,429 ms | timer |
+| net.headers | 79 ms | 252 ms | https://duckduckgo.com/static-assets/font/DuckSansDisplay-Medium.woff2 |
+| net.headers | 79 ms | 252 ms | https://duckduckgo.com/static-assets/font/DuckSansProduct-Regular.woff2 |
+| net.headers | 79 ms | 252 ms | https://duckduckgo.com/static-assets/font/DuckSansDisplay-Regular.woff2 |
+| net.headers | 79 ms | 252 ms | https://duckduckgo.com/static-assets/font/DuckSansDisplay-Bold.woff2 |
+| net.headers | 79 ms | 252 ms | https://duckduckgo.com/static-assets/font/DuckSansProduct-Medium.woff2 |
+| net.headers | 79 ms | 252 ms | https://duckduckgo.com/static-pages/home-desktop/_next/static/chunks/0432-1z4_z0y4.js |
+| net.headers | 79 ms | 252 ms | https://duckduckgo.com/static-pages/home-desktop/_next/static/chunks/2okbg92wcq8hn.js |
+| net.headers | 79 ms | 252 ms | https://duckduckgo.com/static-pages/home-desktop/_next/static/iNjP32Eapdc1ogYurrvFA/_ssgManifest.js |
+| net.headers | 79 ms | 252 ms | https://duckduckgo.com/static-pages/home-desktop/_next/static/chunks/turbopack-0k602o5mrymuu.js |
+| net.headers | 79 ms | 252 ms | https://duckduckgo.com/static-pages/home-desktop/_next/static/chunks/turbopack-0ht9niwa8qmvc.js |
+| net.headers | 79 ms | 252 ms | https://duckduckgo.com/static-pages/home-desktop/_next/static/chunks/19cq-w-koedik.js |
 
 | DOM call (separate, slower run) | times | took |
 |---|---|---|
-| __query | 5379 | 266 ms |
-| __runScript | 4 | 131 ms |
-| __matches | 5383 | 24 ms |
-| __setAttr | 5421 | 23 ms |
-| __root | 10688 | 14 ms |
-| __parent | 14902 | 8 ms |
-| __getAttr | 6219 | 7 ms |
+| __query | 5331 | 346 ms |
+| __runScript | 4 | 194 ms |
+| __setAttr | 5413 | 37 ms |
+| __matches | 5335 | 25 ms |
+| __root | 10640 | 14 ms |
+| __parent | 14854 | 11 ms |
+| __getAttr | 6203 | 8 ms |
 | __tag | 7631 | 4 ms |
 | __insert | 1679 | 3 ms |
 | __create | 1715 | 3 ms |
@@ -928,123 +919,123 @@ missing APIs the scripts mention: none
 
 </details>
 
-<details><summary>google: 1,030 ms</summary>
+<details><summary>google: 948 ms</summary>
 
-15 requests, 3,093 KiB decoded, up to 6 at once; network busy 438 ms, summed 749 ms; protocols {'HTTP/2.0': 15}.
+15 requests, 3,090 KiB decoded, up to 6 at once; network busy 337 ms, summed 558 ms; protocols {'HTTP/2.0': 15}.
 
 | step | total | times |
 |---|---|---|
-| js.turn | 724 ms | 95 |
-| net.headers | 644 ms | 15 |
-| js.script | 223 ms | 16 |
-| frame | 106 ms | 26 |
-| net.body | 105 ms | 15 |
-| parse | 14 ms | 1 |
-| style | 13 ms | 54 |
-| text | 12 ms | 40 |
-| layout | 5 ms | 61 |
-| construct | 2 ms | 61 |
+| js.turn | 717 ms | 97 |
+| net.headers | 438 ms | 15 |
+| js.script | 227 ms | 16 |
+| net.body | 120 ms | 15 |
+| frame | 103 ms | 27 |
+| parse | 15 ms | 1 |
+| style | 13 ms | 59 |
+| text | 10 ms | 36 |
+| layout | 5 ms | 62 |
+| construct | 2 ms | 62 |
 
 | slowest | took | started at | what |
 |---|---|---|---|
-| js.turn | 306 ms | 640 ms | timer |
-| js.script | 178 ms | 322 ms | https://www.google.com/xjs/_/js/k=xjs.hd.en.3czMdwt0UWY.2023.O/am=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA |
-| js.turn | 175 ms | 325 ms | https://www.google.com/ |
-| net.headers | 128 ms | 0 ms | https://www.google.com/ |
-| js.turn | 122 ms | 506 ms | timer |
-| net.headers | 80 ms | 161 ms | https://www.gstatic.com/og/_/ss/k=og.asy.j2eylnCa2Lw.L.F4.O/m=ll_tdm,adcgm3,ll_fw,abld/excm=/d=1/ed=1/ct=zgms/ |
-| net.headers | 77 ms | 165 ms | https://www.gstatic.com/og/_/js/k=og.asy.en_US.GGP6UZC4ddk.2019.O/rt=j/m=_ac,_awd,ada,lldp,qads,abld/exm=/d=1/ |
-| net.headers | 55 ms | 162 ms | https://fonts.gstatic.com/s/googlesans/v29/4UaGrENHsxJlGDuGo1OIlL3Owp4.woff2 |
-| js.turn | 54 ms | 977 ms | response |
-| net.headers | 44 ms | 159 ms | https://www.google.com/xjs/_/ss/k=xjs.hd.XDYTkIvHWIY.L.F4.O/am=AAAQAAAAAAAAAAAAACAAAAAAAAAAAQAAAAAAAAAAAAAAAAA |
-| net.headers | 38 ms | 668 ms | https://www.google.com/xjs/_/js/k=xjs.hd.en.3czMdwt0UWY.2023.O/ck=xjs.hd.XDYTkIvHWIY.L.F4.O/am=AAAQAAAAAAAAAAA |
-| net.headers | 38 ms | 165 ms | https://www.google.com/xjs/_/js/k=xjs.hd.en.3czMdwt0UWY.2023.O/am=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA |
-| net.headers | 34 ms | 520 ms | https://www.google.com/xjs/_/js/k=xjs.hd.en.3czMdwt0UWY.2023.O/ck=xjs.hd.XDYTkIvHWIY.L.F4.O/am=AAAQAAAAAAAAAAA |
-| js.script | 34 ms | 285 ms | https://www.gstatic.com/og/_/js/k=og.asy.en_US.GGP6UZC4ddk.2019.O/rt=j/m=_ac,_awd,ada,lldp,qads,abld/exm=/d=1/ |
-| js.turn | 33 ms | 286 ms | https://www.google.com/ |
+| js.turn | 312 ms | 565 ms | timer |
+| js.script | 182 ms | 248 ms | https://www.google.com/xjs/_/js/k=xjs.hd.en.3czMdwt0UWY.2023.O/am=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA |
+| js.turn | 178 ms | 252 ms | https://www.google.com/ |
+| js.turn | 120 ms | 435 ms | timer |
+| net.headers | 90 ms | 0 ms | https://www.google.com/ |
+| net.body | 56 ms | 128 ms | https://www.google.com/xjs/_/js/k=xjs.hd.en.3czMdwt0UWY.2023.O/am=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA |
+| net.headers | 52 ms | 111 ms | https://fonts.gstatic.com/s/googlesans/v29/4UaGrENHsxJlGDuGo1OIlL3Owp4.woff2 |
+| net.headers | 45 ms | 110 ms | https://www.gstatic.com/og/_/ss/k=og.asy.j2eylnCa2Lw.L.F4.O/m=ll_tdm,adcgm3,ll_fw,abld/excm=/d=1/ed=1/ct=zgms/ |
+| net.headers | 43 ms | 130 ms | https://fonts.gstatic.com/s/e/notoemoji/17.0/2744/emoji.svg |
+| net.headers | 42 ms | 115 ms | https://www.gstatic.com/og/_/js/k=og.asy.en_US.GGP6UZC4ddk.2019.O/rt=j/m=_ac,_awd,ada,lldp,qads,abld/exm=/d=1/ |
+| js.turn | 40 ms | 910 ms | response |
+| js.script | 34 ms | 211 ms | https://www.gstatic.com/og/_/js/k=og.asy.en_US.GGP6UZC4ddk.2019.O/rt=j/m=_ac,_awd,ada,lldp,qads,abld/exm=/d=1/ |
+| js.turn | 33 ms | 212 ms | https://www.google.com/ |
+| net.headers | 29 ms | 592 ms | https://www.google.com/xjs/_/js/k=xjs.hd.en.3czMdwt0UWY.2023.O/ck=xjs.hd.XDYTkIvHWIY.L.F4.O/am=AAAQAAAAAAAAAAA |
+| net.headers | 25 ms | 448 ms | https://www.google.com/xjs/_/js/k=xjs.hd.en.3czMdwt0UWY.2023.O/ck=xjs.hd.XDYTkIvHWIY.L.F4.O/am=AAAQAAAAAAAAAAA |
 
 | DOM call (separate, slower run) | times | took |
 |---|---|---|
-| __runScript | 7 | 259 ms |
-| __computed | 151 | 10 ms |
-| __query | 383 | 8 ms |
-| __getAttr | 9494 | 6 ms |
-| __parent | 9076 | 4 ms |
-| __insert | 31 | 3 ms |
-| __rect | 95 | 3 ms |
-| __matches | 479 | 1 ms |
-| __url | 213 | 1 ms |
+| __runScript | 7 | 293 ms |
+| __computed | 147 | 11 ms |
+| __query | 378 | 9 ms |
+| __getAttr | 8900 | 6 ms |
+| __parent | 8454 | 4 ms |
+| __insert | 31 | 4 ms |
+| __rect | 93 | 3 ms |
+| __queryOne | 133 | 1 ms |
+| __matches | 458 | 1 ms |
 | __setHtml | 10 | 1 ms |
-| __queryOne | 135 | 1 ms |
-| __root | 965 | 1 ms |
-| __setAttr | 192 | 1 ms |
-| __tag | 861 | 0 ms |
-| __connected | 596 | 0 ms |
+| __url | 213 | 1 ms |
+| __setAttr | 188 | 1 ms |
+| __root | 946 | 1 ms |
+| __tag | 857 | 0 ms |
 | __setText | 2 | 0 ms |
-| __kind | 494 | 0 ms |
-| __namespace | 275 | 0 ms |
+| __connected | 566 | 0 ms |
+| __kind | 493 | 0 ms |
+| __namespace | 272 | 0 ms |
 | __create | 35 | 0 ms |
-| __removeAttr | 99 | 0 ms |
+| __removeAttr | 102 | 0 ms |
 
 missing APIs the scripts mention: none
 
 </details>
 
-<details><summary>stringmanolo: 3,347 ms</summary>
+<details><summary>stringmanolo: 3,254 ms</summary>
 
-6 requests, 985 KiB decoded, up to 3 at once; network busy 282 ms, summed 377 ms; protocols {'HTTP/2.0': 6}.
+6 requests, 986 KiB decoded, up to 3 at once; network busy 191 ms, summed 253 ms; protocols {'HTTP/2.0': 6}.
 
 | step | total | times |
 |---|---|---|
-| js.turn | 318 ms | 45 |
-| net.headers | 284 ms | 6 |
-| net.body | 93 ms | 6 |
-| frame | 57 ms | 17 |
+| net.headers | 219 ms | 6 |
+| js.turn | 187 ms | 43 |
+| frame | 55 ms | 16 |
 | js.script | 39 ms | 2 |
-| text | 10 ms | 20 |
-| parse | 8 ms | 1 |
-| style | 2 ms | 30 |
-| layout | 1 ms | 32 |
-| construct | 1 ms | 29 |
+| net.body | 33 ms | 6 |
+| text | 10 ms | 14 |
+| parse | 9 ms | 1 |
+| style | 2 ms | 28 |
+| layout | 1 ms | 30 |
+| construct | 1 ms | 27 |
 
 | slowest | took | started at | what |
 |---|---|---|---|
-| js.turn | 214 ms | 3,194 ms | timer |
-| net.headers | 89 ms | 3,194 ms | https://www.googletagmanager.com/gtag/js?id=G-30E9FN6L5S |
-| net.headers | 71 ms | 0 ms | https://stringmanolo.qzz.io/ |
-| net.body | 64 ms | 3,284 ms | https://www.googletagmanager.com/gtag/js?id=G-30E9FN6L5S |
-| js.turn | 51 ms | 3,413 ms | timer |
-| js.turn | 39 ms | 154 ms | https://stringmanolo.qzz.io/assets/index-CtL5pFWs.js |
-| js.script | 39 ms | 154 ms | https://stringmanolo.qzz.io/assets/index-CtL5pFWs.js |
-| net.headers | 37 ms | 99 ms | https://stringmanolo.qzz.io/fonts/oxygen-regular.woff2 |
-| net.headers | 36 ms | 99 ms | https://stringmanolo.qzz.io/fonts/oxygen-700.woff2 |
-| net.headers | 32 ms | 80 ms | https://stringmanolo.qzz.io/assets/index-CtL5pFWs.js |
-| net.body | 26 ms | 112 ms | https://stringmanolo.qzz.io/assets/index-CtL5pFWs.js |
-| net.headers | 19 ms | 80 ms | https://stringmanolo.qzz.io/assets/index-BylFwVmX.css |
-| frame | 16 ms | 206 ms |  |
-| text | 9 ms | 207 ms |  |
-| js.turn | 9 ms | 198 ms | timer |
+| js.turn | 120 ms | 3,196 ms | timer |
+| net.headers | 69 ms | 0 ms | https://stringmanolo.qzz.io/ |
+| net.headers | 52 ms | 78 ms | https://stringmanolo.qzz.io/assets/index-CtL5pFWs.js |
+| js.turn | 39 ms | 156 ms | https://stringmanolo.qzz.io/assets/index-CtL5pFWs.js |
+| js.script | 39 ms | 156 ms | https://stringmanolo.qzz.io/assets/index-CtL5pFWs.js |
+| net.headers | 37 ms | 3,196 ms | https://www.googletagmanager.com/gtag/js?id=G-30E9FN6L5S |
+| net.body | 22 ms | 3,233 ms | https://www.googletagmanager.com/gtag/js?id=G-30E9FN6L5S |
+| net.headers | 21 ms | 98 ms | https://stringmanolo.qzz.io/fonts/oxygen-regular.woff2 |
+| net.headers | 20 ms | 78 ms | https://stringmanolo.qzz.io/assets/index-BylFwVmX.css |
+| net.headers | 20 ms | 98 ms | https://stringmanolo.qzz.io/fonts/oxygen-700.woff2 |
+| js.turn | 16 ms | 3,319 ms | timer |
+| frame | 16 ms | 207 ms |  |
+| net.body | 11 ms | 130 ms | https://stringmanolo.qzz.io/assets/index-CtL5pFWs.js |
+| parse | 9 ms | 69 ms | https://stringmanolo.qzz.io/ |
+| text | 8 ms | 208 ms |  |
 
 | DOM call (separate, slower run) | times | took |
 |---|---|---|
-| __runScript | 1 | 214 ms |
-| __cookieSet | 5 | 1 ms |
+| __runScript | 1 | 102 ms |
 | __setAttr | 258 | 1 ms |
-| __getAttr | 529 | 0 ms |
+| __cookieSet | 5 | 1 ms |
 | __query | 49 | 0 ms |
+| __getAttr | 529 | 0 ms |
 | __setText | 55 | 0 ms |
-| __url | 84 | 0 ms |
-| __matches | 64 | 0 ms |
+| __matches | 59 | 0 ms |
 | __insert | 97 | 0 ms |
-| __root | 377 | 0 ms |
+| __url | 84 | 0 ms |
+| __root | 372 | 0 ms |
 | __tag | 400 | 0 ms |
 | __create | 96 | 0 ms |
-| __queryOne | 28 | 0 ms |
+| __queryOne | 23 | 0 ms |
 | __parent | 261 | 0 ms |
+| __connected | 103 | 0 ms |
 | __kind | 173 | 0 ms |
 | __children | 110 | 0 ms |
 | __cookieGet | 15 | 0 ms |
-| __connected | 103 | 0 ms |
 | __child | 52 | 0 ms |
 | __namespace | 19 | 0 ms |
 
@@ -1052,125 +1043,125 @@ missing APIs the scripts mention: none
 
 </details>
 
-<details><summary>kyanitechat: 428 ms</summary>
+<details><summary>kyanitechat: 2,406 ms</summary>
 
-18 requests, 1,234 KiB decoded, up to 3 at once; network busy 284 ms, summed 321 ms; protocols {'HTTP/2.0': 18}.
+18 requests, 1,234 KiB decoded, up to 3 at once; network busy 2,264 ms, summed 2,586 ms; protocols {'HTTP/2.0': 18}.
 
 | step | total | times |
 |---|---|---|
-| js.turn | 3,983 ms | 469 |
-| js.script | 324 ms | 4 |
-| net.headers | 304 ms | 18 |
-| frame | 33 ms | 8 |
-| net.body | 17 ms | 18 |
-| parse | 9 ms | 1 |
-| text | 8 ms | 18 |
-| style | 3 ms | 21 |
-| construct | 2 ms | 21 |
-| layout | 2 ms | 21 |
+| net.headers | 2,563 ms | 18 |
+| js.script | 1,836 ms | 4 |
+| js.turn | 1,828 ms | 473 |
+| frame | 23 ms | 7 |
+| net.body | 23 ms | 18 |
+| parse | 10 ms | 1 |
+| text | 4 ms | 8 |
+| style | 2 ms | 14 |
+| construct | 2 ms | 14 |
+| layout | 1 ms | 14 |
 
 | slowest | took | started at | what |
 |---|---|---|---|
-| js.turn | 3,625 ms | 456 ms | __deliver |
-| js.script | 323 ms | 104 ms | https://stringmanolo.github.io/KyaniteChat/app.js |
-| js.turn | 307 ms | 104 ms | https://stringmanolo.github.io/KyaniteChat/app.js |
-| net.headers | 57 ms | 0 ms | https://stringmanolo.github.io/KyaniteChat |
-| net.headers | 17 ms | 230 ms | https://stringmanolo.github.io/KyaniteChat/modules/trystero-torrent.js |
-| net.headers | 16 ms | 213 ms | https://stringmanolo.github.io/KyaniteChat/modules/onion-transport.js |
-| net.headers | 16 ms | 278 ms | https://stringmanolo.github.io/KyaniteChat/modules/trystero-nostr.js |
-| net.headers | 16 ms | 411 ms | https://stringmanolo.github.io/KyaniteChat/modules/crypto.worker.js |
-| net.headers | 15 ms | 197 ms | https://stringmanolo.github.io/KyaniteChat/presets.js |
-| net.headers | 15 ms | 66 ms | https://stringmanolo.github.io/KyaniteChat/app.js |
-| net.headers | 15 ms | 404 ms | https://stringmanolo.github.io/KyaniteChat/wallpaper.jpg |
-| net.headers | 14 ms | 65 ms | https://stringmanolo.github.io/KyaniteChat/desktop.css |
-| net.headers | 14 ms | 148 ms | https://stringmanolo.github.io/KyaniteChat/strings.js |
-| net.headers | 14 ms | 249 ms | https://stringmanolo.github.io/KyaniteChat/admin.js |
-| net.headers | 14 ms | 297 ms | https://stringmanolo.github.io/KyaniteChat/modules/trystero-mqtt.js |
+| js.script | 1,835 ms | 430 ms | https://stringmanolo.github.io/KyaniteChat/app.js |
+| js.turn | 1,745 ms | 430 ms | https://stringmanolo.github.io/KyaniteChat/app.js |
+| net.headers | 273 ms | 0 ms | https://stringmanolo.github.io/KyaniteChat |
+| net.headers | 236 ms | 2,168 ms | https://stringmanolo.github.io/KyaniteChat/wallpaper.jpg |
+| net.headers | 172 ms | 687 ms | https://stringmanolo.github.io/KyaniteChat/strings.js |
+| net.headers | 170 ms | 1,800 ms | https://stringmanolo.github.io/KyaniteChat/modules/trystero-nostr.js |
+| net.headers | 168 ms | 1,007 ms | https://stringmanolo.github.io/KyaniteChat/modules/identity.js |
+| net.headers | 144 ms | 862 ms | https://stringmanolo.github.io/KyaniteChat/i18n.js |
+| net.headers | 143 ms | 544 ms | https://stringmanolo.github.io/KyaniteChat/modules/vault.js |
+| net.headers | 135 ms | 282 ms | https://stringmanolo.github.io/KyaniteChat/desktop.css |
+| net.headers | 130 ms | 284 ms | https://stringmanolo.github.io/KyaniteChat/invite.js |
+| net.headers | 130 ms | 1,295 ms | https://stringmanolo.github.io/KyaniteChat/modules/onion-transport.js |
+| net.headers | 129 ms | 1,555 ms | https://stringmanolo.github.io/KyaniteChat/admin.js |
+| net.headers | 127 ms | 1,426 ms | https://stringmanolo.github.io/KyaniteChat/modules/trystero-torrent.js |
+| net.headers | 116 ms | 1,179 ms | https://stringmanolo.github.io/KyaniteChat/presets.js |
 
 | DOM call (separate, slower run) | times | took |
 |---|---|---|
-| __wasmCall | 421 | 7,210 ms |
-| __query | 21359 | 61 ms |
-| __getAttr | 39244 | 27 ms |
-| __getText | 10035 | 7 ms |
-| __matches | 1958 | 6 ms |
+| __wasmCall | 421 | 10,221 ms |
+| __query | 21007 | 84 ms |
+| __getAttr | 38604 | 34 ms |
+| __matches | 1926 | 15 ms |
+| __getText | 9875 | 10 ms |
+| __root | 2761 | 9 ms |
 | __computed | 1 | 4 ms |
-| __root | 2797 | 3 ms |
-| __rect | 9 | 3 ms |
-| __parent | 2208 | 1 ms |
-| __setHtml | 25 | 1 ms |
-| __queryOne | 113 | 1 ms |
-| __children | 911 | 1 ms |
-| __setText | 349 | 1 ms |
+| __rect | 8 | 3 ms |
+| __parent | 2198 | 1 ms |
+| __setText | 348 | 1 ms |
+| __queryOne | 110 | 1 ms |
+| __children | 903 | 1 ms |
 | __crypto | 15 | 1 ms |
-| __wasmCompile | 3 | 0 ms |
-| __tag | 867 | 0 ms |
+| __setHtml | 23 | 1 ms |
+| __wasmCompile | 3 | 1 ms |
+| __tag | 859 | 0 ms |
 | __wasmSpan | 422 | 0 ms |
-| __setValue | 3 | 0 ms |
 | __setAttr | 210 | 0 ms |
-| __kind | 745 | 0 ms |
+| __kind | 738 | 0 ms |
+| __setValue | 3 | 0 ms |
 
 missing APIs the scripts mention: none
 
 </details>
 
-<details><summary>w3schools-video: 4,695 ms</summary>
+<details><summary>w3schools-video: 4,816 ms</summary>
 
-73 requests, 7,136 KiB decoded, up to 43 at once; network busy 2,855 ms, summed 5,339 ms; protocols {'HTTP/2.0': 73}.
+73 requests, 7,135 KiB decoded, up to 38 at once; network busy 2,949 ms, summed 6,744 ms; protocols {'HTTP/2.0': 73}.
 
 | step | total | times |
 |---|---|---|
-| net.headers | 4,760 ms | 73 |
-| js.turn | 4,352 ms | 2020 |
-| frame | 3,088 ms | 1440 |
-| js.script | 1,304 ms | 23 |
-| net.body | 579 ms | 73 |
-| style | 160 ms | 2881 |
-| layout | 118 ms | 2881 |
-| text | 78 ms | 1583 |
-| construct | 31 ms | 2881 |
-| parse | 15 ms | 1 |
-| media.decode.video | 8 ms | 2 |
+| net.headers | 6,141 ms | 73 |
+| js.turn | 4,432 ms | 1919 |
+| frame | 3,269 ms | 1342 |
+| js.script | 1,313 ms | 23 |
+| net.body | 604 ms | 73 |
+| layout | 143 ms | 2691 |
+| style | 131 ms | 2691 |
+| text | 71 ms | 1171 |
+| construct | 33 ms | 2691 |
+| parse | 17 ms | 1 |
+| media.decode.video | 6 ms | 2 |
 | media.decode.audio | 0 ms | 14 |
 
 | slowest | took | started at | what |
 |---|---|---|---|
-| js.turn | 1,084 ms | 3,750 ms | timer |
-| js.turn | 847 ms | 2,894 ms | response |
-| js.turn | 817 ms | 593 ms | https://www.w3schools.com/html/html5_video.asp |
-| js.script | 817 ms | 593 ms | https://www.w3schools.com/html/html5_video.asp#inline-5 |
-| net.headers | 542 ms | 3,752 ms | https://sonar.viously.com/1596476891400/js?w=https%3A%2F%2Fwww.w3schools.com%2Fhtml%2Fhtml5_video.asp&c=https% |
-| net.headers | 516 ms | 821 ms | https://sync.sparteo.com/crossfire.js |
-| net.headers | 474 ms | 3,256 ms | https://cdn.viously.com/js/sdk/boot.js |
-| js.turn | 333 ms | 4,840 ms | timer |
-| js.turn | 324 ms | 1,720 ms | __loaded |
-| net.body | 265 ms | 4,295 ms | https://sonar.viously.com/1596476891400/js?w=https%3A%2F%2Fwww.w3schools.com%2Fhtml%2Fhtml5_video.asp&c=https% |
-| net.headers | 260 ms | 0 ms | https://www.w3schools.com/html/html5_video.asp |
-| js.turn | 175 ms | 416 ms | https://www.w3schools.com/html/html5_video.asp |
-| js.script | 175 ms | 416 ms | https://static.fastcmp.com/fast-cmp-stub.js |
-| js.turn | 152 ms | 1,410 ms | https://www.w3schools.com/html/html5_video.asp |
-| js.script | 152 ms | 1,410 ms | https://www.w3schools.com/html/html5_video.asp#inline-6 |
+| js.turn | 1,198 ms | 3,761 ms | timer |
+| js.turn | 945 ms | 2,808 ms | response |
+| js.turn | 877 ms | 499 ms | https://www.w3schools.com/html/html5_video.asp |
+| js.script | 877 ms | 499 ms | https://www.w3schools.com/html/html5_video.asp#inline-5 |
+| net.headers | 594 ms | 3,763 ms | https://sonar.viously.com/9729843715140/js?w=https%3A%2F%2Fwww.w3schools.com%2Fhtml%2Fhtml5_video.asp&c=https% |
+| net.headers | 592 ms | 726 ms | https://sync.sparteo.com/crossfire.js |
+| net.headers | 551 ms | 3,189 ms | https://cdn.viously.com/js/sdk/boot.js |
+| js.turn | 330 ms | 4,964 ms | timer |
+| net.body | 305 ms | 4,357 ms | https://sonar.viously.com/9729843715140/js?w=https%3A%2F%2Fwww.w3schools.com%2Fhtml%2Fhtml5_video.asp&c=https% |
+| js.turn | 268 ms | 1,622 ms | __loaded |
+| js.script | 189 ms | 309 ms | https://static.fastcmp.com/fast-cmp-stub.js |
+| js.turn | 189 ms | 309 ms | https://www.w3schools.com/html/html5_video.asp |
+| net.headers | 162 ms | 0 ms | https://www.w3schools.com/html/html5_video.asp |
+| net.headers | 140 ms | 188 ms | https://www.w3schools.com/html/mov_bbb.mp4 |
+| net.headers | 138 ms | 240 ms | https://www.w3schools.com/lib/fonts/freckle-face-v9-latin-regular.woff2 |
 
 | DOM call (separate, slower run) | times | took |
 |---|---|---|
-| __runScript | 16 | 2,848 ms |
-| __query | 5678 | 926 ms |
-| __parent | 173813 | 73 ms |
-| __child | 151581 | 72 ms |
-| __sibling | 128552 | 65 ms |
-| __rect | 376 | 57 ms |
-| __matches | 5627 | 38 ms |
-| __namespace | 63030 | 36 ms |
-| __tag | 72042 | 35 ms |
-| __children | 5607 | 27 ms |
-| __root | 24789 | 26 ms |
-| __queryOne | 401 | 19 ms |
-| __getAttr | 22715 | 16 ms |
-| __utf8Decode | 6 | 13 ms |
+| __runScript | 16 | 3,040 ms |
+| __query | 4828 | 757 ms |
+| __child | 151581 | 81 ms |
+| __parent | 173901 | 72 ms |
+| __sibling | 128552 | 70 ms |
+| __rect | 376 | 56 ms |
+| __namespace | 63030 | 40 ms |
+| __tag | 72042 | 37 ms |
+| __children | 5607 | 31 ms |
+| __matches | 4772 | 27 ms |
+| __root | 23942 | 23 ms |
+| __queryOne | 396 | 19 ms |
+| __getAttr | 22720 | 18 ms |
+| __utf8Decode | 6 | 15 ms |
 | __url | 2581 | 7 ms |
-| __setHtml | 227 | 5 ms |
-| __setAttr | 3607 | 4 ms |
-| __attrNames | 4248 | 4 ms |
+| __setHtml | 227 | 6 ms |
+| __setAttr | 3607 | 5 ms |
+| __attrNames | 4248 | 5 ms |
 | __kind | 9360 | 4 ms |
 | __create | 2681 | 4 ms |
 
@@ -1178,63 +1169,63 @@ missing APIs the scripts mention: document.createElement('div').showPopover
 
 </details>
 
-<details><summary>youtube: 6,056 ms</summary>
+<details><summary>youtube: 6,251 ms</summary>
 
-120 requests, 21,603 KiB decoded, up to 42 at once; network busy 1,433 ms, summed 6,748 ms; protocols {'HTTP/2.0': 120}.
+120 requests, 21,624 KiB decoded, up to 42 at once; network busy 1,401 ms, summed 8,523 ms; protocols {'HTTP/2.0': 120}.
 
 | step | total | times |
 |---|---|---|
-| js.turn | 6,360 ms | 1266 |
-| net.headers | 5,929 ms | 120 |
-| frame | 1,584 ms | 291 |
-| js.script | 1,432 ms | 47 |
-| net.body | 819 ms | 120 |
-| style | 132 ms | 555 |
-| layout | 104 ms | 763 |
-| text | 83 ms | 470 |
-| construct | 34 ms | 763 |
-| parse | 11 ms | 1 |
+| net.headers | 7,472 ms | 120 |
+| js.turn | 6,375 ms | 1131 |
+| frame | 1,552 ms | 250 |
+| js.script | 1,512 ms | 47 |
+| net.body | 1,050 ms | 120 |
+| layout | 139 ms | 684 |
+| style | 132 ms | 678 |
+| text | 88 ms | 368 |
+| construct | 47 ms | 684 |
+| parse | 12 ms | 1 |
 
 | slowest | took | started at | what |
 |---|---|---|---|
-| js.turn | 1,145 ms | 2,936 ms | timer |
-| js.script | 868 ms | 1,284 ms | https://www.youtube.com/s/_/ytmainappweb/_/js/k=ytmainappweb.base_module_set.en_US.7y4BxdKEazE.2021.O/am=AAAAA |
-| js.turn | 865 ms | 1,287 ms | https://www.youtube.com/watch?v=Q340lUPsjqk |
-| net.body | 461 ms | 196 ms | https://www.youtube.com/watch?v=Q340lUPsjqk |
-| js.turn | 309 ms | 4,094 ms | timer |
-| js.script | 293 ms | 881 ms | https://www.youtube.com/s/player/e03ac44d/player_es6_tcl.vflset/en_US/base.js |
-| js.turn | 286 ms | 888 ms | https://www.youtube.com/watch?v=Q340lUPsjqk |
-| js.turn | 282 ms | 4,537 ms | response |
-| js.turn | 252 ms | 6,468 ms | response |
-| js.turn | 251 ms | 5,855 ms | timer |
-| net.headers | 196 ms | 0 ms | https://youtube.com/watch?v=Q340lUPsjqk |
-| js.turn | 185 ms | 2,718 ms | timer |
-| js.turn | 173 ms | 2,332 ms | timer |
-| js.turn | 157 ms | 5,038 ms | timer |
-| net.headers | 132 ms | 667 ms | https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&family=YouTube+Marquee:opsz,wdth,wght@9.. |
+| js.turn | 1,208 ms | 3,084 ms | timer |
+| js.script | 951 ms | 1,343 ms | https://www.youtube.com/s/_/ytmainappweb/_/js/k=ytmainappweb.base_module_set.en_US.7y4BxdKEazE.2021.O/am=AAAAA |
+| js.turn | 948 ms | 1,346 ms | https://www.youtube.com/watch?v=Q340lUPsjqk |
+| net.body | 517 ms | 164 ms | https://www.youtube.com/watch?v=Q340lUPsjqk |
+| js.turn | 366 ms | 4,306 ms | timer |
+| js.turn | 328 ms | 4,796 ms | response |
+| js.script | 300 ms | 922 ms | https://www.youtube.com/s/player/e03ac44d/player_es6_tcl.vflset/en_US/base.js |
+| js.turn | 293 ms | 928 ms | https://www.youtube.com/watch?v=Q340lUPsjqk |
+| js.turn | 255 ms | 6,589 ms | response |
+| js.turn | 192 ms | 2,854 ms | timer |
+| js.turn | 185 ms | 2,450 ms | timer |
+| net.headers | 164 ms | 0 ms | https://youtube.com/watch?v=Q340lUPsjqk |
+| js.turn | 164 ms | 6,015 ms | timer |
+| js.turn | 164 ms | 6,190 ms | timer |
+| net.body | 130 ms | 716 ms | https://www.youtube.com/s/player/e03ac44d/player_es6_tcl.vflset/en_US/base.js |
 
 | DOM call (separate, slower run) | times | took |
 |---|---|---|
-| __query | 7730 | 2,007 ms |
-| __runScript | 9 | 1,101 ms |
-| __rect | 1731 | 181 ms |
-| __tag | 75208 | 42 ms |
-| __parent | 86926 | 41 ms |
-| __matches | 18762 | 40 ms |
-| __getAttr | 52272 | 39 ms |
-| __setAttr | 9365 | 26 ms |
-| __namespace | 42387 | 26 ms |
-| __sibling | 33681 | 18 ms |
-| __setHtml | 300 | 16 ms |
-| __root | 16524 | 15 ms |
-| __insert | 6857 | 14 ms |
-| __computed | 537 | 14 ms |
-| __connected | 22895 | 12 ms |
-| __child | 17828 | 11 ms |
-| __create | 3459 | 8 ms |
-| __kind | 12299 | 6 ms |
-| __utf8Decode | 262 | 6 ms |
-| __queryOne | 198 | 5 ms |
+| __query | 7512 | 1,844 ms |
+| __runScript | 9 | 998 ms |
+| __rect | 1710 | 182 ms |
+| __tag | 75288 | 42 ms |
+| __getAttr | 52454 | 40 ms |
+| __parent | 81140 | 39 ms |
+| __matches | 18240 | 37 ms |
+| __setAttr | 9399 | 30 ms |
+| __namespace | 42449 | 26 ms |
+| __sibling | 33148 | 18 ms |
+| __insert | 6888 | 16 ms |
+| __setHtml | 299 | 16 ms |
+| __root | 14961 | 15 ms |
+| __computed | 537 | 15 ms |
+| __connected | 22993 | 12 ms |
+| __child | 17613 | 11 ms |
+| __create | 3465 | 8 ms |
+| __queryOne | 198 | 8 ms |
+| __kind | 12329 | 6 ms |
+| __utf8Decode | 261 | 6 ms |
 
 missing APIs the scripts mention: document.createElement('div').showPopover, globalThis.EventSource, globalThis.WebGLRenderingContext, navigator.mediaCapabilities, navigator.mediaSession, navigator.serviceWorker
 
@@ -1246,7 +1237,7 @@ Without debug, video is judged by whether the screen changes, which an advert or
 
 | site | browser | run | video | audio | fps | found or alive |
 |---|---|---|---|---|---|---|
-| w3schools-video | chromium | with debug | True | True | 21.0 | True |
+| w3schools-video | chromium | with debug | True | True | 21.3 | True |
 | youtube | chromium | with debug | False | False | 0.0 | True |
 | w3schools-video | firefox | with debug | True | True | 24.5 | True |
 | youtube | firefox | with debug | False | False | 0.0 | True |
@@ -1259,7 +1250,7 @@ Without debug, video is judged by whether the screen changes, which an advert or
 | site | errors | distinct | in Chromium | in Firefox |
 |---|---|---|---|---|
 | google | 2 | 2 | 0 | 0 |
-| w3schools-video | 1 | 1 | 708 | 240 |
+| w3schools-video | 1 | 1 | 1737 | 275 |
 
 <details><summary>google</summary>
 
@@ -1282,14 +1273,14 @@ Without debug, video is judged by whether the screen changes, which an advert or
 
 | site | Kyanite first content | Kyanite complete | Chromium | Firefox | vs Chromium | vs Firefox | state |
 |---|---|---|---|---|---|---|---|
-| example | 41 ms | 58 ms | 80 ms | 87 ms | 39% faster than Chromium | 52% faster than Firefox | ok |
-| github | 391 ms | 1,836 ms | 1,002 ms | 1,236 ms | 83% slower than Chromium | 49% slower than Firefox | ok |
-| duckduckgo | 114 ms | 749 ms | 543 ms | 542 ms | 38% slower than Chromium | 38% slower than Firefox | ok |
-| google | 159 ms | 1,079 ms | 1,580 ms | 1,333 ms | 46% faster than Chromium | 24% faster than Firefox | ok |
-| stringmanolo | 49 ms | 3,201 ms | 3,312 ms | 3,411 ms | 3% faster than Chromium | 7% faster than Firefox | ok |
-| kyanitechat | 29 ms | 236 ms | 218 ms | 216 ms | 8% slower than Chromium | 9% slower than Firefox | ok |
-| w3schools-video | 98 ms | 4,303 ms | 45,079 ms | 45,050 ms | not comparable | not comparable | ok |
-| youtube | 717 ms | 6,761 ms | 2,683 ms | 4,729 ms | 152% slower than Chromium | 43% slower than Firefox | ok |
+| example | 99 ms | 134 ms | 120 ms | 124 ms | 12% slower than Chromium | 8% slower than Firefox | ok |
+| github | 272 ms | 2,858 ms | 1,095 ms | 1,050 ms | 161% slower than Chromium | 172% slower than Firefox | ok |
+| duckduckgo | 216 ms | 977 ms | 598 ms | 672 ms | 63% slower than Chromium | 45% slower than Firefox | ok |
+| google | 178 ms | 1,201 ms | 1,362 ms | 1,432 ms | 13% faster than Chromium | 19% faster than Firefox | ok |
+| stringmanolo | 124 ms | 3,347 ms | 3,419 ms | 3,490 ms | 2% faster than Chromium | 4% faster than Firefox | ok |
+| kyanitechat | 100 ms | 607 ms | 300 ms | 319 ms | 102% slower than Chromium | 90% slower than Firefox | ok |
+| w3schools-video | 235 ms | 5,241 ms | 44,896 ms | 45,067 ms | not comparable | not comparable | ok |
+| youtube | 893 ms | 6,911 ms | 2,821 ms | 4,745 ms | 145% slower than Chromium | 46% slower than Firefox | ok |
 
 ### CSS, layout, JavaScript and DOM tests
 
@@ -1297,30 +1288,30 @@ Script tests use the time the page itself measured; the rest use load time.
 
 | test (worst first) | Kyanite | Chromium | Firefox | vs Chromium | vs Firefox |
 |---|---|---|---|---|---|
-| js-regex | 91 ms | 9 ms | 13 ms | 878% slower than Chromium | 600% slower than Firefox |
-| dom-create | 42 ms | 5 ms | 10 ms | 757% slower than Chromium | 320% slower than Firefox |
-| dom-query | 84 ms | 11 ms | 14 ms | 664% slower than Chromium | 500% slower than Firefox |
-| js-loop | 307 ms | 45 ms | 29 ms | 588% slower than Chromium | 959% slower than Firefox |
-| js-json | 74 ms | 15 ms | 16 ms | 381% slower than Chromium | 362% slower than Firefox |
-| js-calls | 8 ms | 2 ms | 0 ms | 344% slower than Chromium | n/a |
-| js-array-sort | 72 ms | 25 ms | 6 ms | 185% slower than Chromium | 1100% slower than Firefox |
-| js-strings | 27 ms | 13 ms | 12 ms | 101% slower than Chromium | 125% slower than Firefox |
-| layout-table | 58 ms | 38 ms | 46 ms | 54% slower than Chromium | 25% slower than Firefox |
-| css-border-radius | 42 ms | 28 ms | 45 ms | 47% slower than Chromium | 7% faster than Firefox |
-| css-selectors | 59 ms | 41 ms | 48 ms | 45% slower than Chromium | 22% slower than Firefox |
-| layout-inline-block | 43 ms | 30 ms | 45 ms | 41% slower than Chromium | 4% faster than Firefox |
-| layout-grid | 52 ms | 40 ms | 45 ms | 32% slower than Chromium | 16% slower than Firefox |
-| layout-flex | 47 ms | 36 ms | 44 ms | 30% slower than Chromium | 7% slower than Firefox |
-| css-text-shadow | 42 ms | 33 ms | 48 ms | 28% slower than Chromium | 14% faster than Firefox |
-| css-transform | 42 ms | 33 ms | 51 ms | 27% slower than Chromium | 21% faster than Firefox |
-| layout-block | 42 ms | 33 ms | 42 ms | 26% slower than Chromium | 1% faster than Firefox |
-| css-filter-blur | 42 ms | 34 ms | 51 ms | 24% slower than Chromium | 22% faster than Firefox |
-| css-gradient | 42 ms | 34 ms | 45 ms | 23% slower than Chromium | 8% faster than Firefox |
-| dom-style-reflow | 39 ms | 32 ms | 14 ms | 22% slower than Chromium | 179% slower than Firefox |
-| css-position-sticky | 42 ms | 34 ms | 50 ms | 22% slower than Chromium | 19% faster than Firefox |
-| css-box-shadow | 44 ms | 37 ms | 50 ms | 17% slower than Chromium | 15% faster than Firefox |
-| css-opacity | 42 ms | 38 ms | 46 ms | 10% slower than Chromium | 9% faster than Firefox |
-| css-plain | 42 ms | 38 ms | 46 ms | 10% slower than Chromium | 10% faster than Firefox |
+| js-regex | 89 ms | 9 ms | 15 ms | 923% slower than Chromium | 493% slower than Firefox |
+| dom-query | 84 ms | 10 ms | 12 ms | 708% slower than Chromium | 600% slower than Firefox |
+| js-loop | 307 ms | 40 ms | 32 ms | 662% slower than Chromium | 859% slower than Firefox |
+| dom-create | 43 ms | 7 ms | 9 ms | 552% slower than Chromium | 378% slower than Firefox |
+| js-json | 74 ms | 17 ms | 18 ms | 346% slower than Chromium | 311% slower than Firefox |
+| js-array-sort | 72 ms | 26 ms | 9 ms | 182% slower than Chromium | 700% slower than Firefox |
+| js-calls | 8 ms | 3 ms | 2 ms | 150% slower than Chromium | 300% slower than Firefox |
+| js-strings | 27 ms | 16 ms | 11 ms | 72% slower than Chromium | 145% slower than Firefox |
+| layout-grid | 52 ms | 31 ms | 48 ms | 68% slower than Chromium | 7% slower than Firefox |
+| layout-table | 56 ms | 38 ms | 48 ms | 49% slower than Chromium | 15% slower than Firefox |
+| layout-flex | 47 ms | 33 ms | 44 ms | 43% slower than Chromium | 8% slower than Firefox |
+| layout-inline-block | 43 ms | 30 ms | 43 ms | 41% slower than Chromium | 0% slower than Firefox |
+| css-opacity | 43 ms | 32 ms | 46 ms | 36% slower than Chromium | 7% faster than Firefox |
+| css-gradient | 44 ms | 32 ms | 48 ms | 36% slower than Chromium | 9% faster than Firefox |
+| css-filter-blur | 42 ms | 32 ms | 49 ms | 34% slower than Chromium | 16% faster than Firefox |
+| css-border-radius | 42 ms | 32 ms | 48 ms | 31% slower than Chromium | 14% faster than Firefox |
+| css-selectors | 58 ms | 45 ms | 49 ms | 31% slower than Chromium | 19% slower than Firefox |
+| dom-style-reflow | 39 ms | 30 ms | 14 ms | 29% slower than Chromium | 179% slower than Firefox |
+| css-transform | 42 ms | 33 ms | 52 ms | 27% slower than Chromium | 23% faster than Firefox |
+| css-box-shadow | 44 ms | 35 ms | 46 ms | 26% slower than Chromium | 4% faster than Firefox |
+| css-plain | 42 ms | 33 ms | 46 ms | 25% slower than Chromium | 9% faster than Firefox |
+| layout-block | 42 ms | 34 ms | 42 ms | 24% slower than Chromium | 1% faster than Firefox |
+| css-text-shadow | 43 ms | 38 ms | 46 ms | 14% slower than Chromium | 8% faster than Firefox |
+| css-position-sticky | 42 ms | 40 ms | 45 ms | 4% slower than Chromium | 6% faster than Firefox |
 
 ### Where Kyanite's time goes
 
@@ -1328,29 +1319,29 @@ Script tests use the time the page itself measured; the rest use load time.
 
 | step, all sites | total |
 |---|---|
-| js.turn | 19,326 ms |
-| net.headers | 13,441 ms |
-| frame | 9,289 ms |
-| js.script | 4,571 ms |
-| net.body | 2,281 ms |
-| text | 733 ms |
-| style | 589 ms |
-| layout | 545 ms |
+| net.headers | 22,381 ms |
+| js.turn | 21,418 ms |
+| frame | 10,118 ms |
+| js.script | 6,052 ms |
+| net.body | 3,958 ms |
+| text | 662 ms |
+| style | 632 ms |
+| layout | 563 ms |
 | parse | 378 ms |
-| construct | 193 ms |
-| media.decode.video | 5 ms |
+| construct | 208 ms |
+| media.decode.video | 8 ms |
 | media.decode.audio | 0 ms |
 
-<details><summary>example: 58 ms</summary>
+<details><summary>example: 134 ms</summary>
 
-2 requests, 2 KiB decoded, up to 1 at once; network busy 33 ms, summed 33 ms; protocols {'HTTP/2.0': 2}.
+2 requests, 2 KiB decoded, up to 1 at once; network busy 110 ms, summed 110 ms; protocols {'HTTP/2.0': 2}.
 
 | step | total | times |
 |---|---|---|
-| net.headers | 33 ms | 2 |
-| frame | 23 ms | 7 |
+| net.headers | 110 ms | 2 |
+| frame | 22 ms | 7 |
 | parse | 9 ms | 1 |
-| text | 5 ms | 11 |
+| text | 4 ms | 10 |
 | style | 1 ms | 14 |
 | construct | 1 ms | 13 |
 | js.turn | 1 ms | 7 |
@@ -1360,21 +1351,21 @@ Script tests use the time the page itself measured; the rest use load time.
 
 | slowest | took | started at | what |
 |---|---|---|---|
-| net.headers | 23 ms | 0 ms | https://example.com/ |
-| net.headers | 10 ms | 33 ms | https://example.com/s.js |
-| parse | 9 ms | 23 ms | https://example.com/ |
-| frame | 7 ms | 58 ms |  |
+| net.headers | 86 ms | 0 ms | https://example.com/ |
+| net.headers | 24 ms | 95 ms | https://example.com/s.js |
+| parse | 9 ms | 86 ms | https://example.com/ |
+| frame | 6 ms | 134 ms |  |
 | frame | 4 ms | 0 ms |  |
-| frame | 4 ms | 37 ms |  |
-| text | 3 ms | 58 ms |  |
-| frame | 3 ms | 65 ms |  |
-| frame | 3 ms | 68 ms |  |
-| frame | 2 ms | 41 ms |  |
+| frame | 4 ms | 96 ms |  |
+| frame | 3 ms | 141 ms |  |
+| text | 3 ms | 135 ms |  |
+| frame | 3 ms | 144 ms |  |
+| frame | 2 ms | 100 ms |  |
 | frame | 1 ms | 6 ms |  |
-| text | 1 ms | 38 ms |  |
+| text | 1 ms | 96 ms |  |
 | construct | 1 ms | 0 ms |  |
 | text | 1 ms | 1 ms |  |
-| js.turn | 0 ms | 57 ms | https://example.com/ |
+| js.script | 0 ms | 134 ms | https://example.com/s.js |
 
 | DOM call (separate, slower run) | times | took |
 |---|---|---|
@@ -1387,10 +1378,10 @@ Script tests use the time the page itself measured; the rest use load time.
 | __kind | 15 | 0 ms |
 | __children | 5 | 0 ms |
 | __create | 2 | 0 ms |
-| __document | 1 | 0 ms |
 | __setAttr | 1 | 0 ms |
 | __connected | 9 | 0 ms |
 | __queryOne | 1 | 0 ms |
+| __document | 1 | 0 ms |
 | __sibling | 6 | 0 ms |
 | __parent | 6 | 0 ms |
 | __child | 3 | 0 ms |
@@ -1400,123 +1391,123 @@ missing APIs the scripts mention: none
 
 </details>
 
-<details><summary>github: 1,836 ms</summary>
+<details><summary>github: 2,858 ms</summary>
 
-108 requests, 7,776 KiB decoded, up to 35 at once; network busy 626 ms, summed 2,163 ms; protocols {'HTTP/2.0': 108}.
+108 requests, 7,776 KiB decoded, up to 35 at once; network busy 1,711 ms, summed 5,371 ms; protocols {'HTTP/2.0': 108}.
 
 | step | total | times |
 |---|---|---|
-| net.headers | 1,792 ms | 108 |
-| js.turn | 1,039 ms | 127 |
-| js.script | 534 ms | 6 |
-| frame | 406 ms | 53 |
-| net.body | 372 ms | 108 |
-| text | 117 ms | 73 |
-| style | 70 ms | 92 |
-| layout | 23 ms | 92 |
-| parse | 16 ms | 1 |
-| construct | 14 ms | 92 |
+| net.headers | 4,390 ms | 108 |
+| js.turn | 2,104 ms | 129 |
+| js.script | 1,250 ms | 6 |
+| net.body | 981 ms | 108 |
+| frame | 408 ms | 55 |
+| text | 118 ms | 84 |
+| style | 66 ms | 96 |
+| layout | 23 ms | 96 |
+| parse | 17 ms | 1 |
+| construct | 14 ms | 96 |
 
 | slowest | took | started at | what |
 |---|---|---|---|
-| net.headers | 338 ms | 0 ms | https://github.com/stringmanolo/kyanite-browser |
-| js.turn | 320 ms | 784 ms | https://github.githubassets.com/assets/code-view-c85495ffab213afc.js |
-| js.script | 320 ms | 784 ms | https://github.githubassets.com/assets/code-view-c85495ffab213afc.js |
-| js.turn | 198 ms | 570 ms | https://github.githubassets.com/assets/core-ecc944df721024a4.js |
-| js.script | 198 ms | 570 ms | https://github.githubassets.com/assets/core-ecc944df721024a4.js |
-| js.turn | 190 ms | 1,354 ms | timer |
-| js.turn | 168 ms | 1,174 ms | timer |
-| frame | 96 ms | 458 ms |  |
-| frame | 61 ms | 1,111 ms |  |
-| text | 58 ms | 483 ms |  |
-| frame | 53 ms | 1,545 ms |  |
-| net.headers | 53 ms | 380 ms | https://github.githubassets.com/assets/github-ce3043acec3c407e.css |
-| net.headers | 51 ms | 380 ms | https://github.githubassets.com/assets/light_high_contrast-7a378cbb4cdfd17c.css |
-| net.headers | 50 ms | 381 ms | https://github.githubassets.com/assets/code-view.bba9de0cc81e71ba.module.css |
-| net.headers | 50 ms | 381 ms | https://github.githubassets.com/assets/primer-react-brand-css.8a0eee65c81a9278.module.css |
+| js.turn | 899 ms | 861 ms | https://github.githubassets.com/assets/code-view-c85495ffab213afc.js |
+| js.script | 899 ms | 861 ms | https://github.githubassets.com/assets/code-view-c85495ffab213afc.js |
+| js.turn | 494 ms | 1,830 ms | timer |
+| js.script | 335 ms | 510 ms | https://github.githubassets.com/assets/core-ecc944df721024a4.js |
+| js.turn | 335 ms | 510 ms | https://github.githubassets.com/assets/core-ecc944df721024a4.js |
+| net.headers | 212 ms | 0 ms | https://github.com/stringmanolo/kyanite-browser |
+| js.turn | 187 ms | 2,336 ms | timer |
+| net.headers | 100 ms | 261 ms | https://github.githubassets.com/assets/light-8a97673f00e497fa.css |
+| net.headers | 100 ms | 261 ms | https://github.githubassets.com/assets/dark-501a487bcb1eb636.css |
+| net.headers | 100 ms | 261 ms | https://github.githubassets.com/assets/light_high_contrast-7a378cbb4cdfd17c.css |
+| net.headers | 100 ms | 261 ms | https://github.githubassets.com/assets/dark_high_contrast-a35cd2e5c78dec3e.css |
+| net.headers | 98 ms | 264 ms | https://github.githubassets.com/assets/34019.bd7879412e763660.module.css |
+| net.headers | 98 ms | 264 ms | https://github.githubassets.com/assets/platform-025c223913033b6d.webp |
+| net.headers | 97 ms | 264 ms | https://github.githubassets.com/assets/changelog-f3cfe2d3a6b4818b.webp |
+| net.headers | 97 ms | 264 ms | https://github.githubassets.com/assets/changelog-dark-8aa733db00350e61.webp |
 
 | DOM call (separate, slower run) | times | took |
 |---|---|---|
-| __query | 674 | 47 ms |
-| __parent | 26999 | 14 ms |
-| __matches | 8644 | 14 ms |
-| __queryOne | 274 | 7 ms |
-| __getAttr | 5641 | 5 ms |
-| __tag | 5984 | 4 ms |
-| __root | 5163 | 3 ms |
-| __rect | 51 | 3 ms |
-| __setAttr | 554 | 2 ms |
-| __url | 256 | 2 ms |
+| __query | 440 | 46 ms |
+| __matches | 9279 | 14 ms |
+| __parent | 27488 | 14 ms |
+| __root | 17303 | 9 ms |
+| __queryOne | 271 | 7 ms |
+| __getAttr | 7223 | 6 ms |
+| __tag | 8515 | 6 ms |
+| __setAttr | 2089 | 5 ms |
+| __rect | 70 | 5 ms |
+| __insert | 784 | 4 ms |
 | __cookieSet | 3 | 2 ms |
-| __namespace | 1504 | 1 ms |
-| __kind | 2246 | 1 ms |
-| __child | 1166 | 1 ms |
+| __create | 740 | 2 ms |
+| __kind | 3023 | 2 ms |
+| __url | 259 | 2 ms |
+| __setHtml | 16 | 1 ms |
+| __connected | 1661 | 1 ms |
 | __computed | 4 | 1 ms |
-| __sibling | 1250 | 1 ms |
-| __insert | 202 | 1 ms |
-| __create | 199 | 1 ms |
-| __getText | 353 | 1 ms |
-| __setText | 75 | 0 ms |
+| __namespace | 949 | 1 ms |
+| __setText | 127 | 1 ms |
+| __child | 693 | 1 ms |
 
 missing APIs the scripts mention: none
 
 </details>
 
-<details><summary>duckduckgo: 749 ms</summary>
+<details><summary>duckduckgo: 977 ms</summary>
 
-74 requests, 3,492 KiB decoded, up to 30 at once; network busy 222 ms, summed 1,312 ms; protocols {'HTTP/2.0': 74}.
+74 requests, 3,492 KiB decoded, up to 30 at once; network busy 492 ms, summed 3,373 ms; protocols {'HTTP/2.0': 74}.
 
 | step | total | times |
 |---|---|---|
-| frame | 3,619 ms | 493 |
-| net.headers | 1,056 ms | 74 |
-| js.turn | 885 ms | 1044 |
-| net.body | 256 ms | 74 |
-| style | 167 ms | 990 |
-| layout | 112 ms | 990 |
-| js.script | 107 ms | 35 |
-| text | 83 ms | 914 |
-| construct | 40 ms | 990 |
-| parse | 15 ms | 1 |
+| frame | 4,326 ms | 570 |
+| net.headers | 2,548 ms | 74 |
+| js.turn | 1,003 ms | 1195 |
+| net.body | 825 ms | 74 |
+| style | 232 ms | 1144 |
+| layout | 146 ms | 1144 |
+| js.script | 108 ms | 35 |
+| text | 81 ms | 944 |
+| construct | 63 ms | 1144 |
+| parse | 16 ms | 1 |
 
 | slowest | took | started at | what |
 |---|---|---|---|
-| js.turn | 240 ms | 434 ms | timer |
-| js.turn | 124 ms | 280 ms | timer |
-| js.turn | 95 ms | 1,055 ms | timer |
-| frame | 80 ms | 675 ms |  |
-| net.headers | 60 ms | 0 ms | https://duckduckgo.com/ |
-| text | 49 ms | 690 ms |  |
-| js.script | 26 ms | 169 ms | https://duckduckgo.com/static-pages/home-desktop/_next/static/chunks/20bfg_ybcowxw.js |
-| js.turn | 24 ms | 171 ms | https://duckduckgo.com/ |
-| js.turn | 22 ms | 906 ms | timer |
-| frame | 21 ms | 259 ms |  |
-| frame | 20 ms | 114 ms |  |
-| frame | 20 ms | 94 ms |  |
-| net.headers | 19 ms | 93 ms | https://duckduckgo.com/static-pages/home-desktop/_next/static/chunks/187szxdtjwt-d.js |
-| net.headers | 19 ms | 94 ms | https://duckduckgo.com/static-pages/home-desktop/_next/static/iNjP32Eapdc1ogYurrvFA/_buildManifest.js |
-| net.headers | 19 ms | 93 ms | https://duckduckgo.com/static-pages/home-desktop/_next/static/chunks/28-kyxhsh6gh2.js |
+| js.turn | 240 ms | 648 ms | timer |
+| js.turn | 181 ms | 435 ms | timer |
+| net.headers | 134 ms | 0 ms | https://duckduckgo.com/ |
+| js.turn | 98 ms | 1,269 ms | timer |
+| frame | 80 ms | 890 ms |  |
+| text | 49 ms | 904 ms |  |
+| net.headers | 48 ms | 196 ms | https://duckduckgo.com/static-assets/font/DuckSansProduct-Medium.woff2 |
+| net.headers | 48 ms | 196 ms | https://duckduckgo.com/static-assets/font/DuckSansDisplay-Regular.woff2 |
+| net.headers | 48 ms | 196 ms | https://duckduckgo.com/static-assets/font/DuckSansProduct-Bold.woff2 |
+| net.headers | 48 ms | 196 ms | https://duckduckgo.com/static-assets/font/DuckSansDisplay-Medium.woff2 |
+| net.headers | 48 ms | 196 ms | https://duckduckgo.com/static-assets/font/DuckSansDisplay-Bold.woff2 |
+| net.headers | 48 ms | 196 ms | https://duckduckgo.com/static-pages/home-desktop/_next/static/chunks/1jwmc8_yq71s-.js |
+| net.headers | 48 ms | 196 ms | https://duckduckgo.com/static-pages/home-desktop/_next/static/chunks/187szxdtjwt-d.js |
+| net.headers | 48 ms | 196 ms | https://duckduckgo.com/static-pages/home-desktop/_next/static/chunks/1c4o-bgoenv2s.js |
+| net.headers | 48 ms | 196 ms | https://duckduckgo.com/static-pages/home-desktop/_next/static/chunks/1hw13uxi8czao.js |
 
 | DOM call (separate, slower run) | times | took |
 |---|---|---|
-| __query | 5355 | 524 ms |
-| __runScript | 4 | 78 ms |
-| __setAttr | 5494 | 42 ms |
-| __matches | 5359 | 37 ms |
-| __root | 10664 | 16 ms |
-| __parent | 15340 | 12 ms |
-| __getAttr | 6365 | 9 ms |
-| __tag | 7628 | 5 ms |
+| __query | 5253 | 480 ms |
+| __runScript | 4 | 134 ms |
+| __setAttr | 5478 | 42 ms |
+| __matches | 5257 | 37 ms |
+| __root | 10562 | 18 ms |
+| __parent | 15244 | 12 ms |
+| __getAttr | 6333 | 9 ms |
+| __tag | 7631 | 5 ms |
 | __insert | 1679 | 4 ms |
 | __create | 1715 | 4 ms |
 | __url | 714 | 2 ms |
-| __kind | 2330 | 1 ms |
+| __kind | 2330 | 2 ms |
 | __computed | 24 | 1 ms |
-| __connected | 1726 | 1 ms |
-| __namespace | 1483 | 1 ms |
+| __connected | 1729 | 1 ms |
+| __namespace | 1487 | 1 ms |
 | __rect | 16 | 1 ms |
-| __queryOne | 142 | 1 ms |
 | __outer | 436 | 1 ms |
+| __queryOne | 142 | 1 ms |
 | __text | 197 | 0 ms |
 | __getText | 77 | 0 ms |
 
@@ -1524,79 +1515,79 @@ missing APIs the scripts mention: none
 
 </details>
 
-<details><summary>google: 1,079 ms</summary>
+<details><summary>google: 1,201 ms</summary>
 
-15 requests, 3,095 KiB decoded, up to 6 at once; network busy 438 ms, summed 540 ms; protocols {'HTTP/2.0': 15}.
+17 requests, 3,120 KiB decoded, up to 8 at once; network busy 578 ms, summed 935 ms; protocols {'HTTP/2.0': 17}.
 
 | step | total | times |
 |---|---|---|
-| js.turn | 827 ms | 98 |
-| net.headers | 428 ms | 15 |
-| js.script | 228 ms | 16 |
-| net.body | 112 ms | 15 |
-| frame | 99 ms | 24 |
+| js.turn | 810 ms | 94 |
+| net.headers | 668 ms | 17 |
+| net.body | 267 ms | 17 |
+| js.script | 225 ms | 18 |
+| frame | 90 ms | 26 |
+| style | 16 ms | 62 |
 | parse | 15 ms | 1 |
-| style | 14 ms | 56 |
-| text | 13 ms | 38 |
-| layout | 4 ms | 56 |
-| construct | 3 ms | 56 |
+| text | 13 ms | 40 |
+| layout | 5 ms | 62 |
+| construct | 3 ms | 62 |
 
 | slowest | took | started at | what |
 |---|---|---|---|
-| js.turn | 400 ms | 618 ms | timer |
-| js.script | 178 ms | 259 ms | https://www.google.com/xjs/_/js/k=xjs.hd.en.3czMdwt0UWY.2023.O/am=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA |
-| js.turn | 173 ms | 263 ms | https://www.google.com/ |
-| js.turn | 156 ms | 442 ms | timer |
-| net.headers | 120 ms | 0 ms | https://www.google.com/ |
-| net.body | 47 ms | 696 ms | https://www.google.com/xjs/_/js/k=xjs.hd.en.3czMdwt0UWY.2023.O/ck=xjs.hd.XDYTkIvHWIY.L.F4.O/am=AAAQAAAAAAAAAAA |
-| net.headers | 45 ms | 651 ms | https://www.google.com/xjs/_/js/k=xjs.hd.en.3czMdwt0UWY.2023.O/ck=xjs.hd.XDYTkIvHWIY.L.F4.O/am=AAAQAAAAAAAAAAA |
-| net.headers | 41 ms | 457 ms | https://www.google.com/xjs/_/js/k=xjs.hd.en.3czMdwt0UWY.2023.O/ck=xjs.hd.XDYTkIvHWIY.L.F4.O/am=AAAQAAAAAAAAAAA |
-| net.headers | 34 ms | 910 ms | https://www.google.com/xjs/_/js/k=xjs.hd.en.3czMdwt0UWY.2023.O/ck=xjs.hd.XDYTkIvHWIY.L.F4.O/am=AAAQAAAAAAAAAAA |
-| js.script | 33 ms | 215 ms | https://www.gstatic.com/og/_/js/k=og.asy.en_US.GGP6UZC4ddk.2019.O/rt=j/m=_ac,_awd,ada,lldp,qads,abld/exm=/d=1/ |
-| net.headers | 32 ms | 972 ms | https://www.google.com/xjs/_/js/k=xjs.hd.en.3czMdwt0UWY.2023.O/ck=xjs.hd.XDYTkIvHWIY.L.F4.O/am=AAAQAAAAAAAAAAA |
-| js.turn | 31 ms | 217 ms | https://www.google.com/ |
-| net.headers | 28 ms | 151 ms | https://www.gstatic.com/og/_/ss/k=og.asy.j2eylnCa2Lw.L.F4.O/m=ll_tdm,adcgm3,ll_fw,abld/excm=/d=1/ed=1/ct=zgms/ |
-| net.headers | 28 ms | 149 ms | https://www.google.com/xjs/_/ss/k=xjs.hd.XDYTkIvHWIY.L.F4.O/am=AAAQAAAAAAAAAAAAACAAAAAAAAAAAQAAAAAAAAAAAAAAAAA |
-| net.headers | 27 ms | 550 ms | https://www.google.com/xjs/_/js/k=xjs.hd.en.3czMdwt0UWY.2023.O/ck=xjs.hd.XDYTkIvHWIY.L.F4.O/am=AAAQAAAAAAAAAAA |
+| js.turn | 360 ms | 746 ms | timer |
+| js.script | 178 ms | 402 ms | https://www.google.com/xjs/_/js/k=xjs.hd.en.3czMdwt0UWY.2023.O/am=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA |
+| js.turn | 173 ms | 407 ms | https://www.google.com/ |
+| js.turn | 149 ms | 586 ms | timer |
+| net.body | 140 ms | 199 ms | https://www.google.com/xjs/_/js/k=xjs.hd.en.3czMdwt0UWY.2023.O/am=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA |
+| net.headers | 126 ms | 0 ms | https://www.google.com/ |
+| net.headers | 81 ms | 160 ms | https://www.gstatic.com/og/_/ss/k=og.asy.j2eylnCa2Lw.L.F4.O/m=ll_tdm,adcgm3,ll_fw,abld/excm=/d=1/ed=1/ct=zgms/ |
+| net.headers | 60 ms | 160 ms | https://fonts.gstatic.com/s/googlesans/v29/4UaGrENHsxJlGDuGo1OIlL3Owp4.woff2 |
+| js.turn | 57 ms | 1,145 ms | response |
+| net.headers | 54 ms | 164 ms | https://www.gstatic.com/og/_/js/k=og.asy.en_US.GGP6UZC4ddk.2019.O/rt=j/m=_ac,_awd,ada,lldp,qads,abld/exm=/d=1/ |
+| net.headers | 47 ms | 777 ms | https://www.google.com/xjs/_/js/k=xjs.hd.en.3czMdwt0UWY.2023.O/ck=xjs.hd.XDYTkIvHWIY.L.F4.O/am=AAAQAAAAAAAAAAA |
+| net.headers | 41 ms | 158 ms | https://www.google.com/xjs/_/ss/k=xjs.hd.XDYTkIvHWIY.L.F4.O/am=AAAQAAAAAAAAAAAAACAAAAAAAAAAAQAAAAAAAAAAAAAAAAA |
+| net.headers | 34 ms | 164 ms | https://www.google.com/xjs/_/js/k=xjs.hd.en.3czMdwt0UWY.2023.O/am=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA |
+| net.headers | 34 ms | 598 ms | https://www.google.com/xjs/_/js/k=xjs.hd.en.3czMdwt0UWY.2023.O/ck=xjs.hd.XDYTkIvHWIY.L.F4.O/am=AAAQAAAAAAAAAAA |
+| js.script | 33 ms | 365 ms | https://www.gstatic.com/og/_/js/k=og.asy.en_US.GGP6UZC4ddk.2019.O/rt=j/m=_ac,_awd,ada,lldp,qads,abld/exm=/d=1/ |
 
 | DOM call (separate, slower run) | times | took |
 |---|---|---|
-| __runScript | 7 | 190 ms |
-| __query | 460 | 13 ms |
-| __computed | 151 | 10 ms |
-| __rect | 95 | 8 ms |
-| __getAttr | 10679 | 7 ms |
-| __parent | 10473 | 5 ms |
-| __insert | 32 | 4 ms |
-| __matches | 677 | 2 ms |
-| __queryOne | 140 | 2 ms |
-| __url | 215 | 1 ms |
+| __runScript | 7 | 363 ms |
+| __query | 445 | 12 ms |
+| __computed | 147 | 11 ms |
+| __getAttr | 10115 | 7 ms |
+| __parent | 9843 | 5 ms |
+| __insert | 31 | 4 ms |
+| __rect | 93 | 3 ms |
+| __matches | 644 | 2 ms |
+| __queryOne | 137 | 2 ms |
 | __setHtml | 10 | 1 ms |
-| __setAttr | 194 | 1 ms |
-| __root | 1119 | 1 ms |
-| __tag | 877 | 1 ms |
-| __connected | 661 | 0 ms |
-| __kind | 505 | 0 ms |
+| __url | 205 | 1 ms |
+| __setAttr | 188 | 1 ms |
+| __root | 1086 | 1 ms |
+| __tag | 863 | 1 ms |
+| __connected | 627 | 0 ms |
+| __kind | 499 | 0 ms |
 | __setText | 2 | 0 ms |
-| __namespace | 277 | 0 ms |
-| __create | 36 | 0 ms |
-| __getHtml | 66 | 0 ms |
+| __namespace | 272 | 0 ms |
+| __create | 35 | 0 ms |
+| __removeAttr | 102 | 0 ms |
 
 missing APIs the scripts mention: none
 
 </details>
 
-<details><summary>stringmanolo: 3,201 ms</summary>
+<details><summary>stringmanolo: 3,347 ms</summary>
 
-6 requests, 985 KiB decoded, up to 3 at once; network busy 153 ms, summed 203 ms; protocols {'HTTP/2.0': 6}.
+6 requests, 985 KiB decoded, up to 3 at once; network busy 295 ms, summed 394 ms; protocols {'HTTP/2.0': 6}.
 
 | step | total | times |
 |---|---|---|
-| js.turn | 191 ms | 43 |
-| net.headers | 166 ms | 6 |
-| frame | 57 ms | 16 |
+| net.headers | 335 ms | 6 |
+| js.turn | 236 ms | 45 |
+| net.body | 59 ms | 6 |
+| frame | 56 ms | 16 |
 | js.script | 38 ms | 2 |
-| net.body | 36 ms | 6 |
 | text | 12 ms | 20 |
 | parse | 9 ms | 1 |
 | style | 2 ms | 30 |
@@ -1605,39 +1596,39 @@ missing APIs the scripts mention: none
 
 | slowest | took | started at | what |
 |---|---|---|---|
-| js.turn | 123 ms | 3,137 ms | timer |
-| js.script | 38 ms | 98 ms | https://stringmanolo.qzz.io/assets/index-CtL5pFWs.js |
-| js.turn | 38 ms | 98 ms | https://stringmanolo.qzz.io/assets/index-CtL5pFWs.js |
-| net.headers | 37 ms | 0 ms | https://stringmanolo.qzz.io/ |
-| net.headers | 33 ms | 3,137 ms | https://www.googletagmanager.com/gtag/js?id=G-30E9FN6L5S |
-| net.body | 31 ms | 3,170 ms | https://www.googletagmanager.com/gtag/js?id=G-30E9FN6L5S |
-| net.headers | 31 ms | 46 ms | https://stringmanolo.qzz.io/assets/index-CtL5pFWs.js |
-| net.headers | 27 ms | 72 ms | https://stringmanolo.qzz.io/fonts/oxygen-regular.woff2 |
-| net.headers | 25 ms | 46 ms | https://stringmanolo.qzz.io/assets/index-BylFwVmX.css |
-| frame | 17 ms | 149 ms |  |
-| js.turn | 16 ms | 3,263 ms | timer |
-| net.headers | 14 ms | 72 ms | https://stringmanolo.qzz.io/fonts/oxygen-700.woff2 |
-| text | 11 ms | 149 ms |  |
-| parse | 9 ms | 37 ms | https://stringmanolo.qzz.io/ |
-| js.turn | 8 ms | 140 ms | timer |
+| js.turn | 168 ms | 3,238 ms | timer |
+| net.headers | 111 ms | 0 ms | https://stringmanolo.qzz.io/ |
+| net.headers | 79 ms | 3,238 ms | https://www.googletagmanager.com/gtag/js?id=G-30E9FN6L5S |
+| net.headers | 38 ms | 121 ms | https://stringmanolo.qzz.io/assets/index-CtL5pFWs.js |
+| js.turn | 38 ms | 200 ms | https://stringmanolo.qzz.io/assets/index-CtL5pFWs.js |
+| js.script | 38 ms | 200 ms | https://stringmanolo.qzz.io/assets/index-CtL5pFWs.js |
+| net.headers | 38 ms | 157 ms | https://stringmanolo.qzz.io/fonts/oxygen-700.woff2 |
+| net.headers | 36 ms | 121 ms | https://stringmanolo.qzz.io/assets/index-BylFwVmX.css |
+| net.headers | 33 ms | 157 ms | https://stringmanolo.qzz.io/fonts/oxygen-regular.woff2 |
+| net.body | 30 ms | 3,317 ms | https://www.googletagmanager.com/gtag/js?id=G-30E9FN6L5S |
+| net.body | 26 ms | 159 ms | https://stringmanolo.qzz.io/assets/index-CtL5pFWs.js |
+| frame | 17 ms | 250 ms |  |
+| js.turn | 17 ms | 3,410 ms | timer |
+| text | 11 ms | 251 ms |  |
+| parse | 9 ms | 112 ms | https://stringmanolo.qzz.io/ |
 
 | DOM call (separate, slower run) | times | took |
 |---|---|---|
-| __runScript | 1 | 120 ms |
-| __setAttr | 258 | 1 ms |
+| __runScript | 1 | 190 ms |
 | __cookieSet | 5 | 1 ms |
+| __setAttr | 258 | 1 ms |
 | __getAttr | 529 | 0 ms |
-| __url | 84 | 0 ms |
-| __query | 45 | 0 ms |
-| __matches | 55 | 0 ms |
+| __query | 44 | 0 ms |
 | __setText | 55 | 0 ms |
+| __url | 84 | 0 ms |
+| __matches | 54 | 0 ms |
 | __insert | 97 | 0 ms |
-| __root | 368 | 0 ms |
+| __root | 367 | 0 ms |
 | __tag | 400 | 0 ms |
 | __create | 96 | 0 ms |
 | __parent | 261 | 0 ms |
-| __kind | 173 | 0 ms |
 | __queryOne | 23 | 0 ms |
+| __kind | 173 | 0 ms |
 | __children | 110 | 0 ms |
 | __cookieGet | 15 | 0 ms |
 | __connected | 103 | 0 ms |
@@ -1648,125 +1639,125 @@ missing APIs the scripts mention: none
 
 </details>
 
-<details><summary>kyanitechat: 236 ms</summary>
+<details><summary>kyanitechat: 607 ms</summary>
 
-18 requests, 1,234 KiB decoded, up to 3 at once; network busy 81 ms, summed 86 ms; protocols {'HTTP/2.0': 18}.
+18 requests, 1,234 KiB decoded, up to 3 at once; network busy 459 ms, summed 538 ms; protocols {'HTTP/2.0': 18}.
 
 | step | total | times |
 |---|---|---|
-| js.turn | 4,333 ms | 483 |
-| js.script | 182 ms | 4 |
-| net.headers | 80 ms | 18 |
+| js.turn | 4,614 ms | 446 |
+| net.headers | 497 ms | 18 |
+| js.script | 464 ms | 4 |
+| net.body | 41 ms | 18 |
 | frame | 28 ms | 8 |
-| parse | 10 ms | 1 |
+| parse | 11 ms | 1 |
 | text | 9 ms | 18 |
-| net.body | 7 ms | 18 |
 | style | 3 ms | 21 |
 | construct | 2 ms | 21 |
 | layout | 1 ms | 21 |
 
 | slowest | took | started at | what |
 |---|---|---|---|
-| js.turn | 4,082 ms | 262 ms | __deliver |
-| js.script | 181 ms | 54 ms | https://stringmanolo.github.io/KyaniteChat/app.js |
-| js.turn | 176 ms | 54 ms | https://stringmanolo.github.io/KyaniteChat/app.js |
-| net.headers | 16 ms | 0 ms | https://stringmanolo.github.io/KyaniteChat |
-| parse | 10 ms | 16 ms | https://stringmanolo.github.io/KyaniteChat/ |
-| frame | 7 ms | 31 ms |  |
-| frame | 5 ms | 236 ms |  |
-| net.headers | 5 ms | 230 ms | https://stringmanolo.github.io/KyaniteChat/modules/crypto.worker.js |
-| net.headers | 5 ms | 222 ms | https://stringmanolo.github.io/KyaniteChat/wallpaper.jpg |
-| frame | 4 ms | 0 ms |  |
-| net.headers | 4 ms | 58 ms | https://stringmanolo.github.io/KyaniteChat/modules/session.js |
-| net.headers | 4 ms | 75 ms | https://stringmanolo.github.io/KyaniteChat/strings.js |
-| net.headers | 4 ms | 114 ms | https://stringmanolo.github.io/KyaniteChat/modules/trystero-nostr.js |
-| net.headers | 4 ms | 122 ms | https://stringmanolo.github.io/KyaniteChat/modules/trystero-mqtt.js |
-| net.headers | 4 ms | 25 ms | https://stringmanolo.github.io/KyaniteChat/desktop.css |
+| js.turn | 4,114 ms | 633 ms | __deliver |
+| js.script | 463 ms | 143 ms | https://stringmanolo.github.io/KyaniteChat/app.js |
+| js.turn | 424 ms | 143 ms | https://stringmanolo.github.io/KyaniteChat/app.js |
+| net.headers | 85 ms | 0 ms | https://stringmanolo.github.io/KyaniteChat |
+| net.headers | 40 ms | 273 ms | https://stringmanolo.github.io/KyaniteChat/presets.js |
+| net.headers | 32 ms | 567 ms | https://stringmanolo.github.io/KyaniteChat/modules/crypto.worker.js |
+| net.headers | 32 ms | 559 ms | https://stringmanolo.github.io/KyaniteChat/wallpaper.jpg |
+| net.headers | 26 ms | 314 ms | https://stringmanolo.github.io/KyaniteChat/modules/onion-transport.js |
+| net.headers | 26 ms | 432 ms | https://stringmanolo.github.io/KyaniteChat/modules/trystero-mqtt.js |
+| net.headers | 24 ms | 404 ms | https://stringmanolo.github.io/KyaniteChat/modules/trystero-nostr.js |
+| net.headers | 24 ms | 95 ms | https://stringmanolo.github.io/KyaniteChat/desktop.css |
+| net.headers | 23 ms | 97 ms | https://stringmanolo.github.io/KyaniteChat/app.js |
+| net.headers | 23 ms | 97 ms | https://stringmanolo.github.io/KyaniteChat/invite.js |
+| net.headers | 22 ms | 248 ms | https://stringmanolo.github.io/KyaniteChat/modules/identity.js |
+| net.headers | 21 ms | 341 ms | https://stringmanolo.github.io/KyaniteChat/modules/trystero-torrent.js |
 
 | DOM call (separate, slower run) | times | took |
 |---|---|---|
-| __wasmCall | 421 | 8,160 ms |
-| __query | 21227 | 98 ms |
-| __getAttr | 39004 | 33 ms |
-| __matches | 1946 | 14 ms |
-| __getText | 9975 | 10 ms |
-| __root | 2785 | 8 ms |
+| __wasmCall | 421 | 8,184 ms |
+| __query | 20842 | 98 ms |
+| __getAttr | 38304 | 33 ms |
+| __matches | 1911 | 14 ms |
+| __getText | 9800 | 10 ms |
+| __root | 2750 | 8 ms |
 | __computed | 1 | 5 ms |
 | __rect | 9 | 3 ms |
 | __parent | 2208 | 1 ms |
-| __setHtml | 25 | 1 ms |
-| __queryOne | 113 | 1 ms |
 | __setText | 349 | 1 ms |
+| __queryOne | 113 | 1 ms |
+| __setHtml | 25 | 1 ms |
 | __children | 911 | 1 ms |
-| __wasmCompile | 3 | 1 ms |
-| __tag | 867 | 1 ms |
 | __crypto | 15 | 1 ms |
+| __wasmCompile | 3 | 1 ms |
+| __tag | 867 | 0 ms |
+| __wasmSpan | 422 | 0 ms |
 | __setAttr | 210 | 0 ms |
 | __kind | 745 | 0 ms |
-| __wasmSpan | 422 | 0 ms |
-| __insert | 150 | 0 ms |
+| __wasmInstantiate | 7 | 0 ms |
 
 missing APIs the scripts mention: none
 
 </details>
 
-<details><summary>w3schools-video: 4,303 ms</summary>
+<details><summary>w3schools-video: 5,241 ms</summary>
 
-73 requests, 7,132 KiB decoded, up to 37 at once; network busy 2,387 ms, summed 5,619 ms; protocols {'HTTP/2.0': 73}.
+73 requests, 7,131 KiB decoded, up to 38 at once; network busy 3,208 ms, summed 7,316 ms; protocols {'HTTP/2.0': 73}.
 
 | step | total | times |
 |---|---|---|
-| net.headers | 5,160 ms | 73 |
-| js.turn | 4,221 ms | 1916 |
-| frame | 3,086 ms | 1308 |
-| js.script | 1,182 ms | 23 |
-| net.body | 458 ms | 73 |
-| style | 138 ms | 2623 |
-| text | 133 ms | 1352 |
-| layout | 101 ms | 2623 |
-| construct | 41 ms | 2623 |
+| net.headers | 6,735 ms | 73 |
+| js.turn | 4,907 ms | 2032 |
+| frame | 3,281 ms | 1440 |
+| js.script | 1,478 ms | 23 |
+| net.body | 581 ms | 73 |
+| style | 133 ms | 2888 |
+| layout | 105 ms | 2888 |
+| text | 94 ms | 1416 |
+| construct | 40 ms | 2888 |
 | parse | 17 ms | 1 |
-| media.decode.video | 5 ms | 2 |
+| media.decode.video | 8 ms | 2 |
 | media.decode.audio | 0 ms | 14 |
 
 | slowest | took | started at | what |
 |---|---|---|---|
-| js.turn | 1,006 ms | 3,443 ms | timer |
-| js.turn | 862 ms | 2,571 ms | response |
-| js.turn | 723 ms | 412 ms | https://www.w3schools.com/html/html5_video.asp |
-| js.script | 723 ms | 412 ms | https://www.w3schools.com/html/html5_video.asp#inline-5 |
-| net.headers | 516 ms | 586 ms | https://sync.sparteo.com/crossfire.js |
-| net.headers | 473 ms | 2,949 ms | https://cdn.viously.com/js/sdk/boot.js |
-| net.headers | 472 ms | 3,445 ms | https://sonar.viously.com/9781170115474/js?w=https%3A%2F%2Fwww.w3schools.com%2Fhtml%2Fhtml5_video.asp&c=https% |
-| js.turn | 355 ms | 4,454 ms | timer |
-| js.turn | 280 ms | 1,437 ms | __loaded |
-| net.body | 246 ms | 3,917 ms | https://sonar.viously.com/9781170115474/js?w=https%3A%2F%2Fwww.w3schools.com%2Fhtml%2Fhtml5_video.asp&c=https% |
-| net.headers | 162 ms | 98 ms | https://www.w3schools.com/html/mov_bbb.mp4 |
-| js.turn | 155 ms | 255 ms | https://www.w3schools.com/html/html5_video.asp |
-| js.script | 155 ms | 255 ms | https://static.fastcmp.com/fast-cmp-stub.js |
-| js.script | 118 ms | 1,135 ms | https://www.w3schools.com/html/html5_video.asp#inline-6 |
-| js.turn | 118 ms | 1,135 ms | https://www.w3schools.com/html/html5_video.asp |
+| js.turn | 1,264 ms | 4,127 ms | timer |
+| js.turn | 1,015 ms | 3,101 ms | response |
+| js.turn | 984 ms | 564 ms | https://www.w3schools.com/html/html5_video.asp |
+| js.script | 984 ms | 564 ms | https://www.w3schools.com/html/html5_video.asp#inline-5 |
+| net.headers | 643 ms | 4,130 ms | https://sonar.viously.com/6277358300814/js?w=https%3A%2F%2Fwww.w3schools.com%2Fhtml%2Fhtml5_video.asp&c=https% |
+| net.headers | 608 ms | 842 ms | https://sync.sparteo.com/crossfire.js |
+| net.headers | 598 ms | 3,506 ms | https://cdn.viously.com/js/sdk/boot.js |
+| js.turn | 360 ms | 5,396 ms | timer |
+| net.body | 309 ms | 4,773 ms | https://sonar.viously.com/6277358300814/js?w=https%3A%2F%2Fwww.w3schools.com%2Fhtml%2Fhtml5_video.asp&c=https% |
+| js.turn | 284 ms | 1,834 ms | __loaded |
+| net.headers | 208 ms | 0 ms | https://www.w3schools.com/html/html5_video.asp |
+| js.script | 206 ms | 356 ms | https://static.fastcmp.com/fast-cmp-stub.js |
+| js.turn | 206 ms | 356 ms | https://www.w3schools.com/html/html5_video.asp |
+| net.headers | 133 ms | 5,097 ms | https://cdn.viously.com/js/sdk/meta.js |
+| net.headers | 111 ms | 235 ms | https://www.w3schools.com/html/mov_bbb.mp4 |
 
 | DOM call (separate, slower run) | times | took |
 |---|---|---|
-| __runScript | 16 | 2,456 ms |
-| __query | 5170 | 976 ms |
+| __runScript | 16 | 3,283 ms |
+| __query | 5092 | 877 ms |
 | __child | 151581 | 88 ms |
-| __parent | 173813 | 84 ms |
-| __sibling | 128552 | 78 ms |
-| __rect | 376 | 72 ms |
+| __parent | 173901 | 84 ms |
+| __sibling | 128552 | 77 ms |
+| __rect | 376 | 70 ms |
 | __tag | 72338 | 42 ms |
 | __namespace | 63030 | 42 ms |
-| __matches | 5114 | 39 ms |
-| __children | 5607 | 35 ms |
-| __queryOne | 396 | 24 ms |
-| __root | 24276 | 24 ms |
-| __getAttr | 22937 | 18 ms |
+| __matches | 5041 | 35 ms |
+| __children | 5607 | 34 ms |
+| __root | 24211 | 23 ms |
+| __queryOne | 401 | 23 ms |
+| __getAttr | 22942 | 19 ms |
 | __url | 2581 | 8 ms |
 | __setAttr | 3755 | 6 ms |
 | __setHtml | 227 | 6 ms |
-| __attrNames | 4248 | 5 ms |
 | __kind | 9508 | 5 ms |
+| __attrNames | 4248 | 5 ms |
 | __create | 2829 | 4 ms |
 | __insert | 220 | 2 ms |
 
@@ -1774,63 +1765,63 @@ missing APIs the scripts mention: document.createElement('div').showPopover
 
 </details>
 
-<details><summary>youtube: 6,761 ms</summary>
+<details><summary>youtube: 6,911 ms</summary>
 
-120 requests, 21,574 KiB decoded, up to 42 at once; network busy 1,235 ms, summed 5,735 ms; protocols {'HTTP/2.0': 120}.
+120 requests, 21,609 KiB decoded, up to 42 at once; network busy 1,865 ms, summed 8,273 ms; protocols {'HTTP/2.0': 120}.
 
 | step | total | times |
 |---|---|---|
-| js.turn | 7,070 ms | 939 |
-| net.headers | 4,699 ms | 120 |
-| js.script | 1,542 ms | 47 |
-| frame | 1,267 ms | 225 |
-| net.body | 1,036 ms | 120 |
-| style | 143 ms | 613 |
-| layout | 126 ms | 613 |
-| text | 110 ms | 414 |
-| construct | 54 ms | 613 |
+| net.headers | 7,072 ms | 120 |
+| js.turn | 6,986 ms | 924 |
+| js.script | 1,735 ms | 47 |
+| frame | 1,212 ms | 201 |
+| net.body | 1,200 ms | 120 |
+| style | 128 ms | 582 |
+| layout | 110 ms | 582 |
+| text | 82 ms | 388 |
+| construct | 48 ms | 582 |
 | parse | 12 ms | 1 |
 
 | slowest | took | started at | what |
 |---|---|---|---|
-| js.turn | 1,459 ms | 3,298 ms | timer |
-| js.script | 1,011 ms | 1,361 ms | https://www.youtube.com/s/_/ytmainappweb/_/js/k=ytmainappweb.base_module_set.en_US.7y4BxdKEazE.2021.O/am=AAAAA |
-| js.turn | 1,006 ms | 1,366 ms | https://www.youtube.com/watch?v=Q340lUPsjqk |
-| net.body | 636 ms | 118 ms | https://www.youtube.com/watch?v=Q340lUPsjqk |
-| js.turn | 372 ms | 5,292 ms | response |
-| js.turn | 348 ms | 4,843 ms | timer |
-| js.turn | 348 ms | 6,962 ms | response |
-| js.turn | 300 ms | 6,513 ms | timer |
-| js.script | 293 ms | 974 ms | https://www.youtube.com/s/player/e03ac44d/player_es6_tcl.vflset/en_US/base.js |
-| js.turn | 283 ms | 984 ms | https://www.youtube.com/watch?v=Q340lUPsjqk |
-| js.turn | 243 ms | 2,540 ms | timer |
-| js.turn | 238 ms | 3,042 ms | timer |
-| net.headers | 118 ms | 0 ms | https://youtube.com/watch?v=Q340lUPsjqk |
-| net.body | 94 ms | 813 ms | https://www.youtube.com/s/_/ytmainappweb/_/js/k=ytmainappweb.base_module_set.en_US.7y4BxdKEazE.2021.O/am=AAAAA |
-| js.turn | 92 ms | 6,870 ms | response |
+| js.turn | 1,429 ms | 3,595 ms | timer |
+| js.script | 1,124 ms | 1,529 ms | https://www.youtube.com/s/_/ytmainappweb/_/js/k=ytmainappweb.base_module_set.en_US.7y4BxdKEazE.2021.O/am=AAAAA |
+| js.turn | 1,120 ms | 1,533 ms | https://www.youtube.com/watch?v=Q340lUPsjqk |
+| net.body | 653 ms | 223 ms | https://www.youtube.com/watch?v=Q340lUPsjqk |
+| js.turn | 358 ms | 5,550 ms | response |
+| js.turn | 343 ms | 5,108 ms | timer |
+| js.turn | 327 ms | 7,160 ms | response |
+| js.script | 295 ms | 1,114 ms | https://www.youtube.com/s/player/e03ac44d/player_es6_tcl.vflset/en_US/base.js |
+| js.turn | 284 ms | 1,125 ms | https://www.youtube.com/watch?v=Q340lUPsjqk |
+| js.turn | 230 ms | 2,869 ms | timer |
+| js.turn | 226 ms | 3,363 ms | timer |
+| net.headers | 223 ms | 0 ms | https://youtube.com/watch?v=Q340lUPsjqk |
+| js.turn | 213 ms | 6,750 ms | timer |
+| net.body | 169 ms | 1,657 ms | https://www.youtube.com/s/_/ytmainappweb/_/js/k=ytmainappweb.base_module_set.en_US.7y4BxdKEazE.2021.O/am=AAAAA |
+| net.headers | 138 ms | 981 ms | https://fonts.gstatic.com/s/roboto/v51/KFO7CnqEu92Fr1ME7kSn66aGLdTylUAMa3OUBGEe.woff2 |
 
 | DOM call (separate, slower run) | times | took |
 |---|---|---|
-| __query | 7357 | 2,661 ms |
-| __runScript | 9 | 1,030 ms |
-| __rect | 1602 | 254 ms |
-| __tag | 72317 | 52 ms |
-| __matches | 18005 | 50 ms |
-| __parent | 76777 | 48 ms |
-| __getAttr | 50797 | 43 ms |
-| __setAttr | 9067 | 42 ms |
-| __namespace | 40279 | 28 ms |
-| __insert | 6753 | 28 ms |
-| __sibling | 32887 | 20 ms |
-| __setHtml | 294 | 20 ms |
-| __root | 14424 | 18 ms |
-| __computed | 520 | 18 ms |
-| __connected | 22493 | 16 ms |
-| __child | 17525 | 12 ms |
-| __create | 3390 | 12 ms |
-| __queryOne | 199 | 10 ms |
-| __kind | 12172 | 8 ms |
-| __clone | 611 | 7 ms |
+| __query | 7376 | 2,374 ms |
+| __runScript | 9 | 1,138 ms |
+| __rect | 1596 | 137 ms |
+| __tag | 72699 | 51 ms |
+| __parent | 82813 | 50 ms |
+| __matches | 18325 | 48 ms |
+| __getAttr | 50881 | 43 ms |
+| __setAttr | 9088 | 38 ms |
+| __namespace | 40543 | 28 ms |
+| __insert | 6825 | 25 ms |
+| __sibling | 33443 | 20 ms |
+| __root | 15884 | 18 ms |
+| __setHtml | 294 | 17 ms |
+| __computed | 538 | 17 ms |
+| __connected | 22736 | 15 ms |
+| __child | 17750 | 12 ms |
+| __create | 3412 | 11 ms |
+| __queryOne | 197 | 9 ms |
+| __kind | 12234 | 8 ms |
+| __cookieSet | 8 | 7 ms |
 
 missing APIs the scripts mention: document.createElement('div').showPopover, globalThis.EventSource, globalThis.WebGLRenderingContext, navigator.mediaCapabilities, navigator.mediaSession, navigator.serviceWorker
 
@@ -1855,7 +1846,7 @@ Without debug, video is judged by whether the screen changes, which an advert or
 | site | errors | distinct | in Chromium | in Firefox |
 |---|---|---|---|---|
 | google | 2 | 2 | 0 | 0 |
-| w3schools-video | 1 | 1 | 792 | 438 |
+| w3schools-video | 1 | 1 | 1240 | 272 |
 
 <details><summary>google</summary>
 
@@ -1878,14 +1869,14 @@ Without debug, video is judged by whether the screen changes, which an advert or
 
 | site | Kyanite first content | Kyanite complete | Chromium | Firefox | vs Chromium | vs Firefox | state |
 |---|---|---|---|---|---|---|---|
-| example | 89 ms | 114 ms | 91 ms | 90 ms | 26% slower than Chromium | 28% slower than Firefox | ok |
-| github | 118 ms | 2,500 ms | 858 ms | 1,174 ms | 191% slower than Chromium | 113% slower than Firefox | ok |
-| duckduckgo | 122 ms | 944 ms | 496 ms | 632 ms | 90% slower than Chromium | 49% slower than Firefox | ok |
-| google | 190 ms | 1,460 ms | 1,332 ms | 1,388 ms | 10% slower than Chromium | 5% slower than Firefox | ok |
-| stringmanolo | 109 ms | 3,324 ms | 3,435 ms | 3,464 ms | 3% faster than Chromium | 4% faster than Firefox | ok |
-| kyanitechat | 102 ms | 547 ms | 224 ms | 235 ms | 144% slower than Chromium | 133% slower than Firefox | ok |
-| w3schools-video | 175 ms | 4,265 ms | 44,628 ms | 45,105 ms | not comparable | not comparable | ok |
-| youtube | 730 ms | 9,986 ms | 2,436 ms | 4,333 ms | 310% slower than Chromium | 130% slower than Firefox | ok |
+| example | 83 ms | 100 ms | 93 ms | 87 ms | 8% slower than Chromium | 16% slower than Firefox | ok |
+| github | 208 ms | 1,452 ms | 1,148 ms | 1,264 ms | 26% slower than Chromium | 15% slower than Firefox | ok |
+| duckduckgo | 134 ms | 671 ms | 628 ms | 722 ms | 7% slower than Chromium | 8% faster than Firefox | ok |
+| google | 285 ms | 999 ms | 1,267 ms | 1,329 ms | 27% faster than Chromium | 33% faster than Firefox | ok |
+| stringmanolo | 88 ms | 3,305 ms | 3,328 ms | 3,399 ms | 1% faster than Chromium | 3% faster than Firefox | ok |
+| kyanitechat | 63 ms | 239 ms | 731 ms | 845 ms | 206% faster than Chromium | 253% faster than Firefox | ok |
+| w3schools-video | 144 ms | 4,008 ms | 45,130 ms | 45,093 ms | not comparable | not comparable | ok |
+| youtube | 809 ms | 5,744 ms | 2,434 ms | 4,318 ms | 136% slower than Chromium | 33% slower than Firefox | ok |
 
 ### CSS, layout, JavaScript and DOM tests
 
@@ -1893,30 +1884,30 @@ Script tests use the time the page itself measured; the rest use load time.
 
 | test (worst first) | Kyanite | Chromium | Firefox | vs Chromium | vs Firefox |
 |---|---|---|---|---|---|
-| js-regex | 121 ms | 10 ms | 11 ms | 1098% slower than Chromium | 1000% slower than Firefox |
-| dom-create | 65 ms | 6 ms | 6 ms | 1021% slower than Chromium | 983% slower than Firefox |
-| js-json | 101 ms | 13 ms | 17 ms | 702% slower than Chromium | 494% slower than Firefox |
-| dom-query | 115 ms | 15 ms | 12 ms | 688% slower than Chromium | 858% slower than Firefox |
-| js-calls | 10 ms | 1 ms | 3 ms | 614% slower than Chromium | 233% slower than Firefox |
-| js-loop | 428 ms | 65 ms | 38 ms | 560% slower than Chromium | 1026% slower than Firefox |
-| css-plain | 147 ms | 26 ms | 37 ms | 474% slower than Chromium | 299% slower than Firefox |
-| js-array-sort | 112 ms | 21 ms | 9 ms | 436% slower than Chromium | 1144% slower than Firefox |
-| layout-table | 65 ms | 26 ms | 40 ms | 149% slower than Chromium | 62% slower than Firefox |
-| layout-grid | 58 ms | 25 ms | 36 ms | 135% slower than Chromium | 61% slower than Firefox |
-| js-strings | 39 ms | 17 ms | 15 ms | 134% slower than Chromium | 160% slower than Firefox |
-| css-box-shadow | 61 ms | 27 ms | 38 ms | 122% slower than Chromium | 60% slower than Firefox |
-| layout-flex | 50 ms | 23 ms | 37 ms | 120% slower than Chromium | 35% slower than Firefox |
-| layout-inline-block | 49 ms | 23 ms | 34 ms | 113% slower than Chromium | 42% slower than Firefox |
-| layout-block | 44 ms | 21 ms | 38 ms | 110% slower than Chromium | 15% slower than Firefox |
-| css-text-shadow | 48 ms | 23 ms | 39 ms | 105% slower than Chromium | 23% slower than Firefox |
-| css-gradient | 44 ms | 22 ms | 37 ms | 103% slower than Chromium | 20% slower than Firefox |
-| css-selectors | 69 ms | 37 ms | 40 ms | 86% slower than Chromium | 74% slower than Firefox |
-| css-filter-blur | 45 ms | 25 ms | 42 ms | 83% slower than Chromium | 6% slower than Firefox |
-| css-border-radius | 44 ms | 24 ms | 35 ms | 80% slower than Chromium | 26% slower than Firefox |
-| css-position-sticky | 44 ms | 26 ms | 39 ms | 74% slower than Chromium | 14% slower than Firefox |
-| css-opacity | 44 ms | 26 ms | 36 ms | 70% slower than Chromium | 24% slower than Firefox |
-| css-transform | 42 ms | 26 ms | 38 ms | 59% slower than Chromium | 11% slower than Firefox |
-| dom-style-reflow | 38 ms | 25 ms | 10 ms | 53% slower than Chromium | 280% slower than Firefox |
+| js-regex | 86 ms | 11 ms | 16 ms | 704% slower than Chromium | 438% slower than Firefox |
+| dom-create | 49 ms | 8 ms | 7 ms | 512% slower than Chromium | 600% slower than Firefox |
+| dom-query | 87 ms | 16 ms | 12 ms | 447% slower than Chromium | 625% slower than Firefox |
+| js-calls | 8 ms | 2 ms | 3 ms | 433% slower than Chromium | 167% slower than Firefox |
+| js-json | 81 ms | 19 ms | 20 ms | 326% slower than Chromium | 305% slower than Firefox |
+| js-loop | 351 ms | 83 ms | 35 ms | 324% slower than Chromium | 903% slower than Firefox |
+| js-array-sort | 93 ms | 30 ms | 9 ms | 213% slower than Chromium | 933% slower than Firefox |
+| js-strings | 31 ms | 15 ms | 15 ms | 104% slower than Chromium | 107% slower than Firefox |
+| layout-table | 57 ms | 30 ms | 47 ms | 92% slower than Chromium | 21% slower than Firefox |
+| layout-grid | 49 ms | 26 ms | 45 ms | 86% slower than Chromium | 10% slower than Firefox |
+| css-selectors | 60 ms | 35 ms | 50 ms | 72% slower than Chromium | 21% slower than Firefox |
+| css-border-radius | 35 ms | 21 ms | 42 ms | 66% slower than Chromium | 20% faster than Firefox |
+| css-position-sticky | 38 ms | 24 ms | 40 ms | 53% slower than Chromium | 7% faster than Firefox |
+| layout-flex | 43 ms | 28 ms | 37 ms | 53% slower than Chromium | 16% slower than Firefox |
+| layout-inline-block | 41 ms | 27 ms | 37 ms | 51% slower than Chromium | 11% slower than Firefox |
+| css-opacity | 41 ms | 28 ms | 45 ms | 47% slower than Chromium | 11% faster than Firefox |
+| layout-block | 37 ms | 27 ms | 41 ms | 37% slower than Chromium | 11% faster than Firefox |
+| css-box-shadow | 43 ms | 32 ms | 40 ms | 37% slower than Chromium | 7% slower than Firefox |
+| css-gradient | 34 ms | 28 ms | 39 ms | 22% slower than Chromium | 14% faster than Firefox |
+| css-text-shadow | 36 ms | 31 ms | 41 ms | 18% slower than Chromium | 11% faster than Firefox |
+| css-transform | 36 ms | 31 ms | 40 ms | 16% slower than Chromium | 10% faster than Firefox |
+| dom-style-reflow | 25 ms | 23 ms | 9 ms | 9% slower than Chromium | 178% slower than Firefox |
+| css-filter-blur | 34 ms | 32 ms | 40 ms | 5% slower than Chromium | 19% faster than Firefox |
+| css-plain | 36 ms | 37 ms | 46 ms | 4% faster than Chromium | 29% faster than Firefox |
 
 ### Where Kyanite's time goes
 
@@ -1924,509 +1915,509 @@ Script tests use the time the page itself measured; the rest use load time.
 
 | step, all sites | total |
 |---|---|
-| js.turn | 20,820 ms |
-| net.headers | 14,901 ms |
-| frame | 10,425 ms |
-| js.script | 5,884 ms |
-| net.body | 2,071 ms |
-| layout | 625 ms |
-| style | 600 ms |
-| text | 369 ms |
-| construct | 170 ms |
-| parse | 128 ms |
+| js.turn | 16,278 ms |
+| net.headers | 14,436 ms |
+| frame | 9,199 ms |
+| js.script | 4,083 ms |
+| net.body | 2,627 ms |
+| layout | 610 ms |
+| style | 554 ms |
+| text | 271 ms |
+| construct | 166 ms |
+| parse | 84 ms |
 | media.decode.video | 6 ms |
-| media.decode.audio | 1 ms |
+| media.decode.audio | 0 ms |
 
-<details><summary>example: 114 ms</summary>
+<details><summary>example: 100 ms</summary>
 
-2 requests, 2 KiB decoded, up to 1 at once; network busy 92 ms, summed 92 ms; protocols {'HTTP/2.0': 2}.
+2 requests, 2 KiB decoded, up to 1 at once; network busy 85 ms, summed 85 ms; protocols {'HTTP/2.0': 2}.
 
 | step | total | times |
 |---|---|---|
-| net.headers | 92 ms | 2 |
-| frame | 24 ms | 6 |
-| text | 4 ms | 10 |
-| construct | 2 ms | 12 |
-| style | 2 ms | 13 |
+| net.headers | 85 ms | 2 |
+| frame | 18 ms | 6 |
+| text | 3 ms | 8 |
+| style | 2 ms | 12 |
+| construct | 2 ms | 10 |
 | js.turn | 1 ms | 8 |
 | layout | 1 ms | 13 |
-| js.script | 0 ms | 1 |
 | parse | 0 ms | 1 |
+| js.script | 0 ms | 1 |
 | net.body | 0 ms | 2 |
 
 | slowest | took | started at | what |
 |---|---|---|---|
-| net.headers | 79 ms | 0 ms | https://example.com/ |
-| net.headers | 13 ms | 80 ms | https://example.com/s.js |
-| frame | 8 ms | 115 ms |  |
-| frame | 5 ms | 84 ms |  |
-| frame | 4 ms | 123 ms |  |
-| frame | 4 ms | 127 ms |  |
-| frame | 2 ms | 11 ms |  |
-| frame | 2 ms | 89 ms |  |
-| text | 2 ms | 116 ms |  |
+| net.headers | 74 ms | 0 ms | https://example.com/ |
+| net.headers | 10 ms | 76 ms | https://example.com/s.js |
+| frame | 6 ms | 100 ms |  |
+| frame | 4 ms | 79 ms |  |
+| frame | 3 ms | 109 ms |  |
+| frame | 2 ms | 106 ms |  |
+| text | 1 ms | 101 ms |  |
 | construct | 1 ms | 1 ms |  |
-| text | 1 ms | 3 ms |  |
-| text | 1 ms | 84 ms |  |
+| frame | 1 ms | 83 ms |  |
+| frame | 1 ms | 8 ms |  |
+| text | 1 ms | 2 ms |  |
+| text | 1 ms | 80 ms |  |
 | style | 1 ms | -2 ms |  |
-| parse | 0 ms | 80 ms | https://example.com/ |
-| js.turn | 0 ms | 114 ms | https://example.com/ |
+| parse | 0 ms | 75 ms | https://example.com/ |
+| style | 0 ms | 1 ms |  |
 
 | DOM call (separate, slower run) | times | took |
 |---|---|---|
 | __setHtml | 2 | 0 ms |
-| __matches | 9 | 0 ms |
+| __matches | 11 | 0 ms |
+| __query | 12 | 0 ms |
 | __insert | 9 | 0 ms |
-| __query | 10 | 0 ms |
 | __tag | 36 | 0 ms |
-| __root | 11 | 0 ms |
+| __root | 13 | 0 ms |
 | __kind | 15 | 0 ms |
+| __create | 2 | 0 ms |
 | __children | 5 | 0 ms |
 | __document | 1 | 0 ms |
-| __create | 2 | 0 ms |
+| __setAttr | 1 | 0 ms |
 | __connected | 9 | 0 ms |
 | __sibling | 6 | 0 ms |
-| __setAttr | 1 | 0 ms |
-| __parent | 6 | 0 ms |
 | __queryOne | 1 | 0 ms |
-| __getAttr | 1 | 0 ms |
+| __parent | 6 | 0 ms |
 | __child | 3 | 0 ms |
+| __getAttr | 1 | 0 ms |
 
 missing APIs the scripts mention: none
 
 </details>
 
-<details><summary>github: 2,500 ms</summary>
+<details><summary>github: 1,452 ms</summary>
 
-108 requests, 7,776 KiB decoded, up to 35 at once; network busy 726 ms, summed 3,270 ms; protocols {'HTTP/2.0': 108}.
+108 requests, 7,776 KiB decoded, up to 35 at once; network busy 449 ms, summed 2,392 ms; protocols {'HTTP/2.0': 108}.
 
 | step | total | times |
 |---|---|---|
-| net.headers | 2,840 ms | 108 |
-| js.turn | 1,889 ms | 167 |
-| js.script | 904 ms | 6 |
-| frame | 458 ms | 61 |
-| net.body | 430 ms | 108 |
-| style | 76 ms | 109 |
-| layout | 30 ms | 110 |
-| text | 20 ms | 75 |
-| construct | 13 ms | 110 |
-| parse | 12 ms | 1 |
+| net.headers | 2,056 ms | 108 |
+| js.turn | 949 ms | 137 |
+| js.script | 468 ms | 6 |
+| net.body | 337 ms | 108 |
+| frame | 282 ms | 58 |
+| style | 64 ms | 99 |
+| layout | 25 ms | 100 |
+| text | 12 ms | 46 |
+| construct | 10 ms | 97 |
+| parse | 8 ms | 1 |
 
 | slowest | took | started at | what |
 |---|---|---|---|
-| js.turn | 599 ms | 546 ms | https://github.githubassets.com/assets/code-view-c85495ffab213afc.js |
-| js.script | 599 ms | 546 ms | https://github.githubassets.com/assets/code-view-c85495ffab213afc.js |
-| js.turn | 378 ms | 1,331 ms | timer |
-| js.turn | 294 ms | 1,812 ms | timer |
-| js.turn | 289 ms | 242 ms | https://github.githubassets.com/assets/core-ecc944df721024a4.js |
-| js.script | 289 ms | 242 ms | https://github.githubassets.com/assets/core-ecc944df721024a4.js |
-| frame | 96 ms | 1,232 ms |  |
-| net.headers | 90 ms | 0 ms | https://github.com/stringmanolo/kyanite-browser |
-| js.turn | 82 ms | 1,146 ms | __loaded |
-| net.headers | 79 ms | 100 ms | https://github.githubassets.com/assets/primer-react-brand-css.8a0eee65c81a9278.module.css |
-| net.headers | 76 ms | 98 ms | https://github.githubassets.com/assets/app-runtime.ed000b05f7a16311.module.css |
-| net.headers | 75 ms | 104 ms | https://avatars.githubusercontent.com/u/56775178?s=60&v=4 |
-| net.headers | 75 ms | 97 ms | https://github.githubassets.com/assets/light-8a97673f00e497fa.css |
-| net.headers | 74 ms | 101 ms | https://github.githubassets.com/assets/changelog-f3cfe2d3a6b4818b.webp |
-| net.headers | 73 ms | 103 ms | https://github.githubassets.com/assets/81758.7390f6bcb74958e3.module.css |
+| js.script | 277 ms | 524 ms | https://github.githubassets.com/assets/code-view-c85495ffab213afc.js |
+| js.turn | 277 ms | 524 ms | https://github.githubassets.com/assets/code-view-c85495ffab213afc.js |
+| js.turn | 180 ms | 333 ms | https://github.githubassets.com/assets/core-ecc944df721024a4.js |
+| js.script | 180 ms | 333 ms | https://github.githubassets.com/assets/core-ecc944df721024a4.js |
+| js.turn | 176 ms | 1,029 ms | timer |
+| net.headers | 166 ms | 0 ms | https://github.com/stringmanolo/kyanite-browser |
+| js.turn | 154 ms | 849 ms | timer |
+| net.headers | 72 ms | 195 ms | https://github.githubassets.com/assets/universe-9af583553ea01049.webp |
+| net.headers | 68 ms | 195 ms | https://github.githubassets.com/assets/changelog-dark-8aa733db00350e61.webp |
+| net.headers | 63 ms | 192 ms | https://github.githubassets.com/assets/primer-tailwind-compatible-09ca927096c4fa66.css |
+| net.headers | 62 ms | 204 ms | https://github.githubassets.com/assets/codespaces-911eaded7305eb12.js |
+| net.headers | 62 ms | 194 ms | https://github.githubassets.com/assets/copilot-200a1ebea10c78ed.webp |
+| net.headers | 60 ms | 193 ms | https://github.githubassets.com/assets/react-core.909cf0d8da539007.module.css |
+| net.headers | 60 ms | 194 ms | https://github.githubassets.com/assets/code-view.bba9de0cc81e71ba.module.css |
+| net.headers | 60 ms | 194 ms | https://github.githubassets.com/assets/38963.3fa46f47cc7b4aee.module.css |
 
 | DOM call (separate, slower run) | times | took |
 |---|---|---|
-| __matches | 35947 | 65 ms |
-| __parent | 55051 | 46 ms |
-| __query | 543 | 45 ms |
-| __getAttr | 14209 | 18 ms |
-| __root | 19203 | 16 ms |
-| __tag | 8515 | 8 ms |
-| __queryOne | 496 | 7 ms |
-| __cookieSet | 3 | 7 ms |
-| __setAttr | 2089 | 6 ms |
-| __rect | 74 | 3 ms |
-| __insert | 784 | 3 ms |
-| __kind | 3036 | 2 ms |
-| __connected | 2111 | 2 ms |
-| __create | 740 | 2 ms |
-| __url | 259 | 2 ms |
-| __children | 854 | 1 ms |
-| __namespace | 949 | 1 ms |
-| __setHtml | 16 | 1 ms |
-| __getText | 656 | 1 ms |
-| __child | 693 | 1 ms |
+| __query | 680 | 36 ms |
+| __parent | 26999 | 15 ms |
+| __cookieSet | 3 | 13 ms |
+| __matches | 8650 | 12 ms |
+| __getAttr | 5641 | 5 ms |
+| __queryOne | 274 | 5 ms |
+| __tag | 5984 | 4 ms |
+| __root | 5169 | 3 ms |
+| __rect | 54 | 3 ms |
+| __setAttr | 554 | 2 ms |
+| __computed | 4 | 2 ms |
+| __namespace | 1504 | 2 ms |
+| __kind | 2246 | 1 ms |
+| __url | 256 | 1 ms |
+| __child | 1166 | 1 ms |
+| __sibling | 1250 | 1 ms |
+| __insert | 202 | 1 ms |
+| __create | 199 | 0 ms |
+| __setText | 75 | 0 ms |
+| __getText | 353 | 0 ms |
 
 missing APIs the scripts mention: none
 
 </details>
 
-<details><summary>duckduckgo: 944 ms</summary>
+<details><summary>duckduckgo: 671 ms</summary>
 
-74 requests, 3,501 KiB decoded, up to 27 at once; network busy 205 ms, summed 1,128 ms; protocols {'HTTP/2.0': 74}.
+74 requests, 3,501 KiB decoded, up to 31 at once; network busy 275 ms, summed 1,703 ms; protocols {'HTTP/2.0': 74}.
 
 | step | total | times |
 |---|---|---|
-| frame | 4,486 ms | 308 |
-| js.turn | 1,159 ms | 755 |
-| net.headers | 1,028 ms | 74 |
-| js.script | 144 ms | 35 |
-| style | 116 ms | 621 |
-| net.body | 100 ms | 74 |
-| layout | 99 ms | 621 |
-| construct | 28 ms | 621 |
-| text | 15 ms | 457 |
-| parse | 10 ms | 1 |
+| frame | 3,857 ms | 456 |
+| net.headers | 1,231 ms | 74 |
+| js.turn | 791 ms | 970 |
+| net.body | 472 ms | 74 |
+| style | 155 ms | 917 |
+| layout | 131 ms | 916 |
+| js.script | 85 ms | 35 |
+| construct | 34 ms | 917 |
+| text | 9 ms | 433 |
+| parse | 6 ms | 1 |
 
 | slowest | took | started at | what |
 |---|---|---|---|
-| js.turn | 381 ms | 524 ms | timer |
-| js.turn | 157 ms | 1,686 ms | timer |
-| js.turn | 149 ms | 328 ms | timer |
-| net.headers | 75 ms | 0 ms | https://duckduckgo.com/ |
-| frame | 55 ms | 909 ms |  |
-| js.script | 35 ms | 188 ms | https://duckduckgo.com/static-pages/home-desktop/_next/static/chunks/20bfg_ybcowxw.js |
-| js.turn | 34 ms | 189 ms | https://duckduckgo.com/ |
-| net.headers | 27 ms | 93 ms | https://duckduckgo.com/static-pages/home-desktop/_next/static/chunks/1jwmc8_yq71s-.js |
-| net.headers | 26 ms | 93 ms | https://duckduckgo.com/static-pages/home-desktop/_next/static/chunks/0oekt81zrw_hd.js |
-| net.headers | 26 ms | 93 ms | https://duckduckgo.com/static-pages/home-desktop/_next/static/chunks/1hw13uxi8czao.js |
-| net.headers | 26 ms | 93 ms | https://duckduckgo.com/static-pages/home-desktop/_next/static/chunks/07kn9ek3n9kxe.js |
-| net.headers | 26 ms | 92 ms | https://duckduckgo.com/static-pages/home-desktop/_next/static/chunks/2v4xsp43szarr.js |
-| net.headers | 26 ms | 92 ms | https://duckduckgo.com/static-pages/home-desktop/_next/static/iNjP32Eapdc1ogYurrvFA/_clientMiddlewareManifest. |
-| net.headers | 26 ms | 92 ms | https://duckduckgo.com/static-pages/home-desktop/_next/static/chunks/2okbg92wcq8hn.js |
-| net.headers | 25 ms | 92 ms | https://duckduckgo.com/static-pages/home-desktop/_next/static/chunks/0432-1z4_z0y4.js |
+| js.turn | 227 ms | 415 ms | timer |
+| js.turn | 116 ms | 270 ms | timer |
+| js.turn | 100 ms | 949 ms | timer |
+| net.headers | 82 ms | 0 ms | https://duckduckgo.com/ |
+| frame | 30 ms | 644 ms |  |
+| net.body | 29 ms | 131 ms | https://duckduckgo.com/static-assets/font/DuckSansDisplay-Medium.woff2 |
+| net.headers | 28 ms | 111 ms | https://duckduckgo.com/static-pages/home-desktop/_next/static/chunks/2okbg92wcq8hn.js |
+| net.headers | 28 ms | 111 ms | https://duckduckgo.com/static-pages/home-desktop/_next/static/iNjP32Eapdc1ogYurrvFA/_ssgManifest.js |
+| net.headers | 28 ms | 111 ms | https://duckduckgo.com/static-pages/home-desktop/_next/static/iNjP32Eapdc1ogYurrvFA/_buildManifest.js |
+| net.body | 25 ms | 128 ms | https://duckduckgo.com/static-assets/font/DuckSansProduct-Regular.woff2 |
+| net.body | 22 ms | 128 ms | https://duckduckgo.com/static-assets/font/DuckSansProduct-Medium.woff2 |
+| net.body | 22 ms | 131 ms | https://duckduckgo.com/static-assets/font/DuckSansDisplay-Regular.woff2 |
+| net.headers | 22 ms | 109 ms | https://duckduckgo.com/static-assets/font/DuckSansDisplay-Medium.woff2 |
+| net.body | 21 ms | 82 ms | https://duckduckgo.com/ |
+| net.headers | 21 ms | 109 ms | https://duckduckgo.com/static-assets/font/DuckSansDisplay-Regular.woff2 |
 
 | DOM call (separate, slower run) | times | took |
 |---|---|---|
-| __query | 4406 | 245 ms |
-| __runScript | 4 | 71 ms |
-| __setAttr | 5122 | 36 ms |
-| __matches | 4412 | 25 ms |
-| __root | 9744 | 17 ms |
-| __parent | 14361 | 14 ms |
-| __getAttr | 5987 | 11 ms |
-| __tag | 7205 | 7 ms |
-| __create | 1666 | 4 ms |
-| __insert | 1693 | 4 ms |
-| __url | 713 | 3 ms |
-| __kind | 2287 | 2 ms |
-| __connected | 1737 | 2 ms |
-| __computed | 24 | 2 ms |
+| __query | 5135 | 254 ms |
+| __runScript | 4 | 84 ms |
+| __setAttr | 5247 | 48 ms |
+| __matches | 5141 | 23 ms |
+| __root | 10473 | 17 ms |
+| __parent | 15111 | 12 ms |
+| __getAttr | 6237 | 9 ms |
+| __tag | 7205 | 5 ms |
+| __insert | 1693 | 3 ms |
+| __create | 1666 | 3 ms |
+| __url | 714 | 2 ms |
+| __kind | 2287 | 1 ms |
+| __computed | 24 | 1 ms |
+| __connected | 1737 | 1 ms |
 | __namespace | 1143 | 1 ms |
 | __rect | 18 | 1 ms |
-| __queryOne | 136 | 1 ms |
-| __outer | 318 | 1 ms |
+| __queryOne | 136 | 0 ms |
+| __outer | 318 | 0 ms |
 | __text | 201 | 0 ms |
-| __getText | 76 | 0 ms |
+| __child | 283 | 0 ms |
 
 missing APIs the scripts mention: none
 
 </details>
 
-<details><summary>google: 1,460 ms</summary>
+<details><summary>google: 999 ms</summary>
 
-18 requests, 3,898 KiB decoded, up to 8 at once; network busy 621 ms, summed 937 ms; protocols {'HTTP/2.0': 18}.
+16 requests, 3,655 KiB decoded, up to 8 at once; network busy 483 ms, summed 664 ms; protocols {'HTTP/2.0': 16}.
 
 | step | total | times |
 |---|---|---|
-| js.turn | 997 ms | 82 |
-| net.headers | 697 ms | 18 |
-| js.script | 317 ms | 18 |
-| net.body | 240 ms | 18 |
-| frame | 112 ms | 23 |
-| style | 21 ms | 58 |
-| parse | 9 ms | 1 |
-| layout | 8 ms | 59 |
-| construct | 5 ms | 59 |
-| text | 4 ms | 41 |
+| js.turn | 628 ms | 104 |
+| net.headers | 501 ms | 16 |
+| js.script | 216 ms | 17 |
+| net.body | 163 ms | 16 |
+| frame | 76 ms | 26 |
+| style | 15 ms | 61 |
+| parse | 6 ms | 1 |
+| layout | 5 ms | 71 |
+| text | 4 ms | 32 |
+| construct | 3 ms | 71 |
 
 | slowest | took | started at | what |
 |---|---|---|---|
-| js.turn | 432 ms | 933 ms | timer |
-| js.script | 253 ms | 492 ms | https://www.google.com/xjs/_/js/k=xjs.hd.en.3czMdwt0UWY.2023.O/am=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA |
-| js.turn | 248 ms | 497 ms | https://www.google.com/ |
-| js.turn | 165 ms | 753 ms | timer |
-| net.headers | 158 ms | 0 ms | https://www.google.com/ |
-| net.body | 131 ms | 274 ms | https://www.google.com/xjs/_/js/k=xjs.hd.en.3czMdwt0UWY.2023.O/am=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA |
-| net.headers | 95 ms | 179 ms | https://www.google.com/xjs/_/js/k=xjs.hd.en.3czMdwt0UWY.2023.O/am=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA |
-| js.turn | 58 ms | 1,403 ms | response |
-| net.headers | 54 ms | 177 ms | https://fonts.gstatic.com/s/googlesans/v29/4UaGrENHsxJlGDuGo1OIlL3Owp4.woff2 |
-| net.headers | 54 ms | 172 ms | https://www.gstatic.com/og/_/ss/k=og.asy.j2eylnCa2Lw.L.F4.O/m=ll_tdm,adcgm3,ll_fw,abld/excm=/d=1/ed=1/ct=zgms/ |
-| js.script | 46 ms | 441 ms | https://www.gstatic.com/og/_/js/k=og.asy.en_US.GGP6UZC4ddk.2019.O/rt=j/m=_ac,_awd,ada,lldp,qads,abld/exm=/d=1/ |
-| js.turn | 44 ms | 442 ms | https://www.google.com/ |
-| net.headers | 39 ms | 982 ms | https://www.google.com/xjs/_/js/k=xjs.hd.en.3czMdwt0UWY.2023.O/ck=xjs.hd.XDYTkIvHWIY.L.F4.O/am=AAAQAAAAAAAAAAA |
-| net.headers | 35 ms | 177 ms | https://fonts.gstatic.com/l/font?kit=Yq6P-KqIXTD0t4D9z1ESnKM3-HpFabt0B9NCbApLdGkN-Le66x_YHo73OOwmFCzY9mNlm3ynx |
-| net.headers | 34 ms | 179 ms | https://www.gstatic.com/og/_/js/k=og.asy.en_US.GGP6UZC4ddk.2019.O/rt=j/m=_ac,_awd,ada,lldp,qads,abld/exm=/d=1/ |
+| js.turn | 203 ms | 712 ms | response |
+| js.script | 171 ms | 353 ms | https://www.google.com/xjs/_/js/k=xjs.hd.en.3czMdwt0UWY.2023.O/am=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA |
+| net.headers | 170 ms | 0 ms | https://www.google.com/ |
+| js.turn | 168 ms | 355 ms | https://www.google.com/ |
+| js.turn | 96 ms | 530 ms | timer |
+| net.body | 82 ms | 170 ms | https://www.google.com/ |
+| net.headers | 43 ms | 713 ms | https://www.google.com/xjs/_/js/k=xjs.hd.en.3czMdwt0UWY.2023.O/am=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA |
+| js.turn | 38 ms | 651 ms | timer |
+| net.body | 37 ms | 756 ms | https://www.google.com/xjs/_/js/k=xjs.hd.en.3czMdwt0UWY.2023.O/am=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA |
+| net.headers | 35 ms | 253 ms | https://www.gstatic.com/og/_/ss/k=og.asy.j2eylnCa2Lw.L.F4.O/m=ll_tdm,adcgm3,ll_fw,abld/excm=/d=1/ed=1/ct=zgms/ |
+| net.headers | 34 ms | 254 ms | https://fonts.gstatic.com/s/googlesans/v29/4UaGrENHsxJlGDuGo1OIlL3Owp4.woff2 |
+| net.headers | 32 ms | 539 ms | https://www.google.com/xjs/_/js/k=xjs.hd.en.3czMdwt0UWY.2023.O/ck=xjs.hd.XDYTkIvHWIY.L.F4.O/am=AAAQAAAAAAAAAAA |
+| js.script | 30 ms | 317 ms | https://www.gstatic.com/og/_/js/k=og.asy.en_US.GGP6UZC4ddk.2019.O/rt=j/m=_ac,_awd,ada,lldp,qads,abld/exm=/d=1/ |
+| js.turn | 30 ms | 318 ms | https://www.google.com/ |
+| net.headers | 28 ms | 258 ms | https://www.gstatic.com/og/_/js/k=og.asy.en_US.GGP6UZC4ddk.2019.O/rt=j/m=_ac,_awd,ada,lldp,qads,abld/exm=/d=1/ |
 
 | DOM call (separate, slower run) | times | took |
 |---|---|---|
-| __runScript | 7 | 271 ms |
-| __computed | 147 | 13 ms |
-| __getAttr | 10129 | 12 ms |
-| __query | 448 | 10 ms |
-| __parent | 9870 | 8 ms |
-| __insert | 32 | 4 ms |
-| __matches | 648 | 2 ms |
-| __url | 219 | 2 ms |
-| __setHtml | 10 | 1 ms |
-| __setAttr | 190 | 1 ms |
-| __rect | 93 | 1 ms |
-| __queryOne | 138 | 1 ms |
-| __root | 1094 | 1 ms |
-| __tag | 866 | 1 ms |
-| __connected | 631 | 1 ms |
-| __kind | 497 | 0 ms |
+| __runScript | 6 | 157 ms |
+| __computed | 121 | 9 ms |
+| __query | 320 | 6 ms |
+| __getAttr | 6290 | 5 ms |
+| __parent | 5983 | 3 ms |
+| __rect | 81 | 3 ms |
+| __insert | 60 | 2 ms |
+| __matches | 505 | 2 ms |
+| __url | 212 | 1 ms |
+| __queryOne | 118 | 1 ms |
+| __setAttr | 161 | 1 ms |
+| __root | 881 | 1 ms |
+| __setHtml | 7 | 1 ms |
+| __tag | 814 | 1 ms |
 | __setText | 2 | 0 ms |
-| __namespace | 274 | 0 ms |
-| __removeAttr | 102 | 0 ms |
-| __create | 36 | 0 ms |
+| __kind | 437 | 0 ms |
+| __connected | 399 | 0 ms |
+| __namespace | 238 | 0 ms |
+| __create | 56 | 0 ms |
+| __removeAttr | 59 | 0 ms |
 
 missing APIs the scripts mention: none
 
 </details>
 
-<details><summary>stringmanolo: 3,324 ms</summary>
+<details><summary>stringmanolo: 3,305 ms</summary>
 
-6 requests, 986 KiB decoded, up to 3 at once; network busy 251 ms, summed 312 ms; protocols {'HTTP/2.0': 6}.
+6 requests, 985 KiB decoded, up to 3 at once; network busy 258 ms, summed 301 ms; protocols {'HTTP/2.0': 6}.
 
 | step | total | times |
 |---|---|---|
-| js.turn | 293 ms | 41 |
-| net.headers | 258 ms | 6 |
-| frame | 62 ms | 15 |
-| net.body | 54 ms | 6 |
-| js.script | 52 ms | 2 |
-| text | 2 ms | 20 |
-| construct | 2 ms | 27 |
-| style | 2 ms | 29 |
-| layout | 2 ms | 29 |
-| parse | 1 ms | 1 |
+| js.turn | 269 ms | 46 |
+| net.headers | 222 ms | 6 |
+| net.body | 80 ms | 6 |
+| frame | 41 ms | 16 |
+| js.script | 32 ms | 2 |
+| construct | 2 ms | 28 |
+| text | 2 ms | 14 |
+| style | 2 ms | 27 |
+| layout | 1 ms | 30 |
+| parse | 0 ms | 1 |
 
 | slowest | took | started at | what |
 |---|---|---|---|
-| js.turn | 191 ms | 3,210 ms | timer |
-| net.headers | 85 ms | 1 ms | https://stringmanolo.qzz.io/ |
-| net.headers | 70 ms | 3,211 ms | https://www.googletagmanager.com/gtag/js?id=G-30E9FN6L5S |
-| js.script | 52 ms | 158 ms | https://stringmanolo.qzz.io/assets/index-CtL5pFWs.js |
-| js.turn | 52 ms | 158 ms | https://stringmanolo.qzz.io/assets/index-CtL5pFWs.js |
-| net.body | 44 ms | 3,281 ms | https://www.googletagmanager.com/gtag/js?id=G-30E9FN6L5S |
-| net.headers | 38 ms | 88 ms | https://stringmanolo.qzz.io/assets/index-CtL5pFWs.js |
-| js.turn | 28 ms | 3,407 ms | timer |
-| net.headers | 25 ms | 87 ms | https://stringmanolo.qzz.io/assets/index-BylFwVmX.css |
-| net.headers | 25 ms | 113 ms | https://stringmanolo.qzz.io/fonts/oxygen-700.woff2 |
-| js.turn | 15 ms | 214 ms | timer |
-| net.headers | 14 ms | 113 ms | https://stringmanolo.qzz.io/fonts/oxygen-regular.woff2 |
-| frame | 11 ms | 229 ms |  |
-| net.body | 10 ms | 126 ms | https://stringmanolo.qzz.io/assets/index-CtL5pFWs.js |
-| frame | 6 ms | 249 ms |  |
+| js.turn | 206 ms | 3,147 ms | timer |
+| net.headers | 85 ms | 3,147 ms | https://www.googletagmanager.com/gtag/js?id=G-30E9FN6L5S |
+| net.body | 73 ms | 3,232 ms | https://www.googletagmanager.com/gtag/js?id=G-30E9FN6L5S |
+| net.headers | 70 ms | 0 ms | https://stringmanolo.qzz.io/ |
+| js.script | 32 ms | 114 ms | https://stringmanolo.qzz.io/assets/index-CtL5pFWs.js |
+| js.turn | 32 ms | 114 ms | https://stringmanolo.qzz.io/assets/index-CtL5pFWs.js |
+| net.headers | 25 ms | 71 ms | https://stringmanolo.qzz.io/assets/index-CtL5pFWs.js |
+| js.turn | 16 ms | 3,357 ms | timer |
+| net.headers | 15 ms | 70 ms | https://stringmanolo.qzz.io/assets/index-BylFwVmX.css |
+| net.headers | 13 ms | 86 ms | https://stringmanolo.qzz.io/fonts/oxygen-regular.woff2 |
+| net.headers | 13 ms | 86 ms | https://stringmanolo.qzz.io/fonts/oxygen-700.woff2 |
+| js.turn | 10 ms | 151 ms | timer |
+| frame | 8 ms | 160 ms |  |
+| net.body | 4 ms | 96 ms | https://stringmanolo.qzz.io/assets/index-CtL5pFWs.js |
+| frame | 3 ms | 177 ms |  |
 
 | DOM call (separate, slower run) | times | took |
 |---|---|---|
-| __runScript | 1 | 182 ms |
+| __runScript | 1 | 129 ms |
 | __cookieSet | 5 | 2 ms |
 | __setAttr | 258 | 1 ms |
-| __getAttr | 529 | 1 ms |
-| __setText | 55 | 1 ms |
+| __getAttr | 529 | 0 ms |
+| __setText | 55 | 0 ms |
+| __query | 48 | 0 ms |
 | __url | 84 | 0 ms |
 | __tag | 400 | 0 ms |
-| __query | 43 | 0 ms |
-| __root | 366 | 0 ms |
+| __root | 371 | 0 ms |
 | __insert | 97 | 0 ms |
-| __matches | 53 | 0 ms |
+| __matches | 58 | 0 ms |
 | __create | 96 | 0 ms |
 | __parent | 261 | 0 ms |
-| __queryOne | 23 | 0 ms |
 | __kind | 173 | 0 ms |
 | __children | 110 | 0 ms |
+| __queryOne | 23 | 0 ms |
 | __connected | 103 | 0 ms |
 | __cookieGet | 15 | 0 ms |
-| __namespace | 19 | 0 ms |
 | __child | 52 | 0 ms |
+| __namespace | 19 | 0 ms |
 
 missing APIs the scripts mention: none
 
 </details>
 
-<details><summary>kyanitechat: 547 ms</summary>
+<details><summary>kyanitechat: 239 ms</summary>
 
-18 requests, 1,234 KiB decoded, up to 3 at once; network busy 350 ms, summed 364 ms; protocols {'HTTP/2.0': 18}.
+18 requests, 1,234 KiB decoded, up to 3 at once; network busy 111 ms, summed 116 ms; protocols {'HTTP/2.0': 18}.
 
 | step | total | times |
 |---|---|---|
-| js.script | 420 ms | 4 |
-| js.turn | 367 ms | 434 |
-| net.headers | 348 ms | 18 |
-| frame | 22 ms | 4 |
-| net.body | 16 ms | 18 |
-| text | 4 ms | 11 |
-| style | 3 ms | 11 |
-| construct | 3 ms | 11 |
-| parse | 3 ms | 1 |
-| layout | 2 ms | 11 |
+| js.turn | 3,261 ms | 479 |
+| js.script | 163 ms | 4 |
+| net.headers | 112 ms | 18 |
+| frame | 17 ms | 6 |
+| net.body | 5 ms | 18 |
+| text | 3 ms | 11 |
+| style | 2 ms | 16 |
+| construct | 2 ms | 19 |
+| parse | 2 ms | 1 |
+| layout | 1 ms | 19 |
 
 | slowest | took | started at | what |
 |---|---|---|---|
-| js.script | 418 ms | 127 ms | https://stringmanolo.github.io/KyaniteChat/app.js |
-| js.turn | 300 ms | 127 ms | https://stringmanolo.github.io/KyaniteChat/app.js |
-| net.headers | 118 ms | 427 ms | https://stringmanolo.github.io/KyaniteChat/modules/crypto.worker.js |
-| net.headers | 89 ms | 0 ms | https://stringmanolo.github.io/KyaniteChat |
-| net.headers | 25 ms | 240 ms | https://stringmanolo.github.io/KyaniteChat/modules/trystero-nostr.js |
-| frame | 10 ms | 552 ms |  |
-| net.headers | 10 ms | 92 ms | https://stringmanolo.github.io/KyaniteChat/invite.js |
-| net.headers | 9 ms | 155 ms | https://stringmanolo.github.io/KyaniteChat/modules/vault.js |
-| net.headers | 9 ms | 204 ms | https://stringmanolo.github.io/KyaniteChat/modules/onion-transport.js |
-| net.headers | 8 ms | 269 ms | https://stringmanolo.github.io/KyaniteChat/modules/trystero-mqtt.js |
-| net.headers | 8 ms | 232 ms | https://stringmanolo.github.io/KyaniteChat/modules/sas.js |
-| net.headers | 8 ms | 415 ms | https://stringmanolo.github.io/KyaniteChat/wallpaper.jpg |
-| net.headers | 8 ms | 175 ms | https://stringmanolo.github.io/KyaniteChat/i18n.js |
-| net.headers | 8 ms | 92 ms | https://stringmanolo.github.io/KyaniteChat/app.js |
-| net.headers | 8 ms | 214 ms | https://stringmanolo.github.io/KyaniteChat/modules/trystero-torrent.js |
+| js.turn | 3,056 ms | 256 ms | __deliver |
+| js.script | 162 ms | 76 ms | https://stringmanolo.github.io/KyaniteChat/app.js |
+| js.turn | 159 ms | 76 ms | https://stringmanolo.github.io/KyaniteChat/app.js |
+| net.headers | 55 ms | 0 ms | https://stringmanolo.github.io/KyaniteChat |
+| frame | 5 ms | 242 ms |  |
+| net.headers | 5 ms | 228 ms | https://stringmanolo.github.io/KyaniteChat/wallpaper.jpg |
+| net.headers | 4 ms | 113 ms | https://stringmanolo.github.io/KyaniteChat/modules/onion-transport.js |
+| net.headers | 4 ms | 128 ms | https://stringmanolo.github.io/KyaniteChat/modules/trystero-nostr.js |
+| net.headers | 4 ms | 79 ms | https://stringmanolo.github.io/KyaniteChat/modules/session.js |
+| net.headers | 4 ms | 94 ms | https://stringmanolo.github.io/KyaniteChat/strings.js |
+| js.turn | 4 ms | 256 ms | https://stringmanolo.github.io/KyaniteChat/modules/crypto.worker.js |
+| net.headers | 4 ms | 56 ms | https://stringmanolo.github.io/KyaniteChat/desktop.css |
+| js.turn | 4 ms | 253 ms | https://stringmanolo.github.io/KyaniteChat/modules/crypto.worker.js |
+| net.headers | 3 ms | 109 ms | https://stringmanolo.github.io/KyaniteChat/presets.js |
+| net.headers | 3 ms | 117 ms | https://stringmanolo.github.io/KyaniteChat/modules/trystero-torrent.js |
 
 | DOM call (separate, slower run) | times | took |
 |---|---|---|
-| __wasmCall | 421 | 8,632 ms |
-| __query | 20545 | 84 ms |
-| __getAttr | 37764 | 48 ms |
-| __getText | 9665 | 13 ms |
-| __matches | 1884 | 9 ms |
-| __root | 2723 | 6 ms |
-| __rect | 9 | 4 ms |
-| __computed | 1 | 2 ms |
-| __parent | 2208 | 2 ms |
+| __wasmCall | 421 | 6,163 ms |
+| __query | 21117 | 51 ms |
+| __getAttr | 38804 | 31 ms |
+| __getText | 9925 | 8 ms |
+| __matches | 1936 | 5 ms |
+| __computed | 1 | 3 ms |
+| __root | 2775 | 3 ms |
+| __rect | 9 | 2 ms |
+| __parent | 2208 | 1 ms |
 | __setText | 349 | 1 ms |
 | __children | 911 | 1 ms |
 | __setHtml | 25 | 1 ms |
 | __tag | 867 | 1 ms |
-| __queryOne | 113 | 1 ms |
-| __wasmCompile | 3 | 1 ms |
-| __wasmSpan | 422 | 1 ms |
-| __crypto | 15 | 1 ms |
-| __kind | 745 | 1 ms |
-| __setAttr | 210 | 1 ms |
+| __crypto | 15 | 0 ms |
+| __wasmCompile | 3 | 0 ms |
+| __queryOne | 113 | 0 ms |
+| __setAttr | 210 | 0 ms |
+| __kind | 745 | 0 ms |
+| __wasmSpan | 422 | 0 ms |
 | __create | 149 | 0 ms |
 
 missing APIs the scripts mention: none
 
 </details>
 
-<details><summary>w3schools-video: 4,265 ms</summary>
+<details><summary>w3schools-video: 4,008 ms</summary>
 
-73 requests, 7,141 KiB decoded, up to 39 at once; network busy 2,087 ms, summed 4,436 ms; protocols {'HTTP/2.0': 73}.
+73 requests, 7,132 KiB decoded, up to 45 at once; network busy 2,381 ms, summed 5,004 ms; protocols {'HTTP/2.0': 73}.
 
 | step | total | times |
 |---|---|---|
-| js.turn | 4,512 ms | 1583 |
-| net.headers | 4,047 ms | 73 |
-| frame | 3,228 ms | 1035 |
-| js.script | 1,231 ms | 23 |
-| net.body | 389 ms | 73 |
-| layout | 129 ms | 2079 |
-| style | 120 ms | 2079 |
-| construct | 26 ms | 2079 |
-| text | 14 ms | 1081 |
-| parse | 11 ms | 1 |
+| net.headers | 4,477 ms | 73 |
+| js.turn | 3,902 ms | 2108 |
+| frame | 3,018 ms | 1538 |
+| js.script | 994 ms | 23 |
+| net.body | 527 ms | 73 |
+| style | 129 ms | 3085 |
+| layout | 107 ms | 3085 |
+| construct | 26 ms | 3085 |
+| text | 12 ms | 295 |
+| parse | 7 ms | 1 |
 | media.decode.video | 6 ms | 2 |
-| media.decode.audio | 1 ms | 14 |
+| media.decode.audio | 0 ms | 14 |
 
 | slowest | took | started at | what |
 |---|---|---|---|
-| js.turn | 953 ms | 3,544 ms | timer |
-| js.turn | 933 ms | 2,599 ms | response |
-| js.turn | 686 ms | 488 ms | https://www.w3schools.com/html/html5_video.asp |
-| js.script | 686 ms | 488 ms | https://www.w3schools.com/html/html5_video.asp#inline-5 |
-| js.turn | 550 ms | 4,502 ms | timer |
-| net.headers | 417 ms | 714 ms | https://sync.sparteo.com/crossfire.js |
-| js.turn | 406 ms | 1,506 ms | __loaded |
-| net.headers | 405 ms | 3,546 ms | https://sonar.viously.com/6607494990326/js?w=https%3A%2F%2Fwww.w3schools.com%2Fhtml%2Fhtml5_video.asp&c=https% |
-| net.headers | 357 ms | 3,166 ms | https://cdn.viously.com/js/sdk/boot.js |
-| js.script | 211 ms | 274 ms | https://static.fastcmp.com/fast-cmp-stub.js |
-| js.turn | 211 ms | 274 ms | https://www.w3schools.com/html/html5_video.asp |
-| net.body | 202 ms | 3,951 ms | https://sonar.viously.com/6607494990326/js?w=https%3A%2F%2Fwww.w3schools.com%2Fhtml%2Fhtml5_video.asp&c=https% |
-| net.headers | 154 ms | 0 ms | https://www.w3schools.com/html/html5_video.asp |
-| js.turn | 137 ms | 1,174 ms | https://www.w3schools.com/html/html5_video.asp |
-| js.script | 137 ms | 1,174 ms | https://www.w3schools.com/html/html5_video.asp#inline-6 |
+| js.turn | 1,036 ms | 3,121 ms | timer |
+| js.turn | 852 ms | 2,261 ms | response |
+| js.script | 631 ms | 378 ms | https://www.w3schools.com/html/html5_video.asp#inline-5 |
+| js.turn | 631 ms | 378 ms | https://www.w3schools.com/html/html5_video.asp |
+| net.headers | 496 ms | 3,122 ms | https://sonar.viously.com/6546144338914/js?w=https%3A%2F%2Fwww.w3schools.com%2Fhtml%2Fhtml5_video.asp&c=https% |
+| net.headers | 461 ms | 2,640 ms | https://cdn.viously.com/js/sdk/boot.js |
+| net.headers | 450 ms | 520 ms | https://sync.sparteo.com/crossfire.js |
+| js.turn | 372 ms | 4,160 ms | timer |
+| js.turn | 282 ms | 1,221 ms | __loaded |
+| net.body | 254 ms | 3,618 ms | https://sonar.viously.com/6546144338914/js?w=https%3A%2F%2Fwww.w3schools.com%2Fhtml%2Fhtml5_video.asp&c=https% |
+| js.turn | 149 ms | 228 ms | https://www.w3schools.com/html/html5_video.asp |
+| js.script | 149 ms | 228 ms | https://static.fastcmp.com/fast-cmp-stub.js |
+| net.headers | 130 ms | 0 ms | https://www.w3schools.com/html/html5_video.asp |
+| net.body | 126 ms | 191 ms | https://www.w3schools.com/html/mov_bbb.mp4 |
+| net.headers | 113 ms | 3,885 ms | https://cdn.viously.com/js/sdk/meta.js |
 
 | DOM call (separate, slower run) | times | took |
 |---|---|---|
-| __runScript | 16 | 2,313 ms |
-| __query | 4321 | 749 ms |
-| __parent | 173901 | 134 ms |
-| __child | 151581 | 134 ms |
-| __sibling | 128552 | 117 ms |
-| __tag | 70626 | 65 ms |
-| __namespace | 63030 | 64 ms |
-| __children | 5607 | 44 ms |
-| __matches | 4265 | 33 ms |
-| __root | 23435 | 32 ms |
-| __rect | 376 | 29 ms |
-| __getAttr | 21658 | 28 ms |
-| __queryOne | 396 | 17 ms |
-| __utf8Decode | 6 | 13 ms |
-| __url | 2581 | 10 ms |
-| __setHtml | 227 | 9 ms |
-| __setAttr | 2899 | 7 ms |
-| __attrNames | 4248 | 7 ms |
-| __kind | 8652 | 7 ms |
-| __create | 1973 | 4 ms |
+| __runScript | 16 | 2,426 ms |
+| __query | 7286 | 659 ms |
+| __child | 151581 | 94 ms |
+| __parent | 173901 | 94 ms |
+| __sibling | 128552 | 84 ms |
+| __tag | 70626 | 45 ms |
+| __namespace | 63030 | 45 ms |
+| __children | 5607 | 30 ms |
+| __matches | 7235 | 26 ms |
+| __root | 26405 | 25 ms |
+| __rect | 376 | 22 ms |
+| __getAttr | 21658 | 19 ms |
+| __queryOne | 401 | 12 ms |
+| __utf8Decode | 6 | 11 ms |
+| __url | 2581 | 6 ms |
+| __setHtml | 227 | 5 ms |
+| __setAttr | 2899 | 5 ms |
+| __attrNames | 4248 | 5 ms |
+| __kind | 8652 | 4 ms |
+| __create | 1973 | 2 ms |
 
 missing APIs the scripts mention: document.createElement('div').showPopover
 
 </details>
 
-<details><summary>youtube: 9,986 ms</summary>
+<details><summary>youtube: 5,744 ms</summary>
 
-132 requests, 21,853 KiB decoded, up to 42 at once; network busy 1,488 ms, summed 6,212 ms; protocols {'HTTP/2.0': 132}.
+120 requests, 21,568 KiB decoded, up to 42 at once; network busy 1,365 ms, summed 6,640 ms; protocols {'HTTP/2.0': 120}.
 
 | step | total | times |
 |---|---|---|
-| js.turn | 10,548 ms | 781 |
-| net.headers | 5,382 ms | 132 |
-| js.script | 1,770 ms | 47 |
-| frame | 1,216 ms | 165 |
-| net.body | 830 ms | 132 |
-| style | 181 ms | 469 |
-| layout | 118 ms | 543 |
-| construct | 28 ms | 544 |
-| text | 24 ms | 365 |
-| parse | 5 ms | 1 |
+| js.turn | 5,650 ms | 1201 |
+| net.headers | 5,622 ms | 120 |
+| js.script | 1,304 ms | 47 |
+| frame | 1,224 ms | 258 |
+| net.body | 1,018 ms | 120 |
+| layout | 116 ms | 700 |
+| style | 115 ms | 661 |
+| construct | 30 ms | 700 |
+| text | 14 ms | 286 |
+| parse | 3 ms | 1 |
 
 | slowest | took | started at | what |
 |---|---|---|---|
-| js.turn | 1,874 ms | 3,511 ms | timer |
-| js.script | 1,116 ms | 1,443 ms | https://www.youtube.com/s/_/ytmainappweb/_/js/k=ytmainappweb.base_module_set.en_US.7y4BxdKEazE.2021.O/am=AAAAA |
-| js.turn | 1,112 ms | 1,447 ms | https://www.youtube.com/watch?v=Q340lUPsjqk |
-| js.turn | 908 ms | 8,904 ms | response |
-| js.turn | 742 ms | 8,161 ms | response |
-| net.body | 531 ms | 201 ms | https://www.youtube.com/watch?v=Q340lUPsjqk |
-| js.turn | 428 ms | 5,473 ms | timer |
-| js.turn | 380 ms | 10,072 ms | response |
-| js.turn | 374 ms | 6,044 ms | response |
-| js.script | 353 ms | 967 ms | https://www.youtube.com/s/player/e03ac44d/player_es6_tcl.vflset/en_US/base.js |
-| js.turn | 345 ms | 975 ms | https://www.youtube.com/watch?v=Q340lUPsjqk |
-| js.turn | 306 ms | 7,850 ms | timer |
-| js.turn | 261 ms | 3,243 ms | timer |
-| js.turn | 241 ms | 2,763 ms | timer |
-| net.headers | 201 ms | 0 ms | https://youtube.com/watch?v=Q340lUPsjqk |
+| js.turn | 1,101 ms | 2,924 ms | timer |
+| js.script | 863 ms | 1,295 ms | https://www.youtube.com/s/_/ytmainappweb/_/js/k=ytmainappweb.base_module_set.en_US.7y4BxdKEazE.2021.O/am=AAAAA |
+| js.turn | 861 ms | 1,298 ms | https://www.youtube.com/watch?v=Q340lUPsjqk |
+| net.body | 648 ms | 153 ms | https://www.youtube.com/watch?v=Q340lUPsjqk |
+| js.turn | 365 ms | 4,042 ms | timer |
+| js.script | 239 ms | 977 ms | https://www.youtube.com/s/player/e03ac44d/player_es6_tcl.vflset/en_US/base.js |
+| js.turn | 238 ms | 6,210 ms | response |
+| js.turn | 234 ms | 982 ms | https://www.youtube.com/watch?v=Q340lUPsjqk |
+| js.turn | 182 ms | 2,709 ms | timer |
+| js.turn | 180 ms | 4,486 ms | response |
+| js.turn | 165 ms | 2,308 ms | timer |
+| js.turn | 156 ms | 5,524 ms | timer |
+| net.headers | 153 ms | 0 ms | https://youtube.com/watch?v=Q340lUPsjqk |
+| js.turn | 142 ms | 4,667 ms | response |
+| js.turn | 119 ms | 5,689 ms | timer |
 
 | DOM call (separate, slower run) | times | took |
 |---|---|---|
-| __query | 7057 | 2,188 ms |
-| __runScript | 9 | 1,286 ms |
-| __rect | 2152 | 188 ms |
-| __parent | 125446 | 111 ms |
-| __tag | 105151 | 110 ms |
-| __getAttr | 70940 | 100 ms |
-| __namespace | 60709 | 68 ms |
-| __setAttr | 14177 | 65 ms |
-| __matches | 19372 | 48 ms |
-| __insert | 10836 | 39 ms |
-| __sibling | 37693 | 36 ms |
-| __connected | 37288 | 35 ms |
-| __root | 29435 | 30 ms |
-| __setHtml | 400 | 24 ms |
-| __create | 5588 | 21 ms |
-| __child | 20082 | 21 ms |
-| __kind | 16629 | 16 ms |
-| __computed | 911 | 15 ms |
-| __removeAttr | 4583 | 10 ms |
-| __utf8Decode | 371 | 8 ms |
+| __query | 7913 | 1,296 ms |
+| __runScript | 9 | 843 ms |
+| __rect | 1683 | 94 ms |
+| __tag | 72882 | 48 ms |
+| __parent | 79978 | 47 ms |
+| __getAttr | 51017 | 44 ms |
+| __matches | 18769 | 32 ms |
+| __namespace | 40982 | 29 ms |
+| __setAttr | 8986 | 25 ms |
+| __sibling | 33231 | 21 ms |
+| __computed | 510 | 14 ms |
+| __insert | 6559 | 14 ms |
+| __root | 15024 | 14 ms |
+| __connected | 21798 | 13 ms |
+| __child | 17683 | 12 ms |
+| __setHtml | 291 | 12 ms |
+| __cookieSet | 8 | 7 ms |
+| __kind | 11972 | 7 ms |
+| __create | 3280 | 6 ms |
+| __queryOne | 199 | 5 ms |
 
 missing APIs the scripts mention: document.createElement('div').showPopover, globalThis.EventSource, globalThis.WebGLRenderingContext, navigator.mediaCapabilities, navigator.mediaSession, navigator.serviceWorker
 
@@ -2447,7 +2438,7 @@ Without debug, video is judged by whether the screen changes, which an advert or
 | site | errors | distinct | in Chromium | in Firefox |
 |---|---|---|---|---|
 | google | 2 | 2 | 0 | 0 |
-| w3schools-video | 2 | 2 | 708 | 240 |
+| w3schools-video | 2 | 2 | 1737 | 275 |
 
 <details><summary>google</summary>
 
@@ -2470,10 +2461,10 @@ Without debug, video is judged by whether the screen changes, which an advert or
 The same decoder libraries the browser uses, on 4 MiB of HTML-like text. Requests are not compressed by any browser tested.
 
 ```
-gzip compress          55.5 ms      68 MB/s  result 427112 bytes
-gzip decompress         7.1 ms     535 MB/s  result 3776065 bytes
-brotli compress        67.0 ms      56 MB/s  result 277731 bytes
-brotli decompress       3.3 ms    1151 MB/s  result 3776065 bytes
+gzip compress          55.8 ms      68 MB/s  result 427112 bytes
+gzip decompress         7.1 ms     529 MB/s  result 3776065 bytes
+brotli compress        67.7 ms      56 MB/s  result 277731 bytes
+brotli decompress       3.3 ms    1138 MB/s  result 3776065 bytes
 ```
 
 ## Compression speed (codecs-linux)
@@ -2481,9 +2472,9 @@ brotli decompress       3.3 ms    1151 MB/s  result 3776065 bytes
 The same decoder libraries the browser uses, on 4 MiB of HTML-like text. Requests are not compressed by any browser tested.
 
 ```
-gzip compress          69.9 ms      54 MB/s  result 427112 bytes
-gzip decompress         4.9 ms     767 MB/s  result 3776065 bytes
-brotli compress        67.4 ms      56 MB/s  result 277731 bytes
-brotli decompress       3.7 ms    1020 MB/s  result 3776065 bytes
+gzip compress          75.0 ms      50 MB/s  result 427112 bytes
+gzip decompress         4.4 ms     856 MB/s  result 3776065 bytes
+brotli compress        56.6 ms      67 MB/s  result 277731 bytes
+brotli decompress       3.2 ms    1173 MB/s  result 3776065 bytes
 ```
 
