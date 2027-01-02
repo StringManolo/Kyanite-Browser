@@ -202,7 +202,12 @@
   class Node extends EventTarget {
     constructor(h) { super(); this._h = h; this._key = h; }
     get ownerDocument() { return document; }
-    get parentNode() { return this === root() ? document : wrap(__parent(this._h)); }
+    get parentNode() {
+      // Only an element without a parent element can be the root: ask then.
+      const parent = __parent(this._h);
+      if (parent == null && this === root()) return document;
+      return wrap(parent);
+    }
     get parentElement() { const p = wrap(__parent(this._h)); return p && p.nodeType === 1 ? p : null; }
     get childNodes() { return __children(this._h).map(wrap); }
     get firstChild() { return wrap(__child(this._h, 0)); }
@@ -277,7 +282,7 @@
   // Selector helpers shared by elements and fragments.
   const queries = {
     querySelectorAll(s) { return __query(this._h, String(s)).map(wrap); },
-    querySelector(s) { return wrap(__query(this._h, String(s))[0] ?? null); },
+    querySelector(s) { return wrap(__queryOne(this._h, String(s))); },
     getElementsByTagName(t) { return this.querySelectorAll(t); },
     getElementsByClassName(c) { return this.querySelectorAll("." + String(c).trim().split(/\s+/).join(".")); },
     append(...items) { items.forEach((i) => insert(this, toNode(i), null)); },
@@ -395,11 +400,7 @@
       items.forEach((i) => this.insertAdjacentElement(where, i));
     }
     insertAdjacentText(where, text) { this.insertAdjacentElement(where, document.createTextNode(text)); }
-    matches(s) {
-      let top = this;
-      while (top.parentNode && top.parentNode !== document) top = top.parentNode;
-      return __matches(this._h, top._h, String(s));
-    }
+    matches(s) { return __matches(this._h, String(s)); }
     closest(s) {
       for (let n = this; n && n.nodeType === 1; n = n.parentNode) if (n.matches(s)) return n;
       return null;

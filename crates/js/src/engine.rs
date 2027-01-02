@@ -527,13 +527,13 @@ impl Engine {
             })
         });
         let h = self.host.clone();
-        native!("__matches", move |node: u32, top: u32, selector: String| -> bool {
-            h.node(node, |d, n, id| {
-                let Some(&top) = n.ids.get(top as usize) else { return false };
-                // Searching from the top of its tree also covers detached nodes.
-                id == top && d.query_selector_all(&selector).unwrap_or_default().contains(&id)
-                    || d.query_selector_all_in(top, &selector).unwrap_or_default().contains(&id)
-            })
+        native!("__matches", move |node: u32, selector: String| -> bool {
+            // This element only: searching the tree for it costs the whole tree.
+            h.node(node, |d, _, id| d.matches_selector(id, &selector).unwrap_or(false))
+        });
+        let h = self.host.clone();
+        native!("__queryOne", move |root: u32, selector: String| -> Option<u32> {
+            h.node(root, |d, n, id| d.query_selector_in(id, &selector).ok().flatten().map(|found| n.of(found)))
         });
         let h = self.host.clone();
         native!("__create", move |tag: String, space: String| h.with(|d, n| {

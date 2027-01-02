@@ -832,6 +832,9 @@ fn dom_timing() {
         ("append detached", "const p=document.createElement('div');for(let i=0;i<2000;i++)p.appendChild(document.createElement('div'))"),
         ("append body", "for(let i=0;i<2000;i++)document.body.appendChild(document.createElement('div'))"),
         ("append body again", "for(let i=0;i<2000;i++)document.body.appendChild(document.createElement('div'))"),
+        ("matches 2000", "document.body.innerHTML='<p class=a><span>x</span></p>'.repeat(2000);for(const p of document.querySelectorAll('p'))p.matches('.a')"),
+        ("document.body x2000", "for(let i=0;i<2000;i++)document.body"),
+        ("querySelector first x2000", "for(let i=0;i<2000;i++)document.querySelector('.a')"),
         ("query 2000 x10", "document.body.innerHTML='<p class=a><span>x</span></p>'.repeat(2000);for(let i=0;i<10;i++)document.querySelectorAll('.a > span').length"),
     ] {
         let start = std::time::Instant::now();
@@ -847,4 +850,16 @@ fn xpath_finds_nodes() {
         const first = document.evaluate('string(//p[contains(@class, \\'a\\')])', document, null, 2).stringValue;
         document.querySelector('b').textContent = r.snapshotLength + first + r.snapshotItem(1).textContent;");
     assert_eq!(text(&doc, "b"), "2onetwo");
+}
+
+#[test]
+fn selectors_match_one_element_attached_or_not() {
+    let (doc, js) = page("<div class=a><p id=p><i></i></p></div><b></b>");
+    js.run("t", "const p = document.getElementById('p');
+        const loose = document.createElement('div'); loose.innerHTML = '<span class=s><em></em></span>';
+        const em = loose.querySelector('em');
+        document.querySelector('b').textContent = [p.matches('.a > p'), p.matches('div'), em.matches('.s > em'),
+          em.closest('div') === loose, p.querySelector('i').parentNode === p, loose.parentNode,
+          document.documentElement.parentNode === document, document.querySelector('nope'), p.matches(':scope')].join();");
+    assert_eq!(text(&doc, "b"), "true,false,true,true,true,,true,,true");
 }
